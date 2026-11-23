@@ -85,6 +85,14 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
               <span>Acesso Reservado • Comunidade Equestre Verificada</span>
             </div>
 
+            <div className="pt-2">
+              <img
+                src="/images/equiflow-logo.png"
+                alt="EquiFlow Oficial"
+                className="w-24 h-24 sm:w-28 sm:h-28 mx-auto rounded-3xl shadow-2xl border-2 border-[#d4af37]/50 object-cover"
+              />
+            </div>
+
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight">
               Equi<span className="text-[#d4af37]">Flow</span>
             </h1>

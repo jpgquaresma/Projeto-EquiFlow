@@ -154,10 +154,11 @@ Gostaria de validar o meu registo na plataforma.`;
           <div className="relative inline-block mx-auto mb-3">
             <div className="p-1 rounded-full bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 shadow-xl">
               <div className="w-24 h-24 rounded-full bg-[#1c3a2d] border-2 border-white flex flex-col items-center justify-center overflow-hidden shadow-inner">
-                <span className="text-2xl">🐴</span>
-                <span className="font-display font-extrabold text-xs text-white tracking-wider uppercase mt-0.5">
-                  Equi<span className="text-[#d4af37]">Flow</span>
-                </span>
+                <img
+                  src="/images/equiflow-logo.png"
+                  alt="EquiFlow Oficial"
+                  className="w-full h-full object-cover"
+                />
               </div>
             </div>
             <div className="absolute bottom-0 right-1 bg-white text-[#1c3a2d] p-1.5 rounded-full shadow-md border border-[#e5dfd3]">

@@ -514,9 +514,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           <div className="absolute -top-24 -left-24 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-amber-500/20 rounded-full blur-3xl pointer-events-none" />
 
-          {/* Vault Icon */}
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#9a5b32] to-[#c5a880] mx-auto flex items-center justify-center shadow-lg border border-amber-300/40 mb-4">
-            <Lock className="w-8 h-8 text-white" />
+          {/* Logo & Vault Icon */}
+          <div className="relative mx-auto w-20 h-20 mb-4">
+            <img
+              src="/images/equiflow-logo.png"
+              alt="EquiFlow Backoffice"
+              className="w-20 h-20 rounded-2xl object-cover shadow-2xl border-2 border-amber-300/40"
+            />
+            <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-gradient-to-tr from-[#9a5b32] to-[#c5a880] flex items-center justify-center shadow-md border-2 border-[#1c3a2d]">
+              <Lock className="w-3.5 h-3.5 text-white" />
+            </div>
           </div>
 
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-[11px] font-bold uppercase tracking-wider text-emerald-300 border border-white/10 mb-2">
@@ -630,9 +637,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span>Painel de Controlo Central do Gestor • EquiFlow Tech</span>
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2.5">
-              <span>🔐 Site Administrativo & Backoffice</span>
-            </h1>
+            <div className="flex items-center gap-3 mt-1">
+              <img
+                src="/images/equiflow-logo.png"
+                alt="EquiFlow"
+                className="w-11 h-11 rounded-xl object-cover shadow-md border border-emerald-400/30 shrink-0"
+              />
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2.5">
+                <span>🔐 Site Administrativo & Backoffice</span>
+              </h1>
+            </div>
             <p className="text-white/80 text-sm mt-1.5 max-w-2xl leading-relaxed">
               Supervisão total da plataforma: consulta de pessoas inscritas, faturação e lucros líquidos em tempo real, aprovação de reservas e gestão oficial de concursos equestres.
             </p>

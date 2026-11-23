@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   X,
-  Sparkles,
   AlertCircle,
   Stethoscope,
   Hammer,
@@ -302,9 +301,11 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         {/* Header */}
         <div className="p-6 border-b border-[#e5dfd3] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#1c3a2d] text-white flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-[#b98b48]" />
-            </div>
+            <img
+              src="/images/equiflow-logo.png"
+              alt="EquiFlow"
+              className="w-11 h-11 rounded-xl object-cover shadow-sm border border-[#1c3a2d]/20 shrink-0"
+            />
             <div>
               <h2 className="font-display font-semibold text-xl text-[#1e2420]">
                 {step === 'type' ? t.registerTitle : `Registo de ${selectedType.toUpperCase()}`}

@@ -86,9 +86,11 @@ export const InstallAppBanner: React.FC = () => {
       <div className="fixed top-2 left-3 right-3 z-50 md:top-auto md:bottom-4 md:right-4 md:left-auto md:w-[410px] animate-fade-in">
         <div className="bg-[#173326] text-white p-3.5 rounded-2xl shadow-2xl border border-[#b58438]/40 flex items-center gap-3 backdrop-blur-lg">
           {/* App Icon thumbnail */}
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1b3f2f] to-[#0c1d15] border border-[#b58438]/50 p-1.5 shrink-0 flex items-center justify-center shadow-md">
-            <Smartphone className="w-6 h-6 text-[#f5e1a4]" />
-          </div>
+          <img
+            src="/images/equiflow-logo.png"
+            alt="EquiFlow App"
+            className="w-11 h-11 rounded-xl object-cover border border-[#b58438]/50 shadow-md shrink-0"
+          />
 
           <div className="flex-1 min-w-0">
             <h4 className="text-xs font-bold text-white tracking-wide flex items-center gap-1.5">
@@ -138,9 +140,11 @@ export const InstallAppBanner: React.FC = () => {
             </button>
 
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 rounded-2xl bg-[#173326] flex items-center justify-center text-[#f5e1a4] shadow-md shrink-0">
-                <Download className="w-6 h-6" />
-              </div>
+              <img
+                src="/images/equiflow-logo.png"
+                alt="EquiFlow App"
+                className="w-12 h-12 rounded-2xl object-cover shadow-md shrink-0 border border-[#b58438]/40"
+              />
               <div>
                 <h3 className="font-bold text-base text-[#173326]">
                   Como Instalar a Aplicação EquiFlow

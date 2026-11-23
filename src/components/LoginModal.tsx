@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   X,
-  Lock,
 } from 'lucide-react';
 import type { UserSession, RegisteredUser } from '../types/equiflow';
 
@@ -146,9 +145,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       <div className="bg-white rounded-2xl border border-[#e5dfd3] shadow-2xl max-w-md w-full p-6 space-y-5">
         <div className="flex items-center justify-between pb-3 border-b border-[#e5dfd3]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#1c3a2d] text-white flex items-center justify-center">
-              <Lock className="w-4 h-4" />
-            </div>
+            <img
+              src="/images/equiflow-logo.png"
+              alt="EquiFlow"
+              className="w-10 h-10 rounded-xl object-cover shadow-sm border border-[#1c3a2d]/20 shrink-0"
+            />
             <div>
               <h3 className="font-display font-semibold text-lg text-[#1e2420]">
                 Iniciar Sessão

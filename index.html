@@ -2,12 +2,27 @@
 <html lang="pt-PT">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>EquiFlow — Encontre Grooms, Tratadores e Profissionais Equestres de Confiança</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>EquiFlow — Encontre Grooms, Tratadores e Profissionais Equestres</title>
     <meta
       name="description"
-      content="Plataforma digital especializada para o setor equestre em Portugal. Encontre, compare e reserve tratadores/grooms, ferradores, transporte e apoio veterinário para concursos e estábulos."
+      content="Plataforma móvel especializada para o setor equestre em Portugal. Encontre, compare e reserve tratadores/grooms, ferradores, transporte e apoio veterinário."
     />
+    
+    <!-- PWA & Mobile Web App Manifest -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#173326" />
+    <meta name="mobile-web-app-capable" content="yes" />
+
+    <!-- Apple iOS Mobile Optimization -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="EquiFlow" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png" />
+
+    <!-- Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -18,5 +33,17 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // Register Service Worker for PWA offline capabilities
+      if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').then((registration) => {
+            console.log('[EquiFlow PWA] ServiceWorker registered with scope:', registration.scope);
+          }).catch((err) => {
+            console.warn('[EquiFlow PWA] ServiceWorker registration failed:', err);
+          });
+        });
+      }
+    </script>
   </body>
 </html>

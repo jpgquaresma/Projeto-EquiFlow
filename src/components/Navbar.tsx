@@ -240,9 +240,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => onSelectTab(userSession.role === 'admin' ? 'admin' : userSession.role === 'tratador' ? 'groom-jobs' : 'discover')}
             className="flex items-center gap-2.5 text-left group cursor-pointer shrink-0"
           >
-            <div className="w-9 h-9 rounded-lg bg-[#1c3a2d] text-[#f9f7f2] flex items-center justify-center font-display font-bold text-lg tracking-tight shadow-xs group-hover:bg-[#142a20] transition-colors">
-              EF
-            </div>
+            <img
+              src="/images/equiflow-logo.png"
+              alt="EquiFlow"
+              className="w-10 h-10 rounded-xl object-cover shadow-sm border border-emerald-950/20 group-hover:scale-105 transition-transform shrink-0"
+            />
             <div>
               <span className="font-display font-semibold text-xl tracking-tight text-[#1e2420] block leading-none">
                 EquiFlow
