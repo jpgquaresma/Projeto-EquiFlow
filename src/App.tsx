@@ -156,6 +156,35 @@ export function App() {
   const t = TRANSLATIONS[lang];
   const [userSession, setUserSession] = useState<UserSession>(() => {
     if (typeof window !== 'undefined') {
+      // Direct 1-click preview as verified rider via URL query param (?cavaleiro or ?demo)
+      if (
+        window.location.search.includes('cavaleiro') ||
+        window.location.search.includes('demo') ||
+        window.location.search.includes('rider')
+      ) {
+        const demoUser: UserSession = {
+          id: 'usr-2',
+          name: 'Rodrigo Almeida',
+          role: 'cavaleiro',
+          email: 'rodrigo.almeida@equiflow.pt',
+          isVip: true,
+          accessStatus: 'aprovado',
+          vipSubscription: {
+            active: true,
+            planName: 'EquiFlow Team VIP (Ilimitado)',
+            monthlyPrice: 29,
+            status: 'Ativa',
+            subscribedAt: '2026-11-01',
+            nextRenewalDate: '2026-12-01',
+            paymentMethod: 'MB WAY',
+            mbWayPhone: '918 765 432',
+            invitesCount: 4,
+          },
+        };
+        localStorage.setItem('equiflow_session', JSON.stringify(demoUser));
+        return demoUser;
+      }
+
       const saved = localStorage.getItem('equiflow_session');
       if (saved) {
         try {
