@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import {
   Search,
   LayoutGrid,
@@ -14,17 +14,48 @@ import {
   INITIAL_BOOKINGS,
   INITIAL_REQUESTS,
   PROFESSIONALS,
+  INITIAL_HORSES,
+  INITIAL_DAILY_LOGS,
+  INITIAL_TEAM_MEMBERS,
+  INITIAL_COMPETITION_HUB_EVENTS,
+  INITIAL_SOCIAL_POSTS,
+  INITIAL_SOCIAL_REELS,
+  INITIAL_COMMUNITY_REVIEWS,
+  INITIAL_JOB_OFFERS,
+  INITIAL_TRANSPORT_RIDES,
+  INITIAL_TRANSPORT_REQUESTS,
+  INITIAL_REGISTERED_USERS,
 } from './data/mockData';
 import type {
   Booking,
   BookingStatus,
+  Competition,
   OpenRequest,
   Professional,
   ProfessionalProfileUpdate,
   Region,
+  RegisteredUser,
+  RiderProfile,
   ServiceCategory,
+  UserSession,
+  AppLanguage,
+  Horse,
+  DailyLogEntry,
+  TeamMember,
+  CompetitionHubEvent,
+  ChecklistItem,
+  SocialPost,
+  SocialReel,
+  CommunityReview,
+  SocialComment,
+  SocialPostCategory,
+  JobOffer,
+  TransportRide,
+  TransportRequest,
+  TransportSubTab,
 } from './types/equiflow';
 import { Navbar, type ActiveTab } from './components/Navbar';
+import { TRANSLATIONS } from './i18n/translations';
 import { ProfessionalCard } from './components/ProfessionalCard';
 import { MapExplorer } from './components/MapExplorer';
 import { ProfileAndBookingModal } from './components/ProfileAndBookingModal';
@@ -33,6 +64,22 @@ import { RequestsAndCompetitionsView } from './components/RequestsAndCompetition
 import { BookingsAndChatView } from './components/BookingsAndChatView';
 import { ProfessionalAreaView } from './components/ProfessionalAreaView';
 import { LandingPageView } from './components/LandingPageView';
+import { AdminDashboardView } from './components/AdminDashboardView';
+import { AccessGateView } from './components/AccessGateView';
+import { GroomJobBoardView } from './components/GroomJobBoardView';
+import { RegistrationModal } from './components/RegistrationModal';
+import { LoginModal } from './components/LoginModal';
+import { InstagramBioPageView } from './components/InstagramBioPageView';
+import { EquiFlowTeamView, type TeamSubTab } from './components/EquiFlowTeamView';
+import { EquiFlowSocialView, type SocialSubTab } from './components/EquiFlowSocialView';
+import { EquiFlowWorkView, type WorkSubTab } from './components/EquiFlowWorkView';
+import { EquiFlowTransportView } from './components/EquiFlowTransportView';
+import { VipSubscriptionModal } from './components/VipSubscriptionModal';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { SplashScreen } from '@capacitor/splash-screen';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { InstallAppBanner } from './components/InstallAppBanner';
 
 const CATEGORIES: ('Todas' | ServiceCategory)[] = [
   'Todas',
@@ -49,7 +96,16 @@ const REGIONS: ('Todas' | Region)[] = [
   'Ribatejo / Golegã',
   'Algarve / Vilamoura',
   'Porto & Norte',
+  'Centro / Coimbra & Leiria',
   'Alentejo',
+  'Madeira & Açores',
+  'Espanha — Andaluzia (Vejer / Sunshine Tour)',
+  'Espanha — Madrid & Centro',
+  'Espanha — Catalunha (Barcelona)',
+  'Espanha — Valência (Oliva Nova)',
+  'Espanha — Galiza & Norte',
+  'França / Centro Equestre',
+  'Outro Internacional',
 ];
 
 const SMART_EXAMPLES = [
@@ -96,15 +152,118 @@ function computeMatchScore(pro: Professional, query: string): number | undefined
 }
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('discover');
+  const [lang, setLang] = useState<AppLanguage>('pt');
+  const t = TRANSLATIONS[lang];
+  const [userSession, setUserSession] = useState<UserSession>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_session');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return {
+      id: 'guest',
+      name: 'Visitante',
+      role: 'visitante',
+      accessStatus: 'pendente',
+    };
+  });
+
+  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_registered_users');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return INITIAL_REGISTERED_USERS;
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_registered_users', JSON.stringify(registeredUsers));
+    }
+  }, [registeredUsers]);
+
+  const [pendingUser, setPendingUser] = useState<RegisteredUser | null>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_pending_user');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      if (pendingUser) {
+        localStorage.setItem('equiflow_pending_user', JSON.stringify(pendingUser));
+      } else {
+        localStorage.removeItem('equiflow_pending_user');
+      }
+    }
+  }, [pendingUser]);
+
+  const [showRegistrationSuccessModal, setShowRegistrationSuccessModal] = useState(false);
+
+  const initialTab: ActiveTab =
+    typeof window !== 'undefined' && (window.location.search.includes('instagram') || window.location.search.includes('bio'))
+      ? 'instagram'
+      : typeof window !== 'undefined' && (window.location.search.includes('admin') || window.location.search.includes('gestor') || window.location.pathname.toLowerCase().includes('/admin'))
+      ? 'admin'
+      : 'discover';
+  const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
   const [professionals, setProfessionals] = useState<Professional[]>(PROFESSIONALS);
+  const [competitions, setCompetitions] = useState<Competition[]>(COMPETITIONS);
   const [requests, setRequests] = useState<OpenRequest[]>(INITIAL_REQUESTS);
   const [bookings, setBookings] = useState<Booking[]>(INITIAL_BOOKINGS);
+
+  // EquiFlow Team State
+  const [horses, setHorses] = useState<Horse[]>(INITIAL_HORSES);
+  const [dailyLogs, setDailyLogs] = useState<DailyLogEntry[]>(INITIAL_DAILY_LOGS);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(INITIAL_TEAM_MEMBERS);
+  const [competitionEvents, setCompetitionEvents] = useState<CompetitionHubEvent[]>(INITIAL_COMPETITION_HUB_EVENTS);
+
+  // EquiFlow Social & Community Reviews State
+  const [socialPosts, setSocialPosts] = useState<SocialPost[]>(INITIAL_SOCIAL_POSTS);
+  const [socialReels, setSocialReels] = useState<SocialReel[]>(INITIAL_SOCIAL_REELS);
+  const [communityReviews, setCommunityReviews] = useState<CommunityReview[]>(INITIAL_COMMUNITY_REVIEWS);
+
+  // EquiFlow Work State (Emprego & Estágios)
+  const [jobOffers, setJobOffers] = useState<JobOffer[]>(INITIAL_JOB_OFFERS);
+
+  // EquiFlow Transport State (Partilha de Vagas em Camiões & Logística)
+  const [transportRides, setTransportRides] = useState<TransportRide[]>(INITIAL_TRANSPORT_RIDES);
+  const [transportRequests, setTransportRequests] = useState<TransportRequest[]>(INITIAL_TRANSPORT_REQUESTS);
+
+  // Sub-Navigation State for Team, Social, Work & Transport
+  const [teamSubTab, setTeamSubTab] = useState<TeamSubTab>('weekly');
+  const [socialSubTab, setSocialSubTab] = useState<SocialSubTab>('feed');
+  const [workSubTab, setWorkSubTab] = useState<WorkSubTab>('all');
+  const [transportSubTab, setTransportSubTab] = useState<TransportSubTab>('rides');
+  const [showWorkCreateModal, setShowWorkCreateModal] = useState(false);
+
+  // Native Mobile Initialization (Capacitor)
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+      StatusBar.setBackgroundColor({ color: '#173326' }).catch(() => {});
+      SplashScreen.hide().catch(() => {});
+    }
+  }, []);
 
   // Discover filters
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'Todas' | ServiceCategory>('Todas');
   const [selectedRegion, setSelectedRegion] = useState<'Todas' | Region>('Todas');
+  const [selectedLanguageFilter, setSelectedLanguageFilter] = useState<string>('Todos');
   const [onlyAvailableNow, setOnlyAvailableNow] = useState(false);
   const [onlyVerified, setOnlyVerified] = useState(false);
   const [onlyEmergency, setOnlyEmergency] = useState(false);
@@ -116,6 +275,10 @@ export function App() {
     pro: Professional;
     mode: 'profile' | 'book';
   } | null>(null);
+  const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [showVipModal, setShowVipModal] = useState(false);
+  const [vipDefaultTarget, setVipDefaultTarget] = useState<'professional' | 'job_offer'>('professional');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -134,6 +297,16 @@ export function App() {
         if (selectedRegion !== 'Todas' && pro.region !== selectedRegion) return false;
         if (onlyAvailableNow && !pro.availableNow) return false;
         if (onlyVerified && !(pro.verifiedIdentity && pro.verifiedExperience)) return false;
+        if (selectedLanguageFilter !== 'Todos') {
+          if (!pro.languages) return false;
+          const matchLang = pro.languages.some(
+            (l) => l.toLowerCase().includes(selectedLanguageFilter.toLowerCase()) ||
+                   (selectedLanguageFilter === 'pt' && (l.toLowerCase().includes('port') || l === 'pt')) ||
+                   (selectedLanguageFilter === 'es' && (l.toLowerCase().includes('espa') || l === 'es')) ||
+                   (selectedLanguageFilter === 'en' && (l.toLowerCase().includes('ing') || l === 'en' || l.toLowerCase().includes('engl')))
+          );
+          if (!matchLang) return false;
+        }
 
         if (q) {
           const tokens = q.split(/\s+/).filter((t) => t.length > 2);
@@ -161,11 +334,19 @@ export function App() {
         matchScore: computeMatchScore(pro, searchQuery),
       }));
 
-    if (searchQuery.trim()) {
-      list.sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
-    }
+    list.sort((a, b) => {
+      // VIP professionals always come first (giving them the promised top visibility)
+      if (a.pro.isVip && !b.pro.isVip) return -1;
+      if (!a.pro.isVip && b.pro.isVip) return 1;
+
+      if (searchQuery.trim()) {
+        return (b.matchScore ?? 0) - (a.matchScore ?? 0);
+      }
+      return 0;
+    });
+
     return list;
-  }, [professionals, searchQuery, selectedCategory, selectedRegion, onlyAvailableNow, onlyVerified, onlyEmergency]);
+  }, [professionals, searchQuery, selectedCategory, selectedRegion, selectedLanguageFilter, onlyAvailableNow, onlyVerified, onlyEmergency]);
 
   const comparedProfessionals = useMemo(
     () => professionals.filter((p) => compareIds.includes(p.id)),
@@ -219,6 +400,72 @@ export function App() {
     showToast('Pedido publicado! Os profissionais na zona serão notificados.');
   };
 
+  // Groom applies to a request
+  const handleApplyToRequest = (
+    requestId: string,
+    proposal: { rateProposed: string; message: string }
+  ) => {
+    const currentPro = professionals[0];
+    const newProposal = {
+      id: `prop-${Date.now()}`,
+      professionalId: currentPro.id,
+      professionalName: currentPro.name,
+      professionalAvatar: currentPro.avatar,
+      rateProposed: proposal.rateProposed,
+      message: proposal.message,
+      createdAt: 'Agora mesmo',
+    };
+
+    setRequests((prev) =>
+      prev.map((req) =>
+        req.id === requestId
+          ? {
+              ...req,
+              responsesCount: req.responsesCount + 1,
+              proposals: [...(req.proposals || []), newProposal],
+            }
+          : req
+      )
+    );
+    showToast(`Candidatura enviada para o pedido! O cavaleiro recebeu a tua proposta.`);
+  };
+
+  // Admin Competition Handlers
+  const handleCreateCompetition = (newComp: Competition) => {
+    setCompetitions((prev) => [newComp, ...prev]);
+    showToast(`Concurso "${newComp.name}" publicado com sucesso!`);
+  };
+
+  const handleUpdateCompetition = (id: string, updates: Partial<Competition>) => {
+    setCompetitions((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, ...updates } : c))
+    );
+    showToast('Concurso atualizado com sucesso.');
+  };
+
+  const handleDeleteCompetition = (id: string) => {
+    setCompetitions((prev) => prev.filter((c) => c.id !== id));
+    showToast('Concurso eliminado.');
+  };
+
+  // Admin Verification Toggle
+  const handleToggleVerification = (proId: string, type: 'identity' | 'experience') => {
+    setProfessionals((prev) =>
+      prev.map((p) => {
+        if (p.id !== proId) return p;
+        if (type === 'identity') {
+          const next = !p.verifiedIdentity;
+          showToast(`Selo de Identidade ${next ? 'concedido a' : 'removido de'} ${p.name}.`);
+          return { ...p, verifiedIdentity: next };
+        } else {
+          const next = !p.verifiedExperience;
+          showToast(`Selo de Experiência ${next ? 'concedido a' : 'removido de'} ${p.name}.`);
+          return { ...p, verifiedExperience: next };
+        }
+      })
+    );
+  };
+
   const handleEmergencyClick = () => {
     setActiveTab('discover');
     setSelectedCategory('Veterinário / Emergência');
@@ -254,33 +501,653 @@ export function App() {
     showToast('Perfil profissional atualizado com sucesso.');
   };
 
+  const handleRegisterRider = (rider: RiderProfile) => {
+    const newUser: RegisteredUser = {
+      id: `usr-rider-${Date.now()}`,
+      name: rider.name,
+      role: 'Cavaleiro',
+      subTitle: `${rider.riderType} • ${rider.horsesCount} Cavalo(s)`,
+      email: rider.email,
+      phone: rider.phone,
+      city: rider.city,
+      region: rider.region,
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+      paymentMethod: rider.paymentMethod?.label || 'MB WAY Registado',
+      paymentVerified: true,
+      identityVerified: false,
+      experienceVerified: false,
+      isVip: false,
+      registeredAt: 'Hoje (Recém-registado)',
+      horsesCount: rider.horsesCount,
+      accessStatus: 'pendente',
+      notes: 'Novo registo de cavaleiro a aguardar aprovação',
+    };
+
+    setRegisteredUsers((prev) => [newUser, ...prev]);
+    setPendingUser(newUser);
+    setShowRegisterModal(false);
+    setShowRegistrationSuccessModal(true);
+    showToast(`Registo submetido com sucesso! O teu acesso aguarda validação do Gestor.`);
+  };
+
+  const handleRegisterPro = (pro: Professional) => {
+    const newUser: RegisteredUser = {
+      id: pro.id,
+      name: pro.name,
+      role: pro.category === 'Ferrador' ? 'Ferrador' : pro.category === 'Veterinário / Emergência' ? 'Veterinário' : 'Groom',
+      subTitle: pro.headline,
+      email: `${pro.name.toLowerCase().replace(/\s+/g, '.')}@equiflow.pt`,
+      phone: '+351 912 000 111',
+      city: pro.city,
+      region: pro.region,
+      avatar: pro.avatar,
+      paymentMethod: pro.paymentMethod?.label || 'MB WAY Registado',
+      paymentVerified: true,
+      identityVerified: pro.verifiedIdentity,
+      experienceVerified: false,
+      isVip: false,
+      registeredAt: 'Hoje (Recém-registado)',
+      accessStatus: 'pendente',
+      notes: 'Novo registo de profissional a aguardar aprovação',
+    };
+
+    setProfessionals((prev) => [pro, ...prev]);
+    setRegisteredUsers((prev) => [newUser, ...prev]);
+    setPendingUser(newUser);
+    setShowRegisterModal(false);
+    setShowRegistrationSuccessModal(true);
+    showToast(`Registo submetido com sucesso! O teu perfil de ${pro.category} aguarda validação do Gestor.`);
+  };
+
+  const handleLogin = (session: UserSession) => {
+    setUserSession(session);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_session', JSON.stringify(session));
+    }
+    if (session.role === 'admin') {
+      setActiveTab('admin');
+    } else if (session.role === 'tratador') {
+      setActiveTab('groom-jobs');
+    } else {
+      setActiveTab('discover');
+    }
+    showToast(`Sessão iniciada como ${session.name}!`);
+  };
+
+  const handleApproveUser = (userId: string) => {
+    setRegisteredUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, accessStatus: 'aprovado' } : u))
+    );
+    if (pendingUser && pendingUser.id === userId) {
+      setPendingUser((prev) => (prev ? { ...prev, accessStatus: 'aprovado' } : null));
+    }
+    showToast('Utilizador aprovado com sucesso! Já tem acesso libertado à plataforma.');
+  };
+
+  const handleRejectUser = (userId: string) => {
+    setRegisteredUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, accessStatus: 'bloqueado' } : u))
+    );
+    showToast('Acesso do utilizador recusado ou bloqueado.');
+  };
+
+  const handleDirectRegisterLead = (lead: {
+    name: string;
+    phone: string;
+    email: string;
+    role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador';
+    region: string;
+    city: string;
+    notes?: string;
+  }) => {
+    const newUser: RegisteredUser = {
+      id: `usr-insta-${Date.now()}`,
+      name: lead.name,
+      role: lead.role,
+      subTitle: `${lead.role} • 📸 Inscrito via Instagram`,
+      email: lead.email,
+      phone: lead.phone,
+      city: lead.city,
+      region: lead.region as Region,
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+      paymentMethod: '📱 MB WAY / WhatsApp Confirmado',
+      paymentVerified: false,
+      identityVerified: false,
+      experienceVerified: false,
+      isVip: false,
+      registeredAt: 'Hoje (via Instagram)',
+      accessStatus: 'pendente',
+      notes: lead.notes || 'Inscrição efetuada na Bio do Instagram',
+    };
+
+    setRegisteredUsers((prev) => [newUser, ...prev]);
+    showToast(`Novo registo de ${lead.name} recebido via Instagram!`);
+  };
+
+  // EquiFlow Team Handlers
+  const handleAddHorse = (newHorse: Horse) => {
+    setHorses((prev) => [newHorse, ...prev]);
+    showToast(`Cavalo "${newHorse.name}" adicionado ao EquiFlow Team!`);
+  };
+
+  const handleUpdateHorse = (updatedHorse: Horse) => {
+    setHorses((prev) => prev.map((h) => (h.id === updatedHorse.id ? updatedHorse : h)));
+    showToast(`Ficha de "${updatedHorse.name}" atualizada!`);
+  };
+
+  const handleAddDailyLog = (newLog: DailyLogEntry) => {
+    setDailyLogs((prev) => [newLog, ...prev]);
+    showToast(`Atividade diária registada para ${newLog.horseName}!`);
+  };
+
+  const handleUpdateDailyLog = (updatedLog: DailyLogEntry) => {
+    setDailyLogs((prev) => prev.map((l) => (l.id === updatedLog.id ? updatedLog : l)));
+    showToast(`Registo de trabalho de "${updatedLog.horseName}" atualizado!`);
+  };
+
+  const handleDeleteDailyLog = (logId: string) => {
+    setDailyLogs((prev) => prev.filter((l) => l.id !== logId));
+    showToast('Registo de trabalho removido.');
+  };
+
+  const handleAddTeamMember = (newMember: TeamMember) => {
+    setTeamMembers((prev) => [...prev, newMember]);
+    showToast(`Membro "${newMember.name}" adicionado à equipa!`);
+  };
+
+  const handleCreateCompetitionEvent = (newEvent: CompetitionHubEvent) => {
+    setCompetitionEvents((prev) => [newEvent, ...prev]);
+    showToast(`Concurso "${newEvent.name}" criado no Hub! Código: ${newEvent.accessCode}`);
+  };
+
+  const handleUpdateChecklist = (eventId: string, updatedChecklist: ChecklistItem[]) => {
+    setCompetitionEvents((prev) =>
+      prev.map((evt) => (evt.id === eventId ? { ...evt, checklist: updatedChecklist } : evt))
+    );
+  };
+
+  // EquiFlow Social Handlers
+  const handleAddSocialPost = (newPostData: {
+    authorName: string;
+    authorRole: 'Cavaleiro' | 'Tratador' | 'Veterinário' | 'Ferrador' | 'Proprietário';
+    authorAvatar: string;
+    authorBadge?: string;
+    content: string;
+    imageUrl?: string;
+    categoryTag: SocialPostCategory;
+    horseName?: string;
+    location?: string;
+  }) => {
+    const newPost: SocialPost = {
+      id: `sp-${Date.now()}`,
+      ...newPostData,
+      createdAt: 'Agora mesmo',
+      likesCount: 0,
+      isLikedByMe: false,
+      comments: [],
+    };
+    setSocialPosts((prev) => [newPost, ...prev]);
+    showToast('Publicação partilhada no EquiFlow Social!');
+  };
+
+  const handleLikeSocialPost = (postId: string) => {
+    setSocialPosts((prev) =>
+      prev.map((p) => {
+        if (p.id === postId) {
+          const isLiked = !p.isLikedByMe;
+          return {
+            ...p,
+            isLikedByMe: isLiked,
+            likesCount: isLiked ? p.likesCount + 1 : Math.max(0, p.likesCount - 1),
+          };
+        }
+        return p;
+      })
+    );
+  };
+
+  const handleAddSocialComment = (
+    postId: string,
+    text: string,
+    authorName: string,
+    authorRole: string
+  ) => {
+    const newComment: SocialComment = {
+      id: `c-${Date.now()}`,
+      authorName,
+      authorRole,
+      text,
+      createdAt: 'Agora mesmo',
+    };
+    setSocialPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId ? { ...p, comments: [...p.comments, newComment] } : p
+      )
+    );
+    showToast('Comentário adicionado!');
+  };
+
+  const handleAddReel = (newReelData: {
+    authorName: string;
+    authorRole: 'Cavaleiro' | 'Tratador' | 'Veterinário' | 'Ferrador' | 'Proprietário';
+    authorAvatar: string;
+    authorBadge?: string;
+    caption: string;
+    videoUrl: string;
+    posterUrl?: string;
+    audioTrack?: string;
+    horseName?: string;
+    location?: string;
+  }) => {
+    const newReel: SocialReel = {
+      id: `reel-${Date.now()}`,
+      ...newReelData,
+      createdAt: 'Agora mesmo',
+      likesCount: 0,
+      isLikedByMe: false,
+      comments: [],
+    };
+    setSocialReels((prev) => [newReel, ...prev]);
+    showToast('🎬 Reel publicado no feed da comunidade!');
+  };
+
+  const handleLikeReel = (reelId: string) => {
+    setSocialReels((prev) =>
+      prev.map((r) => {
+        if (r.id === reelId) {
+          const isLiked = !r.isLikedByMe;
+          return {
+            ...r,
+            isLikedByMe: isLiked,
+            likesCount: isLiked ? r.likesCount + 1 : Math.max(0, r.likesCount - 1),
+          };
+        }
+        return r;
+      })
+    );
+  };
+
+  const handleAddReelComment = (
+    reelId: string,
+    text: string,
+    authorName: string,
+    authorRole: string
+  ) => {
+    const newComment: SocialComment = {
+      id: `rc-${Date.now()}`,
+      authorName,
+      authorRole,
+      text,
+      createdAt: 'Agora mesmo',
+    };
+    setSocialReels((prev) =>
+      prev.map((r) =>
+        r.id === reelId ? { ...r, comments: [...r.comments, newComment] } : r
+      )
+    );
+    showToast('Comentário publicado no Reel!');
+  };
+
+  const handleAddCommunityReview = (newReviewData: {
+    targetName: string;
+    targetRole: 'Cavaleiro' | 'Tratador' | 'Veterinário' | 'Ferrador';
+    targetAvatar: string;
+    authorName: string;
+    authorRole: string;
+    rating: number;
+    comment: string;
+    serviceContext: string;
+    verifiedBooking?: boolean;
+  }) => {
+    const newRev: CommunityReview = {
+      id: `cr-${Date.now()}`,
+      ...newReviewData,
+      date: new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' }),
+    };
+    setCommunityReviews((prev) => [newRev, ...prev]);
+    showToast(`Avaliação publicada com sucesso para ${newReviewData.targetName}!`);
+  };
+
+  const handleApplyJob = (appData: {
+    jobId: string;
+    applicantName: string;
+    applicantEmail: string;
+    applicantPhone: string;
+    applicantRole: string;
+    experienceLevel: string;
+    hasDrivingLicense: boolean;
+    motivation: string;
+  }) => {
+    setJobOffers((prev) =>
+      prev.map((job) =>
+        job.id === appData.jobId
+          ? { ...job, applicationsCount: job.applicationsCount + 1 }
+          : job
+      )
+    );
+    showToast(`🎉 Candidatura enviada com sucesso para ${appData.applicantName}!`);
+  };
+
+  const handleCreateJobOffer = (
+    newOfferData: Omit<JobOffer, 'id' | 'createdAt' | 'applicationsCount'>
+  ) => {
+    const newJob: JobOffer = {
+      id: `job-${Date.now()}`,
+      ...newOfferData,
+      createdAt: 'Hoje',
+      applicationsCount: 0,
+    };
+    setJobOffers((prev) => [newJob, ...prev]);
+    showToast('💼 Nova oportunidade publicada com sucesso no EquiFlow Work!');
+  };
+
+  const handleConfirmVip = (data: {
+    targetType: 'professional' | 'job_offer' | 'both';
+    mbWayPhone?: string;
+    targetName?: string;
+  }) => {
+    if (data.targetType === 'professional' || data.targetType === 'both') {
+      // Prioritize VIP for the professional
+      setProfessionals((prev) =>
+        prev.map((p, idx) =>
+          idx === 0 || p.name === userSession.name
+            ? { ...p, isVip: true, vipBadgeText: '👑 VIP Destaque' }
+            : p
+        )
+      );
+    }
+    if (data.targetType === 'job_offer' || data.targetType === 'both') {
+      // Prioritize VIP for job offers
+      setJobOffers((prev) =>
+        prev.map((j, idx) =>
+          idx === 0
+            ? { ...j, isVip: true, vipBadgeText: '👑 Vaga VIP Destaque' }
+            : j
+        )
+      );
+    }
+    setUserSession((prev) => ({
+      ...prev,
+      isVip: true,
+      vipSubscription: {
+        active: true,
+        planName: 'Destaque VIP EquiFlow',
+        monthlyPrice: 25,
+        status: 'Ativa',
+        subscribedAt: new Date().toLocaleDateString('pt-PT'),
+        nextRenewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('pt-PT'),
+        paymentMethod: data.mbWayPhone ? 'MB WAY' : 'Cartão / Multibanco',
+        mbWayPhone: data.mbWayPhone,
+        invitesCount: 5,
+      },
+    }));
+    setShowVipModal(false);
+    showToast('👑 Subscrição VIP de 25€/mês ativada! Perfil e vagas em destaque no topo das pesquisas.');
+  };
+
+  const handleBookTransportRide = (rideId: string, horseName: string, notes: string) => {
+    setTransportRides((prev) =>
+      prev.map((r) =>
+        r.id === rideId && r.availableSpots > 0
+          ? {
+              ...r,
+              availableSpots: r.availableSpots - 1,
+              bookingsCount: r.bookingsCount + 1,
+            }
+          : r
+      )
+    );
+    showToast(`🚛 Vaga reservada para "${horseName}"! ${notes ? 'Notas registadas.' : ''}`);
+  };
+
+  const handleCreateTransportRide = (newRide: TransportRide) => {
+    setTransportRides((prev) => [newRide, ...prev]);
+    showToast('🚛 Viagem e vagas no camião publicadas com sucesso!');
+  };
+
+  const handleCreateTransportRequest = (newReq: TransportRequest) => {
+    setTransportRequests((prev) => [newReq, ...prev]);
+    showToast('📋 Pedido de transporte publicado com sucesso para os motoristas!');
+  };
+
+  const handleLogout = () => {
+    setUserSession({
+      id: 'guest',
+      name: 'Visitante',
+      role: 'visitante',
+      accessStatus: 'pendente',
+    });
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('equiflow_session');
+    }
+    setActiveTab('discover');
+    showToast('Sessão terminada.');
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#f9f7f2] text-[#1e2420]">
-      <Navbar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        compareCount={compareIds.length}
-        bookingsCount={bookings.length}
-        onEmergencyClick={handleEmergencyClick}
-      />
+      {/* Hide public navbar completely on Admin Backoffice (?admin) and Instagram Landing Page (?view=instagram) */}
+      {activeTab !== 'admin' && activeTab !== 'instagram' && (
+        <Navbar
+          userSession={userSession}
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          compareCount={compareIds.length}
+          bookingsCount={bookings.length}
+          onEmergencyClick={handleEmergencyClick}
+          onOpenRegister={() => setShowRegisterModal(true)}
+          onOpenLogin={() => setShowLoginModal(true)}
+          onLogout={handleLogout}
+          lang={lang}
+          onChangeLang={setLang}
+          activeTeamSubTab={teamSubTab}
+          onSelectTeamSubTab={setTeamSubTab}
+          activeSocialSubTab={socialSubTab}
+          onSelectSocialSubTab={setSocialSubTab}
+          activeWorkSubTab={workSubTab}
+          onSelectWorkSubTab={setWorkSubTab}
+          activeTransportSubTab={transportSubTab}
+          onSelectTransportSubTab={setTransportSubTab}
+          horsesCount={horses.length}
+          postsCount={socialPosts.length}
+          reelsCount={socialReels.length}
+          reviewsCount={communityReviews.length}
+          jobsCount={jobOffers.length}
+          transportRidesCount={transportRides.length}
+          transportRequestsCount={transportRequests.length}
+          onOpenCreateJob={() => {
+            setActiveTab('work');
+            setShowWorkCreateModal(true);
+          }}
+          onOpenVipModal={() => {
+            setVipDefaultTarget('professional');
+            setShowVipModal(true);
+          }}
+        />
+      )}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* If user is an unauthenticated guest / visitor, display the Access Gate (except if on Admin or Instagram Bio view) */}
+        {userSession.role === 'visitante' && activeTab !== 'admin' && activeTab !== 'instagram' ? (
+          <AccessGateView
+            onOpenRegister={() => setShowRegisterModal(true)}
+            onOpenLogin={() => setShowLoginModal(true)}
+            pendingUser={pendingUser}
+            onCheckPendingStatus={() => {
+              if (pendingUser) {
+                const refreshed = registeredUsers.find((u) => u.id === pendingUser.id);
+                if (refreshed?.accessStatus === 'aprovado') {
+                  handleLogin({
+                    id: refreshed.id,
+                    name: refreshed.name,
+                    role: refreshed.role === 'Cavaleiro' ? 'cavaleiro' : 'tratador',
+                    category: refreshed.role === 'Groom' ? 'Groom / Tratador' : refreshed.role === 'Ferrador' ? 'Ferrador' : refreshed.role === 'Veterinário' ? 'Veterinário / Emergência' : undefined,
+                    email: refreshed.email,
+                    isVip: refreshed.isVip,
+                    accessStatus: 'aprovado',
+                  });
+                  setPendingUser(null);
+                  showToast(`Parabéns ${refreshed.name}! O teu acesso foi aprovado pelo Gestor.`);
+                } else if (refreshed?.accessStatus === 'bloqueado') {
+                  showToast('O acesso a este registo foi recusado pela administração.');
+                } else {
+                  showToast('O teu cadastro continua em análise pelo Gestor da EquiFlow. Aguarda aprovação.');
+                }
+              } else {
+                setShowRegisterModal(true);
+              }
+            }}
+          />
+        ) : (
+          <>
+            {/* EquiFlow Team View — Accessible exclusively to Cavaleiro, Tratador & Admin */}
+        {activeTab === 'team' && (
+          (userSession.role === 'cavaleiro' || userSession.role === 'tratador' || userSession.role === 'admin') ? (
+            <EquiFlowTeamView
+              userSession={userSession}
+              horses={horses}
+              dailyLogs={dailyLogs}
+              teamMembers={teamMembers}
+              competitionEvents={competitionEvents}
+              onAddHorse={handleAddHorse}
+              onUpdateHorse={handleUpdateHorse}
+              onAddDailyLog={handleAddDailyLog}
+              onUpdateDailyLog={handleUpdateDailyLog}
+              onDeleteDailyLog={handleDeleteDailyLog}
+              onAddTeamMember={handleAddTeamMember}
+              onCreateCompetitionEvent={handleCreateCompetitionEvent}
+              onUpdateChecklist={handleUpdateChecklist}
+              currentSubTab={teamSubTab}
+              onSelectSubTab={setTeamSubTab}
+            />
+          ) : (
+            <div className="bg-white rounded-2xl border border-[#e5dfd3] p-12 text-center space-y-4 max-w-lg mx-auto shadow-xs">
+              <div className="w-12 h-12 rounded-full bg-[#1c3a2d]/10 text-[#1c3a2d] flex items-center justify-center mx-auto text-2xl">
+                🏇
+              </div>
+              <h3 className="font-display font-semibold text-lg text-[#1e2420]">
+                Acesso Exclusivo EquiFlow Team
+              </h3>
+              <p className="text-xs text-[#5c645e] leading-relaxed">
+                A secção <strong>EquiFlow Team</strong> (gestão de cavalos, diário de estábulo, equipa e concursos) é reservada a <strong>Cavaleiros</strong> e <strong>Tratadores</strong>.
+              </p>
+              <div className="pt-2 flex justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLoginModal(true)}
+                  className="px-4 py-2 bg-[#1c3a2d] text-white text-xs font-semibold rounded-lg hover:bg-[#142a20] cursor-pointer"
+                >
+                  Entrar como Cavaleiro ou Tratador
+                </button>
+              </div>
+            </div>
+          )
+        )}
+
+        {/* EquiFlow Social — Feed Social, Reels & Zona de Avaliações */}
+        {activeTab === 'social' && (
+          <EquiFlowSocialView
+            userSession={userSession}
+            posts={socialPosts}
+            reels={socialReels}
+            reviews={communityReviews}
+            onAddPost={handleAddSocialPost}
+            onLikePost={handleLikeSocialPost}
+            onAddComment={handleAddSocialComment}
+            onAddReel={handleAddReel}
+            onLikeReel={handleLikeReel}
+            onAddReelComment={handleAddReelComment}
+            onAddReview={handleAddCommunityReview}
+            currentSubTab={socialSubTab}
+            onSelectSubTab={setSocialSubTab}
+          />
+        )}
+
+        {/* EquiFlow Work — Carreiras, Estágios & Oportunidades Equestres */}
+        {activeTab === 'work' && (
+          <EquiFlowWorkView
+            userSession={userSession}
+            jobOffers={jobOffers}
+            onApplyJob={handleApplyJob}
+            onCreateJobOffer={handleCreateJobOffer}
+            currentSubTab={workSubTab}
+            onSelectSubTab={setWorkSubTab}
+            externalShowCreateModal={showWorkCreateModal}
+            onCloseCreateModal={() => setShowWorkCreateModal(false)}
+            onOpenVipModal={() => {
+              setVipDefaultTarget('job_offer');
+              setShowVipModal(true);
+            }}
+          />
+        )}
+
+        {/* EquiFlow Transport — Logística, Partilha de Vagas em Camiões & Vans */}
+        {activeTab === 'transport' && (
+          <EquiFlowTransportView
+            userSession={userSession}
+            rides={transportRides}
+            requests={transportRequests}
+            onBookRide={handleBookTransportRide}
+            onCreateRide={handleCreateTransportRide}
+            onCreateRequest={handleCreateTransportRequest}
+            currentSubTab={transportSubTab}
+            onSelectSubTab={setTransportSubTab}
+          />
+        )}
+
+        {/* Admin Dashboard View - SECURED INTERNALLY WITH MASTER PIN 1304 */}
+        {activeTab === 'admin' && (
+          <AdminDashboardView
+            competitions={competitions}
+            professionals={professionals}
+            requestsCount={requests.length}
+            bookingsCount={bookings.length}
+            bookings={bookings}
+            registeredUsers={registeredUsers}
+            onApproveUser={handleApproveUser}
+            onRejectUser={handleRejectUser}
+            onCreateCompetition={handleCreateCompetition}
+            onUpdateCompetition={handleUpdateCompetition}
+            onDeleteCompetition={handleDeleteCompetition}
+            onToggleVerification={handleToggleVerification}
+            onUpdateBookingStatus={handleUpdateBookingStatus}
+            onGoToApp={() => setActiveTab('discover')}
+          />
+        )}
+
+        {/* Groom Job Board View */}
+        {activeTab === 'groom-jobs' && (
+          <GroomJobBoardView
+            currentPro={professionals[0]}
+            requests={requests}
+            competitions={competitions}
+            onApplyToRequest={handleApplyToRequest}
+            onToggleAvailability={handleToggleProAvailability}
+            onOpenProArea={() => setActiveTab('pro-area')}
+          />
+        )}
+
+        {/* Discover / Cavaleiro View */}
         {activeTab === 'discover' && (
           <div className="space-y-8">
             {/* Editorial Hero + Smart Search */}
             <section className="bg-white rounded-2xl border border-[#e5dfd3] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
               <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1c3a2d]/10 text-[#1c3a2d] text-xs font-semibold w-fit mb-3">
+                  <span>🏇</span>
+                  <span>{t.heroBadge}</span>
+                </div>
                 <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-semibold text-[#1e2420] leading-[1.15] tracking-tight">
-                  Encontra o profissional equestre certo, sem depender de contactos informais.
+                  {t.heroTitle}
                 </h1>
                 <p className="text-sm sm:text-base text-[#5c645e] mt-3.5 max-w-xl leading-relaxed">
-                  Pesquisa grooms, tratadores, ferradores, transporte e apoio veterinário em Portugal. Compara perfis verificados, confirma disponibilidade e reserva diretamente.
+                  {t.heroSubtitle}
                 </p>
 
                 {/* Smart Search Bar */}
                 <div className="mt-6">
                   <label htmlFor="smart-search-input" className="sr-only">
-                    Pesquisa inteligente
+                    {t.heroTitle}
                   </label>
                   <div className="relative flex items-center">
                     <Search className="w-5 h-5 text-[#5c645e] absolute left-4 pointer-events-none" />
@@ -289,7 +1156,7 @@ export function App() {
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Escreve o que precisas: ex. groom para concurso em Lisboa..."
+                      placeholder={t.smartSearchPlaceholder}
                       className="w-full pl-12 pr-28 py-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] text-sm text-[#1e2420] placeholder:text-[#5c645e]/80 focus:outline-none focus:border-[#1c3a2d] focus:bg-white transition-colors"
                     />
                     {searchQuery && (
@@ -298,7 +1165,7 @@ export function App() {
                         onClick={() => setSearchQuery('')}
                         className="absolute right-3 px-2.5 py-1 rounded-md text-xs font-medium text-[#5c645e] hover:text-[#1e2420] bg-[#f1ede4] cursor-pointer"
                       >
-                        Limpar
+                        {t.cleanSearch}
                       </button>
                     )}
                   </div>
@@ -307,7 +1174,7 @@ export function App() {
                   <div className="flex flex-wrap items-center gap-1.5 mt-3">
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5c645e] mr-1">
                       <Sparkles className="w-3.5 h-3.5 text-[#b98b48]" />
-                      Sugestões:
+                      {t.suggestions}
                     </span>
                     {SMART_EXAMPLES.map((example) => (
                       <button
@@ -327,6 +1194,9 @@ export function App() {
                 <img
                   src="/images/hero.jpg"
                   alt="Groom profissional a preparar cavalo antes de concurso"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = '/images/groom1.jpg';
+                  }}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -346,7 +1216,7 @@ export function App() {
                 >
                   {CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
-                      {cat === 'Todas' ? 'Todas as categorias' : cat}
+                      {cat === 'Todas' ? t.allCategories : cat}
                     </option>
                   ))}
                 </select>
@@ -359,9 +1229,26 @@ export function App() {
                 >
                   {REGIONS.map((reg) => (
                     <option key={reg} value={reg}>
-                      {reg === 'Todas' ? 'Todas as regiões' : reg}
+                      {reg === 'Todas' ? t.allRegions : reg}
                     </option>
                   ))}
+                </select>
+
+                {/* Filter by Language spoken */}
+                <select
+                  aria-label="Filtrar por idioma falado"
+                  value={selectedLanguageFilter}
+                  onChange={(e) => setSelectedLanguageFilter(e.target.value)}
+                  className="px-3 py-2 rounded-lg border border-[#e5dfd3] bg-[#f9f7f2] text-sm font-medium text-[#1e2420] focus:outline-none focus:border-[#1c3a2d] cursor-pointer"
+                >
+                  <option value="Todos">
+                    {lang === 'pt' ? '🗣️ Todos os idiomas' : lang === 'es' ? '🗣️ Todos los idiomas' : '🗣️ All languages'}
+                  </option>
+                  <option value="pt">🇵🇹 Português</option>
+                  <option value="es">🇪🇸 Español</option>
+                  <option value="en">🇬🇧 English</option>
+                  <option value="fr">🇫🇷 Français</option>
+                  <option value="de">🇩🇪 Deutsch</option>
                 </select>
 
                 <button
@@ -374,7 +1261,7 @@ export function App() {
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" />
-                  Disponível agora
+                  {t.availableNow}
                 </button>
 
                 <button
@@ -387,85 +1274,81 @@ export function App() {
                   }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Verificação completa
+                  {t.verifiedOnly}
                 </button>
+
+                {(searchQuery ||
+                  selectedCategory !== 'Todas' ||
+                  selectedRegion !== 'Todas' ||
+                  selectedLanguageFilter !== 'Todos' ||
+                  onlyAvailableNow ||
+                  onlyVerified ||
+                  onlyEmergency) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedCategory('Todas');
+                      setSelectedRegion('Todas');
+                      setSelectedLanguageFilter('Todos');
+                      setOnlyAvailableNow(false);
+                      setOnlyVerified(false);
+                      setOnlyEmergency(false);
+                    }}
+                    className="text-xs text-[#9a5b32] hover:underline font-semibold cursor-pointer"
+                  >
+                    {t.clearFilters}
+                  </button>
+                )}
               </div>
 
-              <div className="flex items-center justify-between lg:justify-end gap-3">
-                <span className="text-xs font-medium text-[#5c645e]">
-                  {filteredProfessionals.length} profissional(is)
-                </span>
-
-                <div className="inline-flex rounded-lg border border-[#e5dfd3] bg-[#f9f7f2] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('list')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                      viewMode === 'list'
-                        ? 'bg-white text-[#1e2420] shadow-xs'
-                        : 'text-[#5c645e] hover:text-[#1e2420]'
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    Lista
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('map')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                      viewMode === 'map'
-                        ? 'bg-white text-[#1e2420] shadow-xs'
-                        : 'text-[#5c645e] hover:text-[#1e2420]'
-                    }`}
-                  >
-                    <MapIcon className="w-3.5 h-3.5" />
-                    Mapa
-                  </button>
-                </div>
+              {/* View Switcher: List vs Map */}
+              <div className="flex items-center gap-1 bg-[#f9f7f2] p-1 rounded-lg border border-[#e5dfd3] self-start lg:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    viewMode === 'list'
+                      ? 'bg-[#1c3a2d] text-[#f9f7f2] shadow-xs'
+                      : 'text-[#5c645e] hover:text-[#1e2420]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  {t.gridView}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('map')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    viewMode === 'map'
+                      ? 'bg-[#1c3a2d] text-[#f9f7f2] shadow-xs'
+                      : 'text-[#5c645e] hover:text-[#1e2420]'
+                  }`}
+                >
+                  <MapIcon className="w-3.5 h-3.5" />
+                  {t.mapView}
+                </button>
               </div>
             </section>
 
-            {/* Emergency Active Callout Banner */}
-            {onlyEmergency && (
-              <div className="bg-[#f9efe8] border-2 border-[#94522a] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 shadow-sm">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-xl bg-[#94522a] text-white flex items-center justify-center shrink-0 shadow-xs text-xl">
-                    🚨
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="font-display font-bold text-base text-[#94522a]">
-                        Apoio de Urgência Veterinária 24h Ativo
-                      </h2>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#94522a] text-white uppercase tracking-wider">
-                        A qualquer momento
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#5c645e] mt-0.5">
-                      A filtrar médicos veterinários com disponibilidade imediata e unidade móvel (cólicas, suturas, imprevistos a qualquer hora).
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOnlyEmergency(false);
-                    setSelectedCategory('Todas');
-                  }}
-                  className="px-4 py-2 rounded-xl bg-white border border-[#94522a]/40 text-[#94522a] hover:bg-[#94522a] hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
-                >
-                  ✕ Desativar Urgência / Ver Todos
-                </button>
-              </div>
-            )}
+            {/* Results Counter */}
+            <div className="flex items-center justify-between text-xs sm:text-sm text-[#5c645e]">
+              <span>
+                {t.showingResults} <strong className="text-[#1e2420]">{filteredProfessionals.length}</strong> {t.professionalsWord}
+                {selectedCategory !== 'Todas' ? ` em ${selectedCategory}` : ''}
+                {selectedRegion !== 'Todas' ? ` na região ${selectedRegion}` : ''}
+              </span>
+              {onlyEmergency && (
+                <span className="text-amber-800 font-semibold bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200">
+                  {lang === 'pt' ? 'Modo Urgência Veterinária 24h' : lang === 'es' ? 'Modo Urgencia Veterinaria 24h' : '24/7 Emergency Mode'}
+                </span>
+              )}
+            </div>
 
-            {/* Results: List or Map */}
+            {/* View Mode Content */}
             {viewMode === 'list' ? (
               filteredProfessionals.length > 0 ? (
-                <section
-                  aria-label="Lista de profissionais"
-                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
-                >
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {filteredProfessionals.map(({ pro, matchScore }) => (
                     <ProfessionalCard
                       key={pro.id}
@@ -476,35 +1359,35 @@ export function App() {
                       onOpenProfile={(p, mode = 'profile') => setModalState({ pro: p, mode })}
                     />
                   ))}
-                </section>
+                </div>
               ) : (
-                <div className="bg-white rounded-xl border border-[#e5dfd3] p-10 text-center">
-                  <p className="font-display text-xl font-semibold text-[#1e2420]">
-                    Nenhum profissional encontrado com estes filtros
+                <div className="bg-white rounded-2xl border border-[#e5dfd3] p-12 text-center space-y-3">
+                  <p className="font-display font-semibold text-lg text-[#1e2420]">
+                    {t.noProsFound}
                   </p>
-                  <p className="text-sm text-[#5c645e] mt-1">
-                    Experimenta alargar a região ou publicar um pedido aberto para receberes propostas.
+                  <p className="text-sm text-[#5c645e] max-w-md mx-auto">
+                    {t.noProsSubtitle}
                   </p>
-                  <div className="mt-4 flex justify-center gap-3">
+                  <div className="pt-2 flex items-center justify-center gap-3">
                     <button
                       type="button"
                       onClick={() => {
-                        setSearchQuery('');
                         setSelectedCategory('Todas');
                         setSelectedRegion('Todas');
+                        setSearchQuery('');
                         setOnlyAvailableNow(false);
                         setOnlyVerified(false);
                       }}
-                      className="px-4 py-2 rounded-lg border border-[#e5dfd3] text-sm font-medium hover:bg-[#f1ede4] cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-[#f1ede4] text-[#1c3a2d] text-sm font-semibold hover:bg-[#e5dfd3] cursor-pointer"
                     >
-                      Limpar filtros
+                      {t.clearFilters}
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab('requests')}
                       className="px-4 py-2 rounded-lg bg-[#1c3a2d] text-[#f9f7f2] text-sm font-semibold hover:bg-[#142a20] cursor-pointer"
                     >
-                      Publicar Pedido
+                      {t.publishRequestBtn}
                     </button>
                   </div>
                 </div>
@@ -518,10 +1401,11 @@ export function App() {
           </div>
         )}
 
+        {/* Requests and Competitions */}
         {activeTab === 'requests' && (
           <RequestsAndCompetitionsView
             requests={requests}
-            competitions={COMPETITIONS}
+            competitions={competitions}
             onPublishRequest={handlePublishRequest}
             onFilterByRegion={(region) => {
               setSelectedRegion(region);
@@ -531,6 +1415,7 @@ export function App() {
           />
         )}
 
+        {/* Compare View */}
         {activeTab === 'compare' && (
           <CompareView
             professionals={comparedProfessionals}
@@ -540,6 +1425,7 @@ export function App() {
           />
         )}
 
+        {/* Bookings & Chat */}
         {activeTab === 'bookings' && (
           <BookingsAndChatView
             bookings={bookings}
@@ -549,6 +1435,7 @@ export function App() {
           />
         )}
 
+        {/* Professional Area (Dashboard for Pro) */}
         {activeTab === 'pro-area' && (
           <ProfessionalAreaView
             professional={professionals[0]}
@@ -556,11 +1443,48 @@ export function App() {
             onToggleAvailability={handleToggleProAvailability}
             onUpdateProfile={handleUpdateProProfile}
             onUpdateBookingStatus={handleUpdateBookingStatus}
+            onOpenVipModal={() => {
+              setVipDefaultTarget('professional');
+              setShowVipModal(true);
+            }}
           />
         )}
 
+        {/* Landing Page */}
         {activeTab === 'landing' && (
-          <LandingPageView onExploreMvp={() => setActiveTab('discover')} />
+          <LandingPageView
+            onExploreMvp={() => setActiveTab('discover')}
+            onOpenRegister={() => setShowRegisterModal(true)}
+          />
+        )}
+
+        {/* Instagram Bio Landing Page View */}
+        {activeTab === 'instagram' && (
+          <InstagramBioPageView
+            onGoToDiscover={() => setActiveTab('discover')}
+            onOpenRegister={() => setShowRegisterModal(true)}
+            onGoToCompetitions={() => setActiveTab('requests')}
+            onEmergencyClick={handleEmergencyClick}
+            lang={lang}
+            onChangeLang={setLang}
+            onDirectRegisterLead={handleDirectRegisterLead}
+          />
+        )}
+
+        {/* EquiFlow Transport Logistics View */}
+        {activeTab === 'transport' && (
+          <EquiFlowTransportView
+            userSession={userSession}
+            rides={transportRides}
+            requests={transportRequests}
+            currentSubTab={transportSubTab}
+            onSelectSubTab={setTransportSubTab}
+            onBookRide={handleBookTransportRide}
+            onCreateRide={handleCreateTransportRide}
+            onCreateRequest={handleCreateTransportRequest}
+          />
+        )}
+          </>
         )}
       </main>
 
@@ -592,25 +1516,133 @@ export function App() {
         </div>
       )}
 
+      {/* Registration / Cadastro Modal */}
+      <RegistrationModal
+        isOpen={showRegisterModal}
+        onClose={() => setShowRegisterModal(false)}
+        onRegisterRider={handleRegisterRider}
+        onRegisterPro={handleRegisterPro}
+        lang={lang}
+      />
+
+      {/* Registration Success / Pending Approval Modal */}
+      {showRegistrationSuccessModal && pendingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-3xl border border-[#e5dfd3] shadow-2xl max-w-lg w-full p-6 sm:p-8 space-y-5 text-center relative overflow-hidden">
+            <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-800 flex items-center justify-center mx-auto shadow-sm">
+              <ShieldCheck className="w-8 h-8 text-amber-700" />
+            </div>
+
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold uppercase tracking-wider">
+                <span>🛡️ Cadastro Submetido com Sucesso</span>
+              </div>
+              <h3 className="font-display font-bold text-2xl text-[#142a20]">
+                O teu registo foi recebido!
+              </h3>
+              <p className="text-sm text-[#4a554f] leading-relaxed">
+                Obrigado, <strong>{pendingUser.name}</strong>. Para salvaguarda e integridade da comunidade equestre em Portugal e Espanha, 
+                <strong> todos os novos perfis são revistos e aprovados pela administração da EquiFlow antes de terem acesso</strong>.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#fdfcf9] border border-[#e5dfd3] text-left text-xs space-y-2 text-[#5c645e]">
+              <div className="flex justify-between items-center pb-2 border-b border-[#e5dfd3]/60">
+                <span className="font-semibold text-[#1e2420]">Estado Atual:</span>
+                <span className="text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                  ⏳ A aguardar validação do Gestor
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span>Email registado:</span>
+                <span className="font-medium text-[#1e2420]">{pendingUser.email}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span>Função:</span>
+                <span className="font-medium text-[#1e2420]">{pendingUser.role}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span>Região:</span>
+                <span className="font-medium text-[#1e2420]">{pendingUser.region}</span>
+              </div>
+            </div>
+
+            <p className="text-xs text-[#5c645e]">
+              Assim que o Gestor aprovar a tua inscrição, poderás iniciar sessão diretamente com o teu email.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setShowRegistrationSuccessModal(false)}
+              className="w-full py-3.5 px-5 bg-gradient-to-r from-[#1c3a2d] to-[#274839] hover:from-[#142a20] hover:to-[#1e3b2e] text-white font-bold text-sm rounded-xl shadow-md transition-all cursor-pointer"
+            >
+              Compreendido / Ver Estado
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Login Modal */}
+      <LoginModal
+        isOpen={showLoginModal}
+        onClose={() => setShowLoginModal(false)}
+        onLogin={handleLogin}
+        onOpenRegister={() => {
+          setShowLoginModal(false);
+          setShowRegisterModal(true);
+        }}
+        registeredUsers={registeredUsers}
+      />
+
       {/* Profile & Booking Modal */}
       {modalState && (
         <ProfileAndBookingModal
           pro={modalState.pro}
+          communityReviews={communityReviews}
           initialMode={modalState.mode}
           onClose={() => setModalState(null)}
           onCreateBooking={handleCreateBooking}
+          onAddReview={handleAddCommunityReview}
         />
       )}
 
-      {/* Footer */}
-      <footer className="border-t border-[#e5dfd3] bg-white/60 py-6 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#5c645e]">
-          <span>
-            <strong className="text-[#1e2420]">EquiFlow</strong> — Encontrar → Filtrar → Confiar → Comparar → Contactar → Reservar → Resolver
-          </span>
-          <span>MVP • Setor Equestre Portugal</span>
-        </div>
-      </footer>
+      {/* Destaque VIP (25€ / mês) Modal */}
+      <VipSubscriptionModal
+        isOpen={showVipModal}
+        onClose={() => setShowVipModal(false)}
+        userSession={userSession}
+        onConfirmVip={handleConfirmVip}
+        defaultTarget={vipDefaultTarget}
+      />
+
+      {/* Install App Banner (PWA / Mobile) */}
+      <InstallAppBanner />
+
+      {/* Mobile Native Bottom Navigation Bar (Hidden on Admin & Instagram Bio) */}
+      {activeTab !== 'admin' && activeTab !== 'instagram' && (
+        <MobileBottomNav
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          bookingsCount={bookings.length}
+          onEmergencyClick={() => {
+            setActiveTab('discover');
+            setSelectedCategory('Todas');
+            setOnlyEmergency(true);
+          }}
+        />
+      )}
+
+      {/* Footer (Hidden on Admin & Instagram Bio) */}
+      {activeTab !== 'admin' && activeTab !== 'instagram' && (
+        <footer className="border-t border-[#e5dfd3] bg-white/60 py-6 mt-12 pb-24 md:pb-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#5c645e]">
+            <span>
+              <strong className="text-[#1e2420]">EquiFlow</strong> — Encontrar → Filtrar → Confiar → Comparar → Contactar → Reservar → Resolver
+            </span>
+            <span>MVP • Setor Equestre Portugal</span>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

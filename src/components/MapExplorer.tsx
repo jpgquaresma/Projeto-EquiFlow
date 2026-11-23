@@ -103,6 +103,9 @@ export const MapExplorer: React.FC<MapExplorerProps> = ({
               <img
                 src={selectedPro.avatar}
                 alt={selectedPro.name}
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = '/images/groom1.jpg';
+                }}
                 className="w-16 h-16 rounded-full object-cover border border-[#e5dfd3]"
               />
               <div>

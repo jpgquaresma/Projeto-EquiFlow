@@ -91,6 +91,9 @@ export const BookingsAndChatView: React.FC<BookingsAndChatViewProps> = ({
                     <img
                       src={bk.professionalAvatar}
                       alt={bk.professionalName}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = '/images/groom1.jpg';
+                      }}
                       className="w-11 h-11 rounded-full object-cover border border-[#e5dfd3]"
                     />
                     <div>

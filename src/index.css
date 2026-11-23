@@ -15,12 +15,30 @@
 }
 
 @layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+    box-sizing: border-box;
+  }
+
   html {
     font-family: var(--font-sans);
     background-color: var(--color-ivory);
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     scroll-behavior: smooth;
+    /* Prevent double-tap zoom delay */
+    touch-action: manipulation;
+    overflow-x: hidden;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    overflow-x: hidden;
+    /* Safe-area insets for modern mobile displays with notch */
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
   }
 
   h1, h2, h3, .font-display {
@@ -38,4 +56,13 @@
     color: #76817a !important;
     opacity: 1 !important;
   }
+}
+
+/* Mobile Safe Areas and Navigation Utilities */
+.safe-bottom {
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
+}
+
+.safe-top {
+  padding-top: max(8px, env(safe-area-inset-top, 8px));
 }

@@ -17,10 +17,12 @@ import {
   Sparkles,
   FileCheck2,
   AlertTriangle,
+  Play,
 } from 'lucide-react';
 
 interface LandingPageViewProps {
   onExploreMvp: () => void;
+  onOpenRegister?: () => void;
 }
 
 type LeadRole = 'cavaleiro' | 'profissional';
@@ -355,7 +357,7 @@ const FAQS = [
   },
 ];
 
-export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }) => {
+export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp, onOpenRegister }) => {
   const [previewCategory, setPreviewCategory] = useState<PreviewCategory>('Grooms');
   const [urgentPreview, setUrgentPreview] = useState(false);
   const [activeRegionHub, setActiveRegionHub] = useState<RegionKey>('Ribatejo / Golegã');
@@ -534,10 +536,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
             <div className="flex flex-wrap items-center gap-3.5 pt-1">
               <button
                 type="button"
-                onClick={scrollToForm}
+                onClick={onOpenRegister || scrollToForm}
                 className="inline-flex items-center gap-2.5 px-7 py-4 rounded-xl bg-[#142e22] hover:bg-[#0d2017] text-white font-semibold text-sm shadow-lg shadow-[#142e22]/15 transition-all cursor-pointer"
               >
-                Garantir Acesso Prioritário
+                Criar Conta / Cadastro
                 <ArrowRight className="w-4 h-4" />
               </button>
 
@@ -702,6 +704,34 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Official Presentation Video Section */}
+      <section className="rounded-3xl bg-gradient-to-br from-[#142e22] via-[#1c3a2d] to-[#142e22] text-white p-6 sm:p-10 shadow-xl overflow-hidden relative">
+        <div className="max-w-3xl mx-auto text-center space-y-3 mb-8">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 text-white text-xs font-semibold backdrop-blur-xs border border-white/15">
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Vídeo Oficial de Apresentação</span>
+          </div>
+          <h2 className="!font-sans text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            Descobre o EquiFlow em Ação
+          </h2>
+          <p className="text-sm sm:text-base text-white/80 max-w-xl mx-auto leading-relaxed">
+            Vê como o EquiFlow simplifica a contratação, o planeamento de estábulo e a gestão de concursos num ecossistema moderno e integrado.
+          </p>
+        </div>
+
+        <div className="max-w-4xl mx-auto rounded-2xl overflow-hidden bg-black shadow-2xl border border-white/15 aspect-video relative group">
+          <video
+            controls
+            playsInline
+            poster="https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?auto=format&fit=crop&w=1200&q=80"
+            className="w-full h-full object-cover"
+          >
+            <source src="/videos/equiflow-presentation.mp4" type="video/mp4" />
+            O seu navegador não suporta a reprodução deste vídeo.
+          </video>
         </div>
       </section>
 

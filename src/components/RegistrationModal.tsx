@@ -1,0 +1,1023 @@
+import React, { useState } from 'react';
+import {
+  X,
+  Sparkles,
+  AlertCircle,
+  Stethoscope,
+  Hammer,
+  CreditCard,
+  Smartphone,
+  Building,
+  ShieldCheck,
+} from 'lucide-react';
+import type {
+  AccountType,
+  Professional,
+  RateUnit,
+  Region,
+  RiderProfile,
+  ServiceCategory,
+  AppLanguage,
+  RegistrationPaymentType,
+  UserPaymentMethod,
+} from '../types/equiflow';
+import { TRANSLATIONS } from '../i18n/translations';
+
+interface RegistrationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onRegisterRider: (rider: RiderProfile) => void;
+  onRegisterPro: (pro: Professional) => void;
+  lang?: AppLanguage;
+}
+
+const REGIONS: Region[] = [
+  'Lisboa & Tejo',
+  'Ribatejo / Golegã',
+  'Algarve / Vilamoura',
+  'Porto & Norte',
+  'Centro / Coimbra & Leiria',
+  'Alentejo',
+  'Madeira & Açores',
+  'Espanha — Andaluzia (Vejer / Sunshine Tour)',
+  'Espanha — Madrid & Centro',
+  'Espanha — Catalunha (Barcelona)',
+  'Espanha — Valência (Oliva Nova)',
+  'Espanha — Galiza & Norte',
+  'França / Centro Equestre',
+  'Outro Internacional',
+];
+
+const LANGUAGES_OPTIONS = [
+  { code: 'pt', label: '🇵🇹 Português' },
+  { code: 'es', label: '🇪🇸 Espanhol / Español' },
+  { code: 'en', label: '🇬🇧 Inglês / English' },
+  { code: 'fr', label: '🇫🇷 Francês / Français' },
+  { code: 'de', label: '🇩🇪 Alemão / Deutsch' },
+];
+
+const GROOM_SPECIALTIES = [
+  'Trançagem de Concurso',
+  'Paddock & Boxes',
+  'Cuidados Pós-Prova & Crioterapia',
+  'Tosquia & Apresentação',
+  'Preparação de Arreios',
+  'Gestão de 3+ Cavalos',
+  'Acompanhamento em Camião',
+];
+
+const FERRADOR_SPECIALTIES = [
+  'Ferração a Quente',
+  'Ferração a Frio',
+  'Ferração Ortopédica & Corretiva',
+  'Reparação Urgente em Concurso',
+  'Aprumos e Desbaste de Poldros',
+  'Palmilhas e Resinas Especiais',
+];
+
+const VET_SPECIALTIES = [
+  'Urgências 24h & Cólicas',
+  'Medicina Desportiva & Claudicações',
+  'Odontologia Equina',
+  'Suturas & Tratamento de Feridas',
+  'Controlo de Fadiga em Prova',
+  'Apoio Veterinário Oficial em Provas',
+];
+
+export const RegistrationModal: React.FC<RegistrationModalProps> = ({
+  isOpen,
+  onClose,
+  onRegisterRider,
+  onRegisterPro,
+  lang = 'pt',
+}) => {
+  const t = TRANSLATIONS[lang];
+  const [selectedType, setSelectedType] = useState<AccountType>('cavaleiro');
+  const [step, setStep] = useState<'type' | 'form'>('type');
+
+  // Common Fields
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [region, setRegion] = useState<Region>('Lisboa & Tejo');
+  const [city, setCity] = useState('');
+  const [bio, setBio] = useState('');
+  const [selectedLanguages, setSelectedLanguages] = useState<string[]>(['pt']);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Cavaleiro Specific Fields
+  const [riderType, setRiderType] = useState<'Amador' | 'Profissional' | 'Proprietário' | 'Centro Hípico'>('Amador');
+  const [discipline, setDiscipline] = useState('Salto de Obstáculos');
+  const [horsesCount, setHorsesCount] = useState(2);
+
+  // Pro Specific Fields (Groom, Ferrador, Vet)
+  const [headline, setHeadline] = useState('');
+  const [dailyRate, setDailyRate] = useState<number>(80);
+  const [rateUnit, setRateUnit] = useState<RateUnit>('dia');
+  const [experienceYears, setExperienceYears] = useState<number>(5);
+  const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
+  const [availableNow, setAvailableNow] = useState(true);
+
+  // Vet Specific
+  const [omvNumber, setOmvNumber] = useState('');
+  const [emergencyReady, setEmergencyReady] = useState(true);
+
+  // Mandatory Payment Method Fields (MB WAY / Multibanco / Cartão)
+  const [paymentType, setPaymentType] = useState<RegistrationPaymentType>('mbway');
+  const [mbWayPhone, setMbWayPhone] = useState('');
+  const [taxId, setTaxId] = useState('');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
+
+  if (!isOpen) return null;
+
+  const handleSelectType = (type: AccountType) => {
+    setSelectedType(type);
+    setFormError(null);
+
+    // Set smart defaults according to type
+    if (type === 'cavaleiro') {
+      setDiscipline('Salto de Obstáculos');
+    } else if (type === 'groom') {
+      setRateUnit('dia');
+      setDailyRate(85);
+      setHeadline('Groom de Concurso & Tratador Profissional');
+      setSelectedSpecialties(['Trançagem de Concurso', 'Paddock & Boxes']);
+    } else if (type === 'ferrador') {
+      setRateUnit('serviço');
+      setDailyRate(90);
+      setHeadline('Ferrador Certificado • Ferração a Quente e Ortopédica');
+      setSelectedSpecialties(['Ferração a Quente', 'Reparação Urgente em Concurso']);
+    } else if (type === 'veterinario') {
+      setRateUnit('serviço');
+      setDailyRate(100);
+      setHeadline('Médico(a) Veterinário(a) Equino(a) • Urgências & Medicina Desportiva');
+      setSelectedSpecialties(['Urgências 24h & Cólicas', 'Medicina Desportiva & Claudicações']);
+    }
+
+    setStep('form');
+  };
+
+  const toggleSpecialty = (item: string) => {
+    setSelectedSpecialties((prev) =>
+      prev.includes(item) ? prev.filter((s) => s !== item) : [...prev, item]
+    );
+  };
+
+  const toggleLanguage = (code: string) => {
+    setSelectedLanguages((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+    );
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!name.trim()) {
+      setFormError('Por favor introduz o teu nome completo.');
+      return;
+    }
+
+    // Validate Mandatory Payment Method
+    if (paymentType === 'mbway') {
+      const cleanPhone = (mbWayPhone || phone).replace(/[^0-9]/g, '');
+      if (cleanPhone.length < 9) {
+        setFormError('Por favor introduz um número de telemóvel MB WAY válido com pelo menos 9 dígitos.');
+        return;
+      }
+    } else if (paymentType === 'multibanco') {
+      const cleanTax = taxId.replace(/[^0-9]/g, '');
+      if (cleanTax.length < 9) {
+        setFormError('Por favor introduz um NIF válido de 9 dígitos para faturação e emissão Multibanco.');
+        return;
+      }
+    } else if (paymentType === 'cartao') {
+      const cleanCard = cardNumber.replace(/[^0-9]/g, '');
+      if (cleanCard.length < 13 || !cardExpiry.trim()) {
+        setFormError('Por favor introduz os dados completos do cartão de crédito (número e validade).');
+        return;
+      }
+    }
+
+    const paymentMethodData: UserPaymentMethod = {
+      type: paymentType,
+      label:
+        paymentType === 'mbway'
+          ? `MB WAY (+351 ${(mbWayPhone || phone).trim() || '912 345 678'})`
+          : paymentType === 'multibanco'
+          ? `Multibanco (NIF ${taxId.trim() || '999999990'})`
+          : `Cartão de Crédito •••• ${cardNumber.replace(/[^0-9]/g, '').slice(-4) || '4242'}`,
+      mbWayPhone: paymentType === 'mbway' ? (mbWayPhone || phone).trim() : undefined,
+      taxId: paymentType === 'multibanco' ? taxId.trim() : undefined,
+      cardNumberMasked:
+        paymentType === 'cartao'
+          ? `•••• •••• •••• ${cardNumber.replace(/[^0-9]/g, '').slice(-4) || '4242'}`
+          : undefined,
+      cardExpiry: paymentType === 'cartao' ? cardExpiry.trim() : undefined,
+      verifiedAt: 'Hoje',
+    };
+
+    if (selectedType === 'cavaleiro') {
+      onRegisterRider({
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        riderType,
+        discipline,
+        region,
+        city: city.trim() || region,
+        horsesCount,
+        languages: selectedLanguages,
+        paymentMethod: paymentMethodData,
+      });
+      onClose();
+      return;
+    }
+
+    // Professional Registration (Groom, Ferrador, Veterinario)
+    let category: ServiceCategory = 'Groom / Tratador';
+    let defaultAvatar = '/images/groom1.jpg';
+
+    if (selectedType === 'ferrador') {
+      category = 'Ferrador';
+      defaultAvatar = '/images/groom2.jpg';
+    } else if (selectedType === 'veterinario') {
+      category = 'Veterinário / Emergência';
+      defaultAvatar = '/images/groom3.jpg';
+      if (!omvNumber.trim()) {
+        setFormError('Por favor introduz o teu número de cédula OMV.');
+        return;
+      }
+    }
+
+    const newProfessional: Professional = {
+      id: `pro-new-${Date.now()}`,
+      name: name.trim(),
+      category,
+      headline: headline.trim() || `${category} na zona de ${region}`,
+      region,
+      city: city.trim() || region,
+      coordinates: { x: 30 + Math.random() * 20, y: 35 + Math.random() * 30 },
+      avatar: defaultAvatar,
+      dailyRate: Number(dailyRate) || 80,
+      rateUnit,
+      experienceYears: Number(experienceYears) || 3,
+      verifiedIdentity: true,
+      verifiedExperience: false, // will be verified by admin
+      acceptingNewClients: true,
+      availableNow,
+      emergencyReady: selectedType === 'veterinario' ? emergencyReady : undefined,
+      rating: 5.0,
+      reviewCount: 0,
+      completedJobs: 0,
+      responseTime: '< 30 min',
+      disciplines: [discipline || 'Obstáculos'],
+      specialties: selectedSpecialties.length > 0 ? selectedSpecialties : ['Maneio Geral'],
+      bio:
+        bio.trim() ||
+        `${name.trim()}, profissional dedicado ao setor equestre na região de ${region}.`,
+      availabilityDays: [
+        { day: 'Sex', label: '15 Nov', available: true },
+        { day: 'Sáb', label: '16 Nov', available: true },
+        { day: 'Dom', label: '17 Nov', available: true },
+        { day: 'Seg', label: '18 Nov', available: true },
+        { day: 'Ter', label: '19 Nov', available: true },
+        { day: 'Qua', label: '20 Nov', available: true },
+        { day: 'Qui', label: '21 Nov', available: true },
+      ],
+      languages: selectedLanguages,
+      reviews: [],
+      paymentMethod: paymentMethodData,
+    };
+
+    onRegisterPro(newProfessional);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white rounded-2xl border border-[#e5dfd3] shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="p-6 border-b border-[#e5dfd3] flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#1c3a2d] text-white flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-[#b98b48]" />
+            </div>
+            <div>
+              <h2 className="font-display font-semibold text-xl text-[#1e2420]">
+                {step === 'type' ? t.registerTitle : `Registo de ${selectedType.toUpperCase()}`}
+              </h2>
+              <p className="text-xs text-[#5c645e]">
+                {step === 'type'
+                  ? t.registerSubtitle
+                  : 'Preenche os teus dados para personalizar o teu painel'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 text-[#5c645e] hover:text-[#1e2420] rounded-lg hover:bg-[#f1ede4] cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* STEP 1: Select Profile Type */}
+        {step === 'type' && (
+          <div className="p-6 space-y-4">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#9a5b32] block mb-1">
+              {t.chooseProfilePrompt}
+            </span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* Cavaleiro Card */}
+              <button
+                type="button"
+                onClick={() => handleSelectType('cavaleiro')}
+                className="p-4 rounded-xl border border-[#e5dfd3] hover:border-[#1c3a2d] hover:bg-[#f9f7f2] text-left transition-all cursor-pointer group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="w-10 h-10 rounded-lg bg-[#f1ede4] text-[#1c3a2d] group-hover:bg-[#1c3a2d] group-hover:text-white flex items-center justify-center text-xl transition-colors">
+                    🏇
+                  </div>
+                  <h3 className="font-display font-semibold text-base text-[#1e2420] mt-3">
+                    {t.roleRider}
+                  </h3>
+                  <p className="text-xs text-[#5c645e] mt-1 leading-relaxed">
+                    {t.riderDesc}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-[#1c3a2d] mt-3 block group-hover:underline">
+                  {t.register} →
+                </span>
+              </button>
+
+              {/* Tratador Card */}
+              <button
+                type="button"
+                onClick={() => handleSelectType('groom')}
+                className="p-4 rounded-xl border border-[#e5dfd3] hover:border-[#1c3a2d] hover:bg-[#f9f7f2] text-left transition-all cursor-pointer group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="w-10 h-10 rounded-lg bg-[#f1ede4] text-[#9a5b32] group-hover:bg-[#9a5b32] group-hover:text-white flex items-center justify-center text-xl transition-colors">
+                    🧰
+                  </div>
+                  <h3 className="font-display font-semibold text-base text-[#1e2420] mt-3">
+                    {t.roleGroom}
+                  </h3>
+                  <p className="text-xs text-[#5c645e] mt-1 leading-relaxed">
+                    {t.groomDesc}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-[#9a5b32] mt-3 block group-hover:underline">
+                  {t.register} →
+                </span>
+              </button>
+
+              {/* Ferrador Card */}
+              <button
+                type="button"
+                onClick={() => handleSelectType('ferrador')}
+                className="p-4 rounded-xl border border-[#e5dfd3] hover:border-[#1c3a2d] hover:bg-[#f9f7f2] text-left transition-all cursor-pointer group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="w-10 h-10 rounded-lg bg-[#f1ede4] text-[#1c3a2d] group-hover:bg-[#1c3a2d] group-hover:text-white flex items-center justify-center transition-colors">
+                    <Hammer className="w-5 h-5" />
+                  </div>
+                  <h3 className="font-display font-semibold text-base text-[#1e2420] mt-3">
+                    {t.roleFarrier}
+                  </h3>
+                  <p className="text-xs text-[#5c645e] mt-1 leading-relaxed">
+                    {t.farrierDesc}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-[#1c3a2d] mt-3 block group-hover:underline">
+                  {t.register} →
+                </span>
+              </button>
+
+              {/* Veterinário Card */}
+              <button
+                type="button"
+                onClick={() => handleSelectType('veterinario')}
+                className="p-4 rounded-xl border border-[#e5dfd3] hover:border-[#1c3a2d] hover:bg-[#f9f7f2] text-left transition-all cursor-pointer group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="w-10 h-10 rounded-lg bg-[#f1ede4] text-rose-700 group-hover:bg-rose-700 group-hover:text-white flex items-center justify-center transition-colors">
+                    <Stethoscope className="w-5 h-5" />
+                  </div>
+                  <h3 className="font-display font-semibold text-base text-[#1e2420] mt-3">
+                    {t.roleVet}
+                  </h3>
+                  <p className="text-xs text-[#5c645e] mt-1 leading-relaxed">
+                    {t.vetDesc}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-rose-700 mt-3 block group-hover:underline">
+                  {t.register} →
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 2: Adapted Form */}
+        {step === 'form' && (
+          <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-[#f1ede4]">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#1c3a2d] flex items-center gap-1.5">
+                {selectedType === 'cavaleiro' && '🏇 Perfil de Cavaleiro / Contratante'}
+                {selectedType === 'groom' && '🧰 Perfil de Tratador / Groom'}
+                {selectedType === 'ferrador' && '🔨 Perfil de Ferrador'}
+                {selectedType === 'veterinario' && '🩺 Perfil de Médico Veterinário'}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setStep('type')}
+                className="text-xs text-[#9a5b32] hover:underline font-semibold cursor-pointer"
+              >
+                ← Mudar Perfil
+              </button>
+            </div>
+
+            {formError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {formError}
+              </div>
+            )}
+
+            {/* General Fields */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                  Nome Completo *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ex: Maria João Silva"
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                  Telefone / WhatsApp *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="Ex: 912 345 678"
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                Email
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Ex: utilizador@equiflow.pt"
+                className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                  Região Principal *
+                </label>
+                <select
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value as Region)}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#e5dfd3] bg-white focus:outline-none focus:border-[#1c3a2d]"
+                >
+                  {REGIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                  Cidade / Concelho
+                </label>
+                <input
+                  type="text"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Ex: Cascais, Golegã, Vilamoura..."
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                />
+              </div>
+            </div>
+
+            {/* ADAPTED FIELDS FOR CAVALEIRO */}
+            {selectedType === 'cavaleiro' && (
+              <div className="space-y-3 pt-2 border-t border-[#f1ede4]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      Tipo de Cavaleiro / Contratante
+                    </label>
+                    <select
+                      value={riderType}
+                      onChange={(e) => setRiderType(e.target.value as any)}
+                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#e5dfd3] bg-white focus:outline-none focus:border-[#1c3a2d]"
+                    >
+                      <option value="Amador">Cavaleiro Amador</option>
+                      <option value="Profissional">Cavaleiro de Competição</option>
+                      <option value="Proprietário">Proprietário de Cavalos</option>
+                      <option value="Centro Hípico">Centro Hípico / Coudelaria</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      Número de Cavalos
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={horsesCount}
+                      onChange={(e) => setHorsesCount(Math.max(1, Number(e.target.value)))}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Disciplina Equestre Praticada
+                  </label>
+                  <input
+                    type="text"
+                    value={discipline}
+                    onChange={(e) => setDiscipline(e.target.value)}
+                    placeholder="Ex: Salto de Obstáculos (1.20m), Dressage, CCE..."
+                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* ADAPTED FIELDS FOR TRATADOR (GROOM) */}
+            {selectedType === 'groom' && (
+              <div className="space-y-3 pt-2 border-t border-[#f1ede4]">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Título Profissional (Headline)
+                  </label>
+                  <input
+                    type="text"
+                    value={headline}
+                    onChange={(e) => setHeadline(e.target.value)}
+                    placeholder="Ex: Groom de Concurso CSI/CSN • Trançagem & Maneio de Boxes"
+                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      Tarifa Diária (€ / dia)
+                    </label>
+                    <input
+                      type="number"
+                      min={20}
+                      value={dailyRate}
+                      onChange={(e) => setDailyRate(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      Anos de Experiência
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={experienceYears}
+                      onChange={(e) => setExperienceYears(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Especialidades de Maneio
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-1">
+                    {GROOM_SPECIALTIES.map((spec) => (
+                      <label key={spec} className="flex items-center gap-2 text-xs text-[#1e2420] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedSpecialties.includes(spec)}
+                          onChange={() => toggleSpecialty(spec)}
+                          className="rounded text-[#1c3a2d]"
+                        />
+                        <span>{spec}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ADAPTED FIELDS FOR FERRADOR */}
+            {selectedType === 'ferrador' && (
+              <div className="space-y-3 pt-2 border-t border-[#f1ede4]">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Título Profissional
+                  </label>
+                  <input
+                    type="text"
+                    value={headline}
+                    onChange={(e) => setHeadline(e.target.value)}
+                    placeholder="Ex: Ferrador Certificado • Ferração a Quente e Ortopédica"
+                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      Tarifa Base (€ / serviço ou cavalo)
+                    </label>
+                    <input
+                      type="number"
+                      min={30}
+                      value={dailyRate}
+                      onChange={(e) => setDailyRate(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      Anos de Atividade
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={experienceYears}
+                      onChange={(e) => setExperienceYears(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Competências de Ferração
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-1">
+                    {FERRADOR_SPECIALTIES.map((spec) => (
+                      <label key={spec} className="flex items-center gap-2 text-xs text-[#1e2420] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedSpecialties.includes(spec)}
+                          onChange={() => toggleSpecialty(spec)}
+                          className="rounded text-[#1c3a2d]"
+                        />
+                        <span>{spec}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ADAPTED FIELDS FOR VETERINARIO */}
+            {selectedType === 'veterinario' && (
+              <div className="space-y-3 pt-2 border-t border-[#f1ede4]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      Nº Cédula Profissional OMV *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={omvNumber}
+                      onChange={(e) => setOmvNumber(e.target.value)}
+                      placeholder="Ex: OMV 5421"
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      Consulta Base / Urgência (€)
+                    </label>
+                    <input
+                      type="number"
+                      min={50}
+                      value={dailyRate}
+                      onChange={(e) => setDailyRate(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Áreas de Atuação Clínica
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-1">
+                    {VET_SPECIALTIES.map((spec) => (
+                      <label key={spec} className="flex items-center gap-2 text-xs text-[#1e2420] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedSpecialties.includes(spec)}
+                          onChange={() => toggleSpecialty(spec)}
+                          className="rounded text-[#1c3a2d]"
+                        />
+                        <span>{spec}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    id="emergency-ready-checkbox"
+                    type="checkbox"
+                    checked={emergencyReady}
+                    onChange={(e) => setEmergencyReady(e.target.checked)}
+                    className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 cursor-pointer"
+                  />
+                  <label htmlFor="emergency-ready-checkbox" className="text-xs font-medium text-[#1e2420] cursor-pointer">
+                    🚨 Disponível para o botão de Apoio Veterinário de Urgência 24h na zona
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {selectedType !== 'cavaleiro' && (
+              <div className="flex items-center gap-2 pt-1 pb-1">
+                <input
+                  id="pro-available-now-checkbox"
+                  type="checkbox"
+                  checked={availableNow}
+                  onChange={(e) => setAvailableNow(e.target.checked)}
+                  className="w-4 h-4 rounded text-[#1c3a2d] focus:ring-[#1c3a2d] cursor-pointer"
+                />
+                <label htmlFor="pro-available-now-checkbox" className="text-xs font-medium text-[#1e2420] cursor-pointer">
+                  Disponível Imediatamente para aceitar novos clientes / concursos
+                </label>
+              </div>
+            )}
+
+            {/* Idiomas / Language Selection */}
+            <div className="pt-2 border-t border-[#f1ede4]">
+              <label className="block text-xs font-semibold text-[#1e2420] mb-1.5">
+                🗣️ Idiomas de Comunicação (seleciona os que dominas)
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {LANGUAGES_OPTIONS.map((lng) => {
+                  const isChecked = selectedLanguages.includes(lng.code);
+                  return (
+                    <button
+                      key={lng.code}
+                      type="button"
+                      onClick={() => toggleLanguage(lng.code)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-all ${
+                        isChecked
+                          ? 'bg-[#1c3a2d] text-white border-[#1c3a2d] shadow-2xs'
+                          : 'bg-[#f9f7f2] text-[#5c645e] border-[#e5dfd3] hover:border-[#1c3a2d]'
+                      }`}
+                    >
+                      <span>{lng.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Bio Field */}
+            <div>
+              <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                Bio / Apresentação
+              </label>
+              <textarea
+                rows={2}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Breve descrição da tua experiência ou cavalos..."
+                className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+              />
+            </div>
+
+            {/* MEIO DE PAGAMENTO OBRIGATÓRIO (Cavaleiros & Profissionais) */}
+            <div className="pt-3 border-t-2 border-[#1c3a2d]/15 bg-gradient-to-br from-[#f8f6f0] to-[#f0ece1] p-4 rounded-2xl border">
+              <div className="flex items-center gap-2 mb-1">
+                <div className="w-7 h-7 rounded-lg bg-[#1c3a2d] text-[#c5a880] flex items-center justify-center shadow-xs">
+                  <CreditCard className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-[#1e2420]">
+                    💳 Meio de Pagamento Obrigatório
+                  </h4>
+                  <p className="text-[11px] text-[#5c645e]">
+                    Associa o teu método preferido para validação de conta, reservas e transferências protegidas.
+                  </p>
+                </div>
+              </div>
+
+              {/* Selector Tabs */}
+              <div className="grid grid-cols-3 gap-2 mt-3 mb-3">
+                <button
+                  type="button"
+                  onClick={() => setPaymentType('mbway')}
+                  className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                    paymentType === 'mbway'
+                      ? 'bg-[#1c3a2d] text-white border-[#1c3a2d] shadow-sm'
+                      : 'bg-white text-[#1e2420] border-[#e5dfd3] hover:border-[#1c3a2d]'
+                  }`}
+                >
+                  <Smartphone className="w-4 h-4 mb-1" />
+                  <span>MB WAY</span>
+                  <span className={`text-[9px] ${paymentType === 'mbway' ? 'text-[#c5a880]' : 'text-stone-500'}`}>Telemóvel</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentType('multibanco')}
+                  className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                    paymentType === 'multibanco'
+                      ? 'bg-[#1c3a2d] text-white border-[#1c3a2d] shadow-sm'
+                      : 'bg-white text-[#1e2420] border-[#e5dfd3] hover:border-[#1c3a2d]'
+                  }`}
+                >
+                  <Building className="w-4 h-4 mb-1" />
+                  <span>Multibanco</span>
+                  <span className={`text-[9px] ${paymentType === 'multibanco' ? 'text-[#c5a880]' : 'text-stone-500'}`}>NIF / Ref.</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentType('cartao')}
+                  className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                    paymentType === 'cartao'
+                      ? 'bg-[#1c3a2d] text-white border-[#1c3a2d] shadow-sm'
+                      : 'bg-white text-[#1e2420] border-[#e5dfd3] hover:border-[#1c3a2d]'
+                  }`}
+                >
+                  <CreditCard className="w-4 h-4 mb-1" />
+                  <span>Cartão</span>
+                  <span className={`text-[9px] ${paymentType === 'cartao' ? 'text-[#c5a880]' : 'text-stone-500'}`}>Visa / MC</span>
+                </button>
+              </div>
+
+              {/* MB WAY Fields */}
+              {paymentType === 'mbway' && (
+                <div className="bg-white p-3 rounded-xl border border-[#e5dfd3] space-y-2">
+                  <label className="block text-xs font-semibold text-[#1e2420]">
+                    📱 Número de Telemóvel MB WAY (+351) *
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2.5 text-xs text-[#5c645e] font-mono font-medium">
+                      +351
+                    </span>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="912 345 678"
+                      value={mbWayPhone || phone}
+                      onChange={(e) => setMbWayPhone(e.target.value)}
+                      className="w-full pl-14 pr-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] font-mono"
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#5c645e] flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    Receberás um pedido de validação seguro na tua app MB WAY.
+                  </p>
+                </div>
+              )}
+
+              {/* Multibanco Fields */}
+              {paymentType === 'multibanco' && (
+                <div className="bg-white p-3 rounded-xl border border-[#e5dfd3] space-y-2">
+                  <label className="block text-xs font-semibold text-[#1e2420]">
+                    🏦 NIF / Número de Contribuinte para Faturação e Multibanco *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={9}
+                    placeholder="Ex: 234567890"
+                    value={taxId}
+                    onChange={(e) => setTaxId(e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] font-mono"
+                  />
+                  <p className="text-[11px] text-[#5c645e] flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    Emissão automática de Entidade & Referência Multibanco e recibo fiscal.
+                  </p>
+                </div>
+              )}
+
+              {/* Cartão de Crédito Fields */}
+              {paymentType === 'cartao' && (
+                <div className="bg-white p-3 rounded-xl border border-[#e5dfd3] space-y-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      💳 Número do Cartão de Crédito / Débito *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={19}
+                      placeholder="4532 •••• •••• 4242"
+                      value={cardNumber}
+                      onChange={(e) => setCardNumber(e.target.value)}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] font-mono"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                        Validade (MM/AA) *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={5}
+                        placeholder="12/28"
+                        value={cardExpiry}
+                        onChange={(e) => setCardExpiry(e.target.value)}
+                        className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] font-mono text-center"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                        CVC / CVV *
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        maxLength={4}
+                        placeholder="•••"
+                        value={cardCvc}
+                        onChange={(e) => setCardCvc(e.target.value)}
+                        className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] font-mono text-center"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-[#5c645e] flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    Encriptação bancária SSL 256-bit com autenticação 3D Secure.
+                  </p>
+                </div>
+              )}
+
+              <div className="mt-2.5 flex items-start gap-2 bg-[#f0ece1]/70 p-2 rounded-lg border border-[#e5dfd3] text-[11px] text-[#5c645e]">
+                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Validação Obrigatória:</strong> Nenhuma cobrança é efetuada no ato do registo. O método é guardado com segurança para faturas, caução e reservas na rede EquiFlow.
+                </span>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#e5dfd3]">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-sm text-[#5c645e] hover:text-[#1e2420] cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                className="px-6 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer shadow-sm"
+              >
+                {t.completeRegister}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+};

@@ -7,6 +7,7 @@ import {
   Scale,
   Check,
   Sparkles,
+  Crown,
 } from 'lucide-react';
 import type { Professional } from '../types/equiflow';
 
@@ -26,21 +27,64 @@ export const ProfessionalCard: React.FC<ProfessionalCardProps> = ({
   onOpenProfile,
 }) => {
   return (
-    <article className="bg-white rounded-xl border border-[#e5dfd3] p-5 flex flex-col justify-between transition-all duration-200 hover:border-[#1c3a2d]/40 hover:shadow-md">
+    <article
+      className={`rounded-xl p-5 flex flex-col justify-between transition-all duration-200 ${
+        pro.isVip
+          ? 'bg-gradient-to-b from-[#fffdf8] to-white border-2 border-[#b98b48] shadow-sm hover:shadow-lg ring-1 ring-[#b98b48]/30'
+          : 'bg-white border border-[#e5dfd3] hover:border-[#1c3a2d]/40 hover:shadow-md'
+      }`}
+    >
       <div>
+        {/* VIP Top Ribbon */}
+        {pro.isVip && (
+          <div className="mb-3 -mt-2 -mx-2 px-3 py-1 bg-gradient-to-r from-amber-500/15 via-amber-400/25 to-amber-500/15 border border-amber-300/60 rounded-lg flex items-center justify-between text-[11px] text-amber-900 font-semibold shadow-2xs">
+            <span className="flex items-center gap-1.5 font-bold">
+              <Crown className="w-3.5 h-3.5 text-amber-700 fill-amber-600" />
+              <span>Destaque VIP • Topo das Pesquisas</span>
+            </span>
+            <span className="text-[10px] uppercase font-extrabold px-1.5 py-0.2 bg-amber-400/40 text-amber-900 rounded">
+              5x Visibilidade
+            </span>
+          </div>
+        )}
+
         {/* Top Row: Avatar + Identity + Match */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3.5">
-            <img
-              src={pro.avatar}
-              alt={pro.name}
-              className="w-14 h-14 rounded-full object-cover border border-[#e5dfd3] shrink-0"
-            />
+            <div className="relative shrink-0">
+              <img
+                src={pro.avatar}
+                alt={pro.name}
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = '/images/groom1.jpg';
+                }}
+                className={`w-14 h-14 rounded-full object-cover border ${
+                  pro.isVip ? 'border-amber-400 ring-2 ring-amber-300/50' : 'border-[#e5dfd3]'
+                }`}
+              />
+              {pro.isVip && (
+                <div
+                  title="Profissional VIP"
+                  className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-gradient-to-tr from-amber-500 to-amber-400 text-white flex items-center justify-center shadow-xs border border-white"
+                >
+                  <Crown className="w-3 h-3 fill-white" />
+                </div>
+              )}
+            </div>
             <div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <h3 className="font-display font-semibold text-lg text-[#1e2420] leading-snug">
                   {pro.name}
                 </h3>
+                {pro.isVip && (
+                  <span
+                    title="Plano VIP Ativo (25€/mês)"
+                    className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-950 bg-gradient-to-r from-amber-300 to-amber-400 border border-amber-500/50 px-2 py-0.5 rounded-full shadow-2xs"
+                  >
+                    <Crown className="w-3 h-3 text-amber-900 fill-amber-800" />
+                    VIP
+                  </span>
+                )}
                 {pro.verifiedIdentity && (
                   <span
                     title="Identidade e experiência verificadas"
@@ -121,6 +165,37 @@ export const ProfessionalCard: React.FC<ProfessionalCardProps> = ({
             </span>
           ))}
         </div>
+
+        {/* Languages spoken indicator */}
+        {pro.languages && pro.languages.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-[#f1ede4]">
+            <span className="text-[10px] uppercase font-bold text-[#5c645e]">
+              Idiomas:
+            </span>
+            {pro.languages.map((l) => {
+              const label =
+                l === 'pt' || l === 'Português'
+                  ? '🇵🇹 Português'
+                  : l === 'es' || l === 'Espanhol'
+                  ? '🇪🇸 Español'
+                  : l === 'en' || l === 'Inglês'
+                  ? '🇬🇧 English'
+                  : l === 'fr' || l === 'Francês'
+                  ? '🇫🇷 Français'
+                  : l === 'de' || l === 'Alemão'
+                  ? '🇩🇪 Deutsch'
+                  : l;
+              return (
+                <span
+                  key={l}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1c3a2d] bg-[#f1ede4] px-2 py-0.5 rounded-md border border-[#e5dfd3]"
+                >
+                  {label}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Footer: Price, Rating & Actions */}
@@ -130,11 +205,16 @@ export const ProfessionalCard: React.FC<ProfessionalCardProps> = ({
             <span className="text-lg font-bold text-[#1e2420]">{pro.dailyRate} €</span>
             <span className="text-xs text-[#5c645e]">/ {pro.rateUnit}</span>
           </div>
-          <div className="flex items-center gap-1 text-xs text-[#5c645e] mt-0.5">
+          <button
+            type="button"
+            onClick={() => onOpenProfile(pro, 'profile')}
+            className="flex items-center gap-1 text-xs text-[#5c645e] mt-0.5 hover:text-[#1c3a2d] transition-colors cursor-pointer group text-left"
+            title="Ver avaliações dos serviços prestados deste profissional"
+          >
             <Star className="w-3.5 h-3.5 fill-[#b98b48] text-[#b98b48]" />
-            <span className="font-semibold text-[#1e2420]">{pro.rating.toFixed(1)}</span>
-            <span>({pro.reviewCount} aval.)</span>
-          </div>
+            <span className="font-semibold text-[#1e2420] group-hover:underline">{pro.rating.toFixed(1)}</span>
+            <span className="group-hover:underline">({pro.reviewCount} avaliações)</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-2">

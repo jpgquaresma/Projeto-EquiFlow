@@ -1,0 +1,516 @@
+import React, { useState } from 'react';
+import {
+  MessageCircle,
+  Sparkles,
+  ShieldCheck,
+  ArrowRight,
+  Share2,
+  Calendar,
+  AlertCircle,
+  Check,
+  Star,
+  MapPin,
+  Trophy,
+  UserCheck,
+  Phone,
+  Mail,
+  User,
+} from 'lucide-react';
+import type { AppLanguage } from '../types/equiflow';
+
+interface InstagramBioPageViewProps {
+  onGoToDiscover: () => void;
+  onOpenRegister: () => void;
+  onGoToCompetitions: () => void;
+  onEmergencyClick: () => void;
+  lang: AppLanguage;
+  onChangeLang: (l: AppLanguage) => void;
+  onDirectRegisterLead?: (lead: {
+    name: string;
+    phone: string;
+    email: string;
+    role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador';
+    region: string;
+    city: string;
+    notes?: string;
+  }) => void;
+}
+
+export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
+  onGoToDiscover: _onGoToDiscover,
+  onOpenRegister: _onOpenRegister,
+  onGoToCompetitions,
+  onEmergencyClick,
+  lang,
+  onChangeLang,
+  onDirectRegisterLead,
+}) => {
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [formSubmitted, setFormSubmitted] = useState(false);
+
+  // High Conversion Registration Form State
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador'>('Cavaleiro');
+  const [city, setCity] = useState('');
+  const [region, setRegion] = useState('Lisboa & Tejo');
+  const [interestNote, setInterestNote] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const handleCopyLink = () => {
+    const url = window.location.origin + '?view=instagram';
+    navigator.clipboard.writeText(url);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2500);
+  };
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!name.trim() || !phone.trim() || !email.trim()) {
+      setFormError('Por favor preenche Nome, Telemóvel e Email.');
+      return;
+    }
+
+    if (onDirectRegisterLead) {
+      onDirectRegisterLead({
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        role,
+        region,
+        city: city.trim() || region,
+        notes: interestNote.trim() || `Registo efetuado através da página de Instagram (@equiflow.pt)`,
+      });
+    }
+
+    setFormSubmitted(true);
+  };
+
+  const generateWhatsAppMessage = () => {
+    const text = `Olá EquiFlow! Acabei de fazer a minha inscrição através do Instagram:
+• Nome: ${name}
+• Função: ${role}
+• Contacto: ${phone}
+• Email: ${email}
+• Localidade: ${city || region}
+${interestNote ? `• Nota: ${interestNote}` : ''}
+Gostaria de validar o meu registo na plataforma.`;
+    return `https://wa.me/351939210794?text=${encodeURIComponent(text)}`;
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-[#10241b] via-[#173326] to-[#0d1a14] text-[#f9f7f2] py-8 px-4 sm:px-6 flex flex-col items-center">
+      <div className="max-w-md w-full mx-auto space-y-6">
+        
+        {/* Top Header: Idioma & Botão de Copiar Link da Bio */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1 bg-white/10 backdrop-blur-md rounded-xl p-1 border border-white/15">
+            {[
+              { code: 'pt' as AppLanguage, flag: '🇵🇹', label: 'PT' },
+              { code: 'es' as AppLanguage, flag: '🇪🇸', label: 'ES' },
+              { code: 'en' as AppLanguage, flag: '🇬🇧', label: 'EN' },
+            ].map(({ code, flag, label }) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => onChangeLang(code)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  lang === code
+                    ? 'bg-white text-[#1c3a2d] shadow-sm'
+                    : 'text-white/80 hover:text-white'
+                }`}
+              >
+                <span>{flag}</span> <span className="text-[10px] uppercase">{label}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-all cursor-pointer"
+            title="Copiar este link para colocar na Bio do Instagram"
+          >
+            {copiedLink ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="text-emerald-400 font-bold">Link Copiado!</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Copiar Link da Bio</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Profile Branding Header */}
+        <div className="text-center pt-2">
+          {/* Avatar with Instagram Gradient Ring */}
+          <div className="relative inline-block mx-auto mb-3">
+            <div className="p-1 rounded-full bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 shadow-xl">
+              <div className="w-24 h-24 rounded-full bg-[#1c3a2d] border-2 border-white flex flex-col items-center justify-center overflow-hidden shadow-inner">
+                <span className="text-2xl">🐴</span>
+                <span className="font-display font-extrabold text-xs text-white tracking-wider uppercase mt-0.5">
+                  Equi<span className="text-[#d4af37]">Flow</span>
+                </span>
+              </div>
+            </div>
+            <div className="absolute bottom-0 right-1 bg-white text-[#1c3a2d] p-1.5 rounded-full shadow-md border border-[#e5dfd3]">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-center gap-1.5">
+            <h1 className="font-display text-2xl font-bold text-white tracking-tight">
+              EquiFlow Oficial
+            </h1>
+            <span className="bg-emerald-500/30 text-emerald-300 text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full border border-emerald-400/30">
+              ✓ Verificado
+            </span>
+          </div>
+
+          <div className="inline-flex items-center gap-1.5 text-xs text-white/70 mt-1 font-medium">
+            <svg className="w-3.5 h-3.5 text-pink-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect width="20" height="20" x="2" y="2" rx="5" ry="5"/>
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
+              <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>
+            </svg>
+            <span>@equiflow.pt</span>
+            <span>•</span>
+            <MapPin className="w-3.5 h-3.5 text-amber-400" />
+            <span>Portugal & Espanha</span>
+          </div>
+
+          <p className="text-sm text-white/90 mt-3 leading-relaxed max-w-sm mx-auto font-medium">
+            A plataforma equestre exclusiva para <strong>Cavaleiros, Grooms, Ferradores e Veterinários</strong>. Faz a tua inscrição abaixo para fazeres parte da comunidade oficial.
+          </p>
+
+          {/* Social Proof Stats */}
+          <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/10 text-center">
+            <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
+              <span className="block font-bold text-base text-white">100%</span>
+              <span className="text-[10px] text-white/70">Profissionais Reais</span>
+            </div>
+            <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
+              <span className="block font-bold text-base text-amber-400">Verificado</span>
+              <span className="text-[10px] text-white/70">Cartão Cidadão</span>
+            </div>
+            <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
+              <span className="block font-bold text-base text-emerald-400">FEP / FEI</span>
+              <span className="text-[10px] text-white/70">Concursos 2026</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 🌟 DIRECT CADASTRO / REGISTRATION FORM (THE MAIN CONVERTER) */}
+        <div className="bg-white rounded-3xl p-6 text-[#1e2420] shadow-2xl border border-white/30 relative overflow-hidden">
+          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#9a5b32] mb-1">
+            <Sparkles className="w-4 h-4 text-[#b98b48]" />
+            <span>Inscrição Oficial pelo Instagram</span>
+          </div>
+
+          <h2 className="font-display font-bold text-xl text-[#142a20] leading-tight">
+            Faz o teu Cadastro Gratuito
+          </h2>
+          <p className="text-xs text-[#5c645e] mt-1 mb-4 leading-relaxed">
+            Registo direto para cavaleiros, proprietários, tratadores e prestadores. O teu perfil será validado pelo Gestor para ativação de acesso.
+          </p>
+
+          {formSubmitted ? (
+            <div className="p-6 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-emerald-900 text-center space-y-4 animate-fade-in">
+              <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto shadow-sm">
+                <Check className="w-7 h-7" />
+              </div>
+              <div>
+                <h3 className="font-display font-bold text-lg text-emerald-950">
+                  Inscrição Submetida com Sucesso! 🛡️
+                </h3>
+                <p className="text-xs text-emerald-800 mt-1 max-w-xs mx-auto leading-relaxed">
+                  Obrigado, <strong>{name}</strong>! O teu cadastro como <strong>{role}</strong> foi recebido e está agora na lista de validação do Gestor da EquiFlow.
+                </p>
+              </div>
+
+              {/* Direct WhatsApp Confirmation Link */}
+              <div className="pt-2 space-y-2">
+                <a
+                  href={generateWhatsAppMessage()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-all cursor-pointer"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Avisar o Gestor no WhatsApp (Ativação Mais Rápida)</span>
+                </a>
+                <p className="text-[11px] text-[#5c645e]">
+                  Envia uma mensagem direta para acelerar a aprovação da tua conta!
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFormSubmitted(false);
+                  setName('');
+                  setPhone('');
+                  setEmail('');
+                  setCity('');
+                  setInterestNote('');
+                }}
+                className="text-xs text-emerald-800 underline font-semibold cursor-pointer pt-2 block mx-auto"
+              >
+                + Fazer outra inscrição
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleFormSubmit} className="space-y-3.5">
+              {formError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+                  {formError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-[#1e2420] mb-1">
+                  Nome Completo *
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-[#5c645e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Ex: João Pereira"
+                    className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#1e2420] mb-1">
+                    Telemóvel / WhatsApp *
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-[#5c645e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="Ex: 912 345 678"
+                      className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#1e2420] mb-1">
+                    Email *
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#5c645e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="exemplo@email.com"
+                      className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#1e2420] mb-1">
+                    Qual é o teu Perfil? *
+                  </label>
+                  <select
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as any)}
+                    className="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] bg-[#fdfcf9] focus:outline-none focus:border-[#1c3a2d] font-semibold text-[#1e2420]"
+                  >
+                    <option value="Cavaleiro">🏇 Cavaleiro / Proprietário</option>
+                    <option value="Groom">🧰 Groom / Tratador de Concurso</option>
+                    <option value="Ferrador">🔨 Ferrador</option>
+                    <option value="Veterinário">🩺 Médico Veterinário</option>
+                    <option value="Transportador">🚛 Transporte de Cavalos (DGAV)</option>
+                    <option value="Centro Hípico">🏡 Centro Hípico / Coudelaria</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#1e2420] mb-1">
+                    Região Principal *
+                  </label>
+                  <select
+                    value={region}
+                    onChange={(e) => setRegion(e.target.value)}
+                    className="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] bg-[#fdfcf9] focus:outline-none focus:border-[#1c3a2d] text-[#1e2420]"
+                  >
+                    <option value="Lisboa & Tejo">Lisboa & Tejo / Cascais / SHP</option>
+                    <option value="Ribatejo / Golegã">Ribatejo / Santarém / Golegã</option>
+                    <option value="Algarve / Vilamoura">Algarve / Vilamoura Equestrian Centre</option>
+                    <option value="Porto & Norte">Porto & Norte</option>
+                    <option value="Centro / Coimbra & Leiria">Centro / Coimbra & Leiria</option>
+                    <option value="Alentejo">Alentejo</option>
+                    <option value="Madeira & Açores">Madeira & Açores</option>
+                    <option value="Espanha — Andaluzia (Vejer / Sunshine Tour)">Espanha (Vejer / Sunshine Tour)</option>
+                    <option value="Espanha — Madrid & Centro">Espanha (Madrid & Centro)</option>
+                    <option value="Espanha — Valência (Oliva Nova)">Espanha (Oliva Nova)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#1e2420] mb-1">
+                  Cidade ou Centro Equestre
+                </label>
+                <input
+                  type="text"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Ex: Cascais, Vilamoura, Golegã..."
+                  className="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#1e2420] mb-1">
+                  Notas ou o que procuras (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={interestNote}
+                  onChange={(e) => setInterestNote(e.target.value)}
+                  placeholder="Ex: Procuro groom para CSN de Vilamoura / Tenho disponibilidade para fins de semana"
+                  className="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3.5 px-4 bg-gradient-to-r from-[#1c3a2d] to-[#274839] hover:from-[#142a20] hover:to-[#1e3b2e] text-white text-sm font-bold rounded-2xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 hover:scale-[1.01]"
+              >
+                <UserCheck className="w-5 h-5 text-[#d4af37]" />
+                <span>Submeter Cadastro Oficial (Gratuito)</span>
+              </button>
+
+              <p className="text-[11px] text-[#5c645e] text-center pt-1">
+                🔒 Os teus dados estão protegidos e são analisados apenas pela administração da EquiFlow.
+              </p>
+            </form>
+          )}
+        </div>
+
+        {/* Quick Link Cards */}
+        <div className="space-y-3 pt-1">
+          {/* Action: Urgência Veterinária 24h */}
+          <button
+            type="button"
+            onClick={onEmergencyClick}
+            className="w-full group p-4 rounded-2xl bg-rose-900/40 hover:bg-rose-900/60 border border-rose-500/40 text-white font-semibold text-left transition-all duration-200 shadow-md flex items-center justify-between cursor-pointer"
+          >
+            <div className="flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-inner">
+                <AlertCircle className="w-6 h-6 animate-pulse" />
+              </div>
+              <div>
+                <span className="text-sm font-bold block leading-tight text-white flex items-center gap-1.5">
+                  <span>🚨</span>
+                  <span>Urgência Veterinária 24h</span>
+                </span>
+                <span className="text-xs text-rose-200 font-normal block mt-0.5">
+                  Veterinários e clínicas de serviço em Portugal e Espanha
+                </span>
+              </div>
+            </div>
+            <ArrowRight className="w-5 h-5 text-rose-300 shrink-0 group-hover:translate-x-1 transition-transform" />
+          </button>
+
+          {/* Action: Próximos Concursos */}
+          <button
+            type="button"
+            onClick={onGoToCompetitions}
+            className="w-full group p-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-medium text-left transition-all duration-200 flex items-center justify-between cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-lg bg-amber-400/20 text-amber-400 flex items-center justify-center shrink-0">
+                <Trophy className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold block text-white">
+                  Próximos Concursos FEP / FEI (Vilamoura, SHP, Vejer)
+                </span>
+                <span className="text-[11px] text-white/70 block">
+                  Ver datas, locais e ofertas de trabalho para tratadores
+                </span>
+              </div>
+            </div>
+            <Calendar className="w-4 h-4 text-white/70 shrink-0" />
+          </button>
+
+          {/* Action: WhatsApp Direct Support */}
+          <a
+            href="https://wa.me/351939210794?text=Ol%C3%A1%20EquiFlow!%20Vim%20atrav%C3%A9s%20do%20Instagram%20da%20EquiFlow%20e%20gostaria%20de%20esclarecer%20uma%20d%C3%BAvida."
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full group p-3.5 rounded-2xl bg-emerald-600/30 hover:bg-emerald-600/40 border border-emerald-500/40 text-white font-medium text-left transition-all duration-200 flex items-center justify-between cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                <MessageCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-xs font-bold block text-white">
+                  Falar no WhatsApp com o Gestor
+                </span>
+                <span className="text-[11px] text-emerald-200 block">
+                  Dúvidas, parcerias e apoio direto aos membros
+                </span>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-emerald-300 shrink-0" />
+          </a>
+        </div>
+
+        {/* Testimonials */}
+        <div className="pt-2 text-center space-y-2">
+          <div className="flex items-center justify-center gap-1 text-amber-400">
+            {[...Array(5)].map((_, i) => (
+              <Star key={i} className="w-3.5 h-3.5 fill-current" />
+            ))}
+          </div>
+          <p className="text-xs text-white/80 italic max-w-xs mx-auto">
+            "Excelente plataforma para encontrar tratadores de confiança para os concursos. Recomendo a todos os cavaleiros em Portugal."
+          </p>
+          <span className="text-[10px] uppercase font-bold text-white/60 block">
+            — Rodrigo Almeida, Cavaleiro Internacional CSI 3*
+          </span>
+        </div>
+
+        {/* Footer */}
+        <div className="pt-6 pb-4 text-center text-xs text-white/50 border-t border-white/10 space-y-2">
+          <p className="font-semibold text-white/70">EquiFlow © 2026</p>
+          <p className="text-[11px]">Plataforma Equestre Portugal & Espanha</p>
+          <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 text-white/80 max-w-sm mx-auto">
+            <span className="text-[11px] block font-semibold text-amber-300 mb-1">
+              Link para colocares na Bio do Instagram:
+            </span>
+            <code className="text-white font-mono text-[11px] select-all bg-white/10 px-2 py-1 rounded block">
+              https://equiflow-pt.vercel.app?view=instagram
+            </code>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+};

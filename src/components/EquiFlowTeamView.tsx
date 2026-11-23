@@ -1,0 +1,2939 @@
+import React, { useState } from 'react';
+import {
+  Calendar,
+  Clock,
+  Plus,
+  Share2,
+  CheckCircle2,
+  AlertTriangle,
+  FileText,
+  Users,
+  Shield,
+  Activity,
+  Award,
+  Copy,
+  CheckSquare,
+  Phone,
+  Mail,
+  X,
+  Send,
+  RefreshCw,
+  Edit3,
+  Trash2,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  Play,
+  Film,
+  Lock,
+} from 'lucide-react';
+import type {
+  Horse,
+  DailyLogEntry,
+  TeamMember,
+  CompetitionHubEvent,
+  ActivityType,
+  UserSession,
+  ChecklistItem,
+} from '../types/equiflow';
+
+interface EquiFlowTeamViewProps {
+  userSession: UserSession;
+  horses: Horse[];
+  dailyLogs: DailyLogEntry[];
+  teamMembers: TeamMember[];
+  competitionEvents: CompetitionHubEvent[];
+  onAddHorse: (horse: Horse) => void;
+  onUpdateHorse?: (horse: Horse) => void;
+  onAddDailyLog: (log: DailyLogEntry) => void;
+  onUpdateDailyLog?: (log: DailyLogEntry) => void;
+  onDeleteDailyLog?: (logId: string) => void;
+  onAddTeamMember: (member: TeamMember) => void;
+  onCreateCompetitionEvent: (event: CompetitionHubEvent) => void;
+  onUpdateChecklist: (eventId: string, checklist: ChecklistItem[]) => void;
+  currentSubTab?: TeamSubTab;
+  onSelectSubTab?: (subTab: TeamSubTab) => void;
+}
+
+export type TeamSubTab = 'weekly' | 'horses' | 'daily' | 'competitions' | 'team' | 'calendar';
+
+export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
+  userSession,
+  horses,
+  dailyLogs,
+  teamMembers,
+  competitionEvents,
+  onAddHorse,
+  onAddDailyLog,
+  onUpdateDailyLog,
+  onDeleteDailyLog,
+  onAddTeamMember,
+  onCreateCompetitionEvent,
+  onUpdateChecklist,
+  currentSubTab,
+  onSelectSubTab,
+}) => {
+  const [internalSubTab, setInternalSubTab] = useState<TeamSubTab>('weekly');
+  const activeSubTab = currentSubTab !== undefined ? currentSubTab : internalSubTab;
+  const setActiveSubTab = (tab: TeamSubTab) => {
+    setInternalSubTab(tab);
+    if (onSelectSubTab) onSelectSubTab(tab);
+  };
+  const [selectedHorseForModal, setSelectedHorseForModal] = useState<Horse | null>(null);
+  const [showNewHorseModal, setShowNewHorseModal] = useState(false);
+  const [showNewLogModal, setShowNewLogModal] = useState(false);
+  const [showNewMemberModal, setShowNewMemberModal] = useState(false);
+  const [showNewCompetitionModal, setShowNewCompetitionModal] = useState(false);
+  const [activeHorseDossierTab, setActiveHorseDossierTab] = useState<
+    'identificacao' | 'saude' | 'ferrador' | 'alimentacao' | 'treino' | 'documentos'
+  >('identificacao');
+
+  // Collaborative editing state for Daily Logs / Work
+  const [editingLog, setEditingLog] = useState<DailyLogEntry | null>(null);
+
+  // New Checklist Item Modal state for Competition Hub
+  const [activeChecklistModalEventId, setActiveChecklistModalEventId] = useState<string | null>(null);
+  const [competitionChecklistFilter, setCompetitionChecklistFilter] = useState<Record<string, 'todos' | 'pendente' | 'preparado' | 'local'>>({});
+
+  // Weekly Planner state
+  const [weeklyHorseFilter, setWeeklyHorseFilter] = useState<string>('todos');
+  const [weekOffset, setWeekOffset] = useState<number>(0); // 0 = current week, -1 = previous, +1 = next
+  const [quickDateForModal, setQuickDateForModal] = useState<string>('');
+
+  // Filters for daily log timeline
+  const [dailyFilterHorse, setDailyFilterHorse] = useState<string>('todos');
+  const [dailyFilterActivity, setDailyFilterActivity] = useState<string>('todos');
+
+  // VIP Subscription state (Cavaleiro paga mensalidade, tratador entra grátis com código)
+  const [showVipModal, setShowVipModal] = useState(false);
+  const [showJoinWithCodeModal, setShowJoinWithCodeModal] = useState(false);
+  const [vipSubscribed, setVipSubscribed] = useState(
+    userSession.role === 'admin' ? true : userSession.vipSubscription?.active ?? false
+  );
+  const [vipPhone, setVipPhone] = useState('918 765 432');
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [joinSuccessMsg, setJoinSuccessMsg] = useState<string | null>(null);
+
+  // Promotional video player state
+  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+
+  const toggleVideoPlay = () => {
+    if (videoRef.current) {
+      if (isPlayingVideo) {
+        videoRef.current.pause();
+        setIsPlayingVideo(false);
+      } else {
+        videoRef.current.play();
+        setIsPlayingVideo(true);
+      }
+    }
+  };
+
+  const handleInterceptAction = (action: () => void) => {
+    if (!vipSubscribed) {
+      setShowVipModal(true);
+      return;
+    }
+    action();
+  };
+
+  // Team Access Code state
+  const [teamCode, setTeamCode] = useState('EF-TEAM-94');
+  const [codeCopied, setCodeCopied] = useState(false);
+
+  // Quick Daily Log Form (Diário)
+  const [quickHorseId, setQuickHorseId] = useState(horses[0]?.id || '');
+  const [quickActivity, setQuickActivity] = useState<ActivityType>('montado');
+  const [quickNotes, setQuickNotes] = useState('');
+  const [quickDuration, setQuickDuration] = useState<number>(45);
+
+  const handleCopyCode = (code: string) => {
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(code);
+    }
+    setCodeCopied(true);
+    setTimeout(() => setCodeCopied(false), 2500);
+  };
+
+  const handleShareWhatsApp = (code: string, contextName: string) => {
+    const text = `🏆 Olá! Entra na nossa equipa no EquiFlow Team (${contextName}).\nUsa o código de acesso único: *${code}*\nAcede diretamente à gestão dos cavalos e tarefas: https://equiflow.pt/team?code=${code}`;
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank');
+  };
+
+  const handleQuickSubmitLog = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!vipSubscribed) {
+      setShowVipModal(true);
+      return;
+    }
+    const horse = horses.find((h) => h.id === quickHorseId);
+    if (!horse) return;
+
+    const newEntry: DailyLogEntry = {
+      id: `log-${Date.now()}`,
+      horseId: horse.id,
+      horseName: horse.name,
+      date: new Date().toISOString().split('T')[0],
+      time: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
+      activityType: quickActivity,
+      authorName: userSession.name,
+      authorRole: userSession.role === 'tratador' ? 'Tratador' : 'Cavaleiro',
+      notes: quickNotes.trim() || 'Atividade registada no diário de estábulo.',
+      durationMinutes: quickDuration > 0 ? quickDuration : undefined,
+      status: 'concluido',
+    };
+
+    onAddDailyLog(newEntry);
+    setQuickNotes('');
+  };
+
+  // Toggle or Complete a planned task
+  const handleToggleTaskCompleted = (entry: DailyLogEntry) => {
+    if (!vipSubscribed) {
+      setShowVipModal(true);
+      return;
+    }
+    if (!onUpdateDailyLog) return;
+    const updated: DailyLogEntry = {
+      ...entry,
+      status: entry.status === 'concluido' ? 'planeado' : 'concluido',
+      lastEditedBy: `${userSession.name} (${userSession.role === 'tratador' ? 'Tratador' : 'Cavaleiro'})`,
+    };
+    onUpdateDailyLog(updated);
+  };
+
+  // Add Item to Competition Checklist
+  const handleAddChecklistItem = (
+    eventId: string,
+    item: string,
+    category: ChecklistItem['category'],
+    assignedTo: string,
+    horseName?: string
+  ) => {
+    if (!vipSubscribed) {
+      setShowVipModal(true);
+      return;
+    }
+    const evt = competitionEvents.find((e) => e.id === eventId);
+    if (!evt) return;
+
+    const newItem: ChecklistItem = {
+      id: `chk-${Date.now()}`,
+      item,
+      category,
+      assignedTo,
+      horseName: horseName || undefined,
+      status: 'Pendente',
+    };
+
+    onUpdateChecklist(eventId, [...evt.checklist, newItem]);
+    setActiveChecklistModalEventId(null);
+  };
+
+  // Remove Item from Competition Checklist
+  const handleDeleteChecklistItem = (eventId: string, itemId: string) => {
+    const evt = competitionEvents.find((e) => e.id === eventId);
+    if (!evt) return;
+    onUpdateChecklist(
+      eventId,
+      evt.checklist.filter((i) => i.id !== itemId)
+    );
+  };
+
+  const getActivityBadge = (type: ActivityType) => {
+    const config: Record<ActivityType, { label: string; icon: string; bg: string; text: string }> = {
+      guia: { label: 'Trabalho à Guia', icon: '🔄', bg: 'bg-blue-50', text: 'text-blue-700' },
+      montado: { label: 'Trabalho Montado', icon: '🏇', bg: 'bg-emerald-50', text: 'text-emerald-700' },
+      paddock: { label: 'Paddock / Relva', icon: '🌿', bg: 'bg-green-50', text: 'text-green-700' },
+      passeio: { label: 'Passeio à Mão', icon: '🚶‍♂️', bg: 'bg-amber-50', text: 'text-amber-700' },
+      lavado: { label: 'Lavagem & Banho', icon: '🚿', bg: 'bg-cyan-50', text: 'text-cyan-700' },
+      escovado: { label: 'Escovado & Cuidado', icon: '✨', bg: 'bg-purple-50', text: 'text-purple-700' },
+      alimentacao: { label: 'Alimentação / Ração', icon: '🥕', bg: 'bg-orange-50', text: 'text-orange-700' },
+      medicacao: { label: 'Medicação / Pasta', icon: '💊', bg: 'bg-rose-50', text: 'text-rose-700' },
+      tratamento: { label: 'Tratamento / Fisioterapia', icon: '🩹', bg: 'bg-indigo-50', text: 'text-indigo-700' },
+      descanso: { label: 'Dia de Descanso', icon: '🛌', bg: 'bg-stone-100', text: 'text-stone-700' },
+    };
+    const c = config[type] || config.descanso;
+    return (
+      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${c.bg} ${c.text}`}>
+        <span>{c.icon}</span>
+        <span>{c.label}</span>
+      </span>
+    );
+  };
+
+  // Week calculation (Monday through Sunday)
+  const getWeekDates = (offset: number) => {
+    // Reference date: Wednesday 18 Nov 2026
+    const baseDate = new Date(2026, 10, 18); // Nov is 10 (0-indexed)
+    baseDate.setDate(baseDate.getDate() + offset * 7);
+
+    // Find Monday of this week (baseDate.getDay() is 3 for Wed; Monday is day 1)
+    const day = baseDate.getDay();
+    const diffToMonday = baseDate.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(baseDate.setDate(diffToMonday));
+
+    const weekDays = [];
+    const dayNames = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+    const shortNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const iso = d.toISOString().split('T')[0];
+      const isToday = iso === '2026-11-18';
+      weekDays.push({
+        fullName: dayNames[i],
+        shortName: shortNames[i],
+        dateStr: iso,
+        dayNumber: d.getDate(),
+        monthNumber: d.getMonth() + 1,
+        isToday,
+      });
+    }
+
+    return weekDays;
+  };
+
+  const currentWeekDays = getWeekDates(weekOffset);
+  const weekStartStr = `${currentWeekDays[0].dayNumber}/${currentWeekDays[0].monthNumber}`;
+  const weekEndStr = `${currentWeekDays[6].dayNumber}/${currentWeekDays[6].monthNumber}/2026`;
+
+  // Filtered daily logs for timeline
+  const filteredDailyLogs = dailyLogs.filter((entry) => {
+    if (dailyFilterHorse !== 'todos' && entry.horseId !== dailyFilterHorse) return false;
+    if (dailyFilterActivity !== 'todos' && entry.activityType !== dailyFilterActivity) return false;
+    return true;
+  });
+
+  // Calculate stats for the selected horse/week
+  const weekEntries = dailyLogs.filter((l) => {
+    if (weeklyHorseFilter !== 'todos' && l.horseId !== weeklyHorseFilter) return false;
+    return currentWeekDays.some((w) => w.dateStr === l.date);
+  });
+
+  const weekDoneCount = weekEntries.filter((l) => l.status === 'concluido' || !l.status).length;
+  const weekPlannedCount = weekEntries.filter((l) => l.status === 'planeado').length;
+  const weekRiddenCount = weekEntries.filter((l) => l.activityType === 'montado').length;
+  const weekGuiaOrPaddock = weekEntries.filter((l) => l.activityType === 'guia' || l.activityType === 'paddock').length;
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner / Header for EquiFlow Team */}
+      <div className="bg-gradient-to-r from-[#1c3a2d] via-[#244b3a] to-[#1c3a2d] rounded-2xl p-6 sm:p-8 text-white relative overflow-hidden shadow-lg border border-[#315846]">
+        <div className="absolute right-0 top-0 w-80 h-full opacity-10 pointer-events-none flex items-center justify-end pr-8">
+          <span className="text-[140px] font-display font-black leading-none">EF</span>
+        </div>
+
+        <div className="relative z-10 max-w-3xl">
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f9f7f2]/15 text-[#f9f7f2] text-xs font-semibold border border-white/20">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>EquiFlow Team • Gestão Equestre Colaborativa</span>
+            </div>
+
+            {/* VIP Status Pill */}
+            {userSession.role === 'cavaleiro' || userSession.role === 'admin' ? (
+              <button
+                type="button"
+                onClick={() => setShowVipModal(true)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black transition-all cursor-pointer shadow-xs ${
+                  vipSubscribed
+                    ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-[#142a20] hover:from-amber-300 hover:to-amber-400'
+                    : 'bg-rose-500 text-white hover:bg-rose-600'
+                }`}
+              >
+                <Crown className="w-3.5 h-3.5" />
+                <span>{vipSubscribed ? '👑 VIP Ativo (29 € / mês)' : '⚠️ Ativar VIP (29 € / mês)'}</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-xs font-semibold">
+                <span>🐴 Tratador: Acesso 100% Gratuito</span>
+              </span>
+            )}
+          </div>
+
+          <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#f9f7f2]">
+            Planeador Semanal, Cavalos, Equipa & Concursos
+          </h1>
+          <p className="text-white/80 text-sm sm:text-base mt-2 max-w-2xl leading-relaxed">
+            Área colaborativa para <strong>Cavaleiros</strong> e <strong>Tratadores</strong>. Toda a equipa pode agendar,
+            registar e editar os treinos da semana, controlar o que falta levar para os concursos e partilhar códigos de acesso.
+          </p>
+
+          {/* Business Model Explanation Banner (VIP Cavaleiro vs Tratador Gratuito) */}
+          <div className="mt-4 p-3 bg-white/10 backdrop-blur-md rounded-xl border border-white/15 text-xs text-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Crown className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>
+                {userSession.role === 'tratador'
+                  ? '🐴 Acesso de Tratador: 100% gratuito através do Código VIP do seu Cavaleiro.'
+                  : '👑 Subscrição VIP do Cavaleiro: A sua taxa mensal cobre toda a sua equipa. Envie o código abaixo aos seus tratadores para terem acesso 100% gratuito!'}
+              </span>
+            </div>
+            {userSession.role === 'tratador' ? (
+              <button
+                type="button"
+                onClick={() => setShowJoinWithCodeModal(true)}
+                className="text-amber-300 hover:text-white font-semibold underline text-xs cursor-pointer shrink-0"
+              >
+                Inserir Código de Outro Cavaleiro
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowVipModal(true)}
+                className="text-amber-300 hover:text-white font-semibold underline text-xs cursor-pointer shrink-0"
+              >
+                Gerir Subscrição VIP (29 € / mês)
+              </button>
+            )}
+          </div>
+
+          {/* Quick Code Sharing Pill */}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/20 text-xs">
+              <span className="text-white/70">Código VIP da Equipa:</span>
+              <span className="font-mono font-bold tracking-wider text-amber-300 text-sm">{teamCode}</span>
+              <button
+                type="button"
+                onClick={() => handleCopyCode(teamCode)}
+                className="ml-1 text-white hover:text-amber-300 transition-colors cursor-pointer"
+                title="Copiar Código"
+              >
+                {codeCopied ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleShareWhatsApp(teamCode, 'Cavalos & Estábulo')}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+            >
+              <span>Partilhar no WhatsApp com Tratadores</span>
+              <Share2 className="w-3.5 h-3.5" />
+            </button>
+
+            <span className="text-xs text-white/60">
+              Sessão: <strong>{userSession.name}</strong> ({userSession.role === 'cavaleiro' ? 'Cavaleiro' : userSession.role === 'tratador' ? 'Tratador' : 'Administrador'})
+            </span>
+
+            {/* Quick Demo Preview vs VIP Active toggle for testing & user */}
+            <div className="flex items-center gap-1 bg-black/30 backdrop-blur-md p-1 rounded-xl border border-white/20 sm:ml-auto">
+              <button
+                type="button"
+                onClick={() => setVipSubscribed(false)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  !vipSubscribed ? 'bg-amber-400 text-[#142a20] shadow-xs' : 'text-white/80 hover:text-white'
+                }`}
+              >
+                <Film className="w-3.5 h-3.5" />
+                <span>🔒 Vídeo & Exemplo Demo</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setVipSubscribed(true)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  vipSubscribed ? 'bg-emerald-500 text-white shadow-xs' : 'text-white/80 hover:text-white'
+                }`}
+              >
+                <Crown className="w-3.5 h-3.5 text-amber-300" />
+                <span>🔓 VIP Desbloqueado</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* PROMOTIONAL VIDEO & PAYWALL GATEWAY (WHEN NOT VIP / DEMO MODE) */}
+      {!vipSubscribed && (
+        <section className="bg-white rounded-2xl border-2 border-amber-300/80 p-6 sm:p-8 shadow-md space-y-6 relative overflow-hidden">
+          {/* Decorative background glow */}
+          <div className="absolute -right-20 -top-20 w-80 h-80 bg-amber-400/10 rounded-full blur-3xl pointer-events-none"></div>
+
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#f1ede4] pb-6">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold mb-2">
+                <Film className="w-3.5 h-3.5" />
+                <span>Vídeo Oficial de Apresentação • EquiFlow Team VIP</span>
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1e2420]">
+                Veja Como o EquiFlow Team Transforma a Gestão dos Seus Cavalos
+              </h2>
+              <p className="text-sm text-[#5c645e] mt-1 max-w-2xl leading-relaxed">
+                Esta secção é exclusiva para membros VIP. Assista ao vídeo de apresentação e descubra como organizar treinos semanais, controlar a saúde dos animais e coordenar a equipa e concursos num só lugar.
+              </p>
+            </div>
+
+            {/* Quick MB WAY Purchase Button */}
+            <div className="bg-[#f9f7f2] p-4.5 rounded-xl border border-[#e5dfd3] shrink-0 text-center space-y-2.5">
+              <span className="text-xs uppercase font-bold text-[#5c645e] tracking-wider block">
+                Subscrição Mensal de Cavaleiro
+              </span>
+              <div className="font-display text-3xl font-black text-[#1c3a2d]">
+                29,00 € <span className="text-xs font-normal text-[#5c645e]">/ mês</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowVipModal(true)}
+                className="w-full py-2.5 px-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <Crown className="w-4 h-4" />
+                <span>Subscrever VIP com MB WAY</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Video Player Box */}
+          <div className="relative rounded-2xl overflow-hidden bg-black shadow-xl aspect-video max-h-[460px] mx-auto border border-[#1c3a2d]/20 group">
+            <video
+              ref={videoRef}
+              poster="https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?auto=format&fit=crop&w=1200&q=80"
+              className="w-full h-full object-cover"
+              playsInline
+              controls={isPlayingVideo}
+              onEnded={() => setIsPlayingVideo(false)}
+            >
+              <source src="/videos/equiflow-presentation.mp4" type="video/mp4" />
+              O seu navegador não suporta a reprodução deste vídeo.
+            </video>
+
+            {/* Overlay Play Button when paused */}
+            {!isPlayingVideo && (
+              <div
+                onClick={toggleVideoPlay}
+                className="absolute inset-0 bg-black/45 backdrop-blur-xs flex flex-col items-center justify-center cursor-pointer transition-all hover:bg-black/35 p-6 text-center"
+              >
+                <div className="w-20 h-20 rounded-full bg-white/95 text-[#1c3a2d] flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform mb-4">
+                  <Play className="w-8 h-8 ml-1 fill-current" />
+                </div>
+                <span className="font-display font-bold text-xl sm:text-2xl text-white drop-shadow-md">
+                  Assistir ao Vídeo de Apresentação EquiFlow
+                </span>
+                <span className="text-xs text-white/80 mt-1 max-w-md drop-shadow">
+                  Conheça a plataforma EquiFlow, o diário de estábulo, o planeador semanal colaborativo e a gestão de concursos.
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* 4 Feature highlight pills */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+            <div className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-1">
+              <span className="text-base">🐴</span>
+              <h4 className="font-semibold text-xs text-[#1e2420]">Fichas Completas</h4>
+              <p className="text-[11px] text-[#5c645e]">Identificação, vacinas, ferrador e alimentação com alertas.</p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-1">
+              <span className="text-base">📅</span>
+              <h4 className="font-semibold text-xs text-[#1e2420]">Planeador Semanal</h4>
+              <p className="text-[11px] text-[#5c645e]">Edição partilhada entre o cavaleiro e toda a equipa de tratadores.</p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-1">
+              <span className="text-base">🏆</span>
+              <h4 className="font-semibold text-xs text-[#1e2420]">Competition Hub</h4>
+              <p className="text-[11px] text-[#5c645e]">Checklist de carrinha: o que levar e o que falta carregar.</p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
+              <span className="text-base">🔑</span>
+              <h4 className="font-semibold text-xs text-amber-900">Acesso Gratuito Grooms</h4>
+              <p className="text-[11px] text-amber-800">Os tratadores entram com o código do cavaleiro sem pagar nada.</p>
+            </div>
+          </div>
+
+          {/* Notice of Demonstration Sample */}
+          <div className="bg-amber-50 p-4 rounded-xl border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xs text-amber-900">
+              <Lock className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                <strong>Modo de Demonstração (Apenas Leitura):</strong> Pode explorar as abas abaixo para ver o exemplo. Para gerir os seus próprios cavalos e gerar códigos reais, ative a sua subscrição VIP.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowVipModal(true)}
+              className="px-4 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0"
+            >
+              Desbloquear VIP (29 € / mês)
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Internal Navigation Tabs inside EquiFlow Team */}
+      <div className="bg-white rounded-xl border border-[#e5dfd3] p-1.5 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+        <div className="flex flex-wrap items-center gap-1">
+          {/* 1. NOVO: Planeador Semanal de Trabalho */}
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('weekly')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              activeSubTab === 'weekly'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f1ede4]'
+            }`}
+          >
+            <CalendarDays className="w-4 h-4 text-amber-400" />
+            <span>Calendário da Semana</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[11px] bg-white/20 text-inherit font-bold">
+              {weekEntries.length}
+            </span>
+          </button>
+
+          {/* 2. Os Meus Cavalos */}
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('horses')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              activeSubTab === 'horses'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f1ede4]'
+            }`}
+          >
+            <span>🐴</span>
+            <span>Os Meus Cavalos</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[11px] bg-white/20 text-inherit font-bold">
+              {horses.length}
+            </span>
+          </button>
+
+          {/* 3. Gestão Diária (Diário) */}
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('daily')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              activeSubTab === 'daily'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f1ede4]'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            <span>Diário de Estábulo</span>
+          </button>
+
+          {/* 4. Competition Hub */}
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('competitions')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              activeSubTab === 'competitions'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f1ede4]'
+            }`}
+          >
+            <Award className="w-4 h-4 text-amber-500" />
+            <span>Concursos & O Que Levar</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[11px] bg-white/20 text-inherit font-bold">
+              {competitionEvents.length}
+            </span>
+          </button>
+
+          {/* 5. A Minha Equipa */}
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('team')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              activeSubTab === 'team'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f1ede4]'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>A Minha Equipa</span>
+          </button>
+
+          {/* 6. Calendário & Alertas */}
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('calendar')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              activeSubTab === 'calendar'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f1ede4]'
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            <span>Alertas Clínicos</span>
+          </button>
+        </div>
+
+        {/* Action Button based on subtab */}
+        <div className="flex items-center gap-2">
+          {activeSubTab === 'weekly' && (
+            <button
+              type="button"
+              onClick={() =>
+                handleInterceptAction(() => {
+                  setQuickDateForModal(new Date().toISOString().split('T')[0]);
+                  setShowNewLogModal(true);
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shadow-xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Agendar / Registar Trabalho</span>
+            </button>
+          )}
+
+          {activeSubTab === 'horses' && (
+            <button
+              type="button"
+              onClick={() => handleInterceptAction(() => setShowNewHorseModal(true))}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shadow-xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Adicionar Cavalo</span>
+            </button>
+          )}
+
+          {activeSubTab === 'daily' && (
+            <button
+              type="button"
+              onClick={() => handleInterceptAction(() => setShowNewLogModal(true))}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shadow-xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Registar Atividade</span>
+            </button>
+          )}
+
+          {activeSubTab === 'competitions' && (
+            <button
+              type="button"
+              onClick={() => handleInterceptAction(() => setShowNewCompetitionModal(true))}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shadow-xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Novo Concurso</span>
+            </button>
+          )}
+
+          {activeSubTab === 'team' && (
+            <button
+              type="button"
+              onClick={() => handleInterceptAction(() => setShowNewMemberModal(true))}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shadow-xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Convidar Membro</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ======================================================== */}
+      {/* 1. NOVO SUBTAB: CALENDÁRIO DA SEMANA (PLANEADOR DE TRABALHO) */}
+      {/* ======================================================== */}
+      {activeSubTab === 'weekly' && (
+        <div className="space-y-6">
+          {/* Week controls & Horse selector */}
+          <div className="bg-white rounded-2xl border border-[#e5dfd3] p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#1c3a2d]/10 text-[#1c3a2d]">
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  <span>Semana: {weekStartStr} a {weekEndStr}</span>
+                </span>
+                {weekOffset === 0 && (
+                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                    Semana Atual
+                  </span>
+                )}
+              </div>
+              <h2 className="font-display text-xl font-bold text-[#1e2420]">
+                Organização do Trabalho Semanal do Cavalo
+              </h2>
+              <p className="text-xs text-[#5c645e]">
+                Veja o que o cavalo fez a semana toda e planeie os próximos treinos. Cavaleiro e Tratador podem editar qualquer dia.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Horse Selector Filter */}
+              <div className="flex items-center gap-1.5 bg-[#f9f7f2] p-1.5 rounded-xl border border-[#d8d2c5]">
+                <span className="text-xs font-semibold text-[#5c645e] pl-1.5">Cavalo:</span>
+                <select
+                  value={weeklyHorseFilter}
+                  onChange={(e) => setWeeklyHorseFilter(e.target.value)}
+                  className="text-xs font-semibold px-2 py-1 bg-white rounded-lg border border-[#d8d2c5] text-[#1e2420] focus:outline-none"
+                >
+                  <option value="todos">🐴 Todos os Cavalos</option>
+                  {horses.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name} ({h.stableName})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Week Navigation */}
+              <div className="flex items-center gap-1 bg-[#f9f7f2] p-1 rounded-xl border border-[#d8d2c5]">
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((prev) => prev - 1)}
+                  className="p-1.5 hover:bg-white rounded-lg text-[#1e2420] transition-colors cursor-pointer"
+                  title="Semana Anterior"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset(0)}
+                  className="px-2.5 py-1 text-xs font-semibold hover:bg-white rounded-lg text-[#1e2420] transition-colors cursor-pointer"
+                >
+                  Hoje
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((prev) => prev + 1)}
+                  className="p-1.5 hover:bg-white rounded-lg text-[#1e2420] transition-colors cursor-pointer"
+                  title="Semana Seguinte"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Weekly Stats Bar */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-white p-4 rounded-xl border border-[#e5dfd3] shadow-2xs">
+              <span className="text-[11px] text-[#5c645e] block font-medium">Trabalhos Realizados</span>
+              <span className="font-display text-xl font-bold text-emerald-700">{weekDoneCount} registos</span>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-[#e5dfd3] shadow-2xs">
+              <span className="text-[11px] text-[#5c645e] block font-medium">Treinos Planeados</span>
+              <span className="font-display text-xl font-bold text-amber-700">{weekPlannedCount} sessões</span>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-[#e5dfd3] shadow-2xs">
+              <span className="text-[11px] text-[#5c645e] block font-medium">Trabalho Montado</span>
+              <span className="font-display text-xl font-bold text-[#1c3a2d]">{weekRiddenCount} dias</span>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-[#e5dfd3] shadow-2xs">
+              <span className="text-[11px] text-[#5c645e] block font-medium">Guia & Paddock</span>
+              <span className="font-display text-xl font-bold text-blue-700">{weekGuiaOrPaddock} vezes</span>
+            </div>
+          </div>
+
+          {/* 7 Days of the Week Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3">
+            {currentWeekDays.map((day) => {
+              // Entries for this day
+              const entriesForDay = dailyLogs.filter((l) => {
+                if (weeklyHorseFilter !== 'todos' && l.horseId !== weeklyHorseFilter) return false;
+                return l.date === day.dateStr;
+              });
+
+              return (
+                <div
+                  key={day.dateStr}
+                  className={`bg-white rounded-2xl border transition-all flex flex-col justify-between overflow-hidden shadow-2xs ${
+                    day.isToday
+                      ? 'border-[#1c3a2d] ring-2 ring-[#1c3a2d]/20 bg-gradient-to-b from-[#f4f8f5] to-white'
+                      : 'border-[#e5dfd3]'
+                  }`}
+                >
+                  {/* Day Header */}
+                  <div
+                    className={`p-3 border-b flex items-center justify-between ${
+                      day.isToday ? 'bg-[#1c3a2d] text-white' : 'bg-[#f9f7f2] text-[#1e2420] border-[#f1ede4]'
+                    }`}
+                  >
+                    <div>
+                      <span className="text-xs font-bold block uppercase tracking-wide">
+                        {day.fullName}
+                      </span>
+                      <span className={`text-[11px] ${day.isToday ? 'text-white/80' : 'text-[#5c645e]'}`}>
+                        {day.dayNumber}/{day.monthNumber}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      {day.isToday && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400 text-[#142a20]">
+                          HOJE
+                        </span>
+                      )}
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                          day.isToday ? 'bg-white/20 text-white' : 'bg-[#e5dfd3] text-[#1e2420]'
+                        }`}
+                      >
+                        {entriesForDay.length}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Day Content */}
+                  <div className="p-2.5 flex-1 space-y-2 min-h-[180px]">
+                    {entriesForDay.length === 0 ? (
+                      <div className="h-full flex flex-col items-center justify-center p-3 text-center text-[11px] text-[#8c948e] italic">
+                        <span>Sem tarefas agendadas</span>
+                      </div>
+                    ) : (
+                      entriesForDay.map((entry) => {
+                        const isDone = entry.status === 'concluido' || !entry.status;
+                        return (
+                          <div
+                            key={entry.id}
+                            className={`p-2 rounded-xl border text-xs space-y-1.5 transition-all group ${
+                              isDone
+                                ? 'bg-white border-[#e5dfd3] hover:border-[#1c3a2d]'
+                                : 'bg-amber-50/70 border-amber-200 hover:border-amber-400'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-1">
+                              <div>
+                                {weeklyHorseFilter === 'todos' && (
+                                  <span className="font-display font-bold text-[11px] text-[#1c3a2d] block leading-tight">
+                                    {entry.horseName}
+                                  </span>
+                                )}
+                                <div className="mt-0.5">
+                                  {getActivityBadge(entry.activityType)}
+                                </div>
+                              </div>
+
+                              {/* Toggle completion status button */}
+                              <button
+                                type="button"
+                                onClick={() => handleToggleTaskCompleted(entry)}
+                                className={`p-1 rounded-md transition-colors cursor-pointer ${
+                                  isDone
+                                    ? 'text-emerald-600 hover:bg-emerald-50'
+                                    : 'text-amber-700 hover:bg-amber-100'
+                                }`}
+                                title={isDone ? 'Concluído (clique para marcar como planeado)' : 'Marcar como Concluído'}
+                              >
+                                {isDone ? (
+                                  <CheckCircle2 className="w-4 h-4" />
+                                ) : (
+                                  <Clock className="w-4 h-4 text-amber-600" />
+                                )}
+                              </button>
+                            </div>
+
+                            <p className="text-[11px] text-[#3d443f] line-clamp-2 leading-tight">
+                              {entry.notes}
+                            </p>
+
+                            <div className="pt-1 border-t border-[#f1ede4] flex items-center justify-between text-[10px] text-[#5c645e]">
+                              <span>
+                                {entry.durationMinutes ? `⏱️ ${entry.durationMinutes}m • ` : ''}
+                                {entry.authorName.split(' ')[0]}
+                              </span>
+
+                              {/* Edit & Delete Action Buttons (Toda a equipa pode editar) */}
+                              <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingLog(entry)}
+                                  className="p-1 hover:text-[#1c3a2d] hover:bg-[#f1ede4] rounded transition-colors cursor-pointer"
+                                  title="Editar registo (Cavaleiro / Tratador)"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                </button>
+                                {onDeleteDailyLog && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onDeleteDailyLog(entry.id)}
+                                    className="p-1 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer"
+                                    title="Eliminar registo"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {entry.lastEditedBy && (
+                              <div className="text-[9px] text-[#8c948e] italic">
+                                Editado: {entry.lastEditedBy}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Day Footer Action */}
+                  <div className="p-2 border-t border-[#f1ede4] bg-[#f9f7f2]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickDateForModal(day.dateStr);
+                        setShowNewLogModal(true);
+                      }}
+                      className="w-full py-1 px-2 text-[11px] font-semibold text-[#1c3a2d] hover:bg-white rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer border border-transparent hover:border-[#d8d2c5]"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Agendar</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 2. SUBTAB: OS MEUS CAVALOS                                */}
+      {/* ======================================================== */}
+      {activeSubTab === 'horses' && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-xl font-semibold text-[#1e2420]">
+                Efetivo Equestre da Equipa
+              </h2>
+              <p className="text-xs sm:text-sm text-[#5c645e] mt-0.5">
+                Consulte o histórico de saúde, ferrador, alimentação, treinos e resultados de cada cavalo.
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-[#5c645e]">
+              Total: <strong>{horses.length} cavalos registados</strong>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {horses.map((horse) => {
+              const pendingVaccine = horse.vaccines.find((v) => v.status === 'A expirar' || v.status === 'Expirada');
+              return (
+                <div
+                  key={horse.id}
+                  className="bg-white rounded-2xl border border-[#e5dfd3] overflow-hidden hover:shadow-md transition-all flex flex-col group"
+                >
+                  {/* Photo Header */}
+                  <div className="relative h-48 bg-[#1c3a2d]/5 overflow-hidden">
+                    <img
+                      src={horse.photo}
+                      alt={horse.name}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = '/images/hero.jpg';
+                      }}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
+
+                    {/* Gender badge */}
+                    <div className="absolute top-3 left-3">
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/90 backdrop-blur-xs text-[#1e2420] shadow-xs">
+                        {horse.gender} • {horse.age} anos
+                      </span>
+                    </div>
+
+                    {/* Status badge */}
+                    {pendingVaccine && (
+                      <div className="absolute top-3 right-3">
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-white shadow-xs flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" />
+                          <span>Vacina a expirar</span>
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Horse Name Overlay */}
+                    <div className="absolute bottom-3 left-3 right-3 text-white">
+                      <h3 className="font-display text-lg font-bold leading-tight">
+                        {horse.name}
+                      </h3>
+                      <p className="text-xs text-white/80">
+                        {horse.breed} • Nome de estábulo: "{horse.stableName}"
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Body Content */}
+                  <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                    <div className="space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between pb-2 border-b border-[#f1ede4]">
+                        <span className="text-[#5c645e]">Proprietário:</span>
+                        <span className="font-semibold text-[#1e2420]">{horse.ownerName}</span>
+                      </div>
+                      <div className="flex items-center justify-between pb-2 border-b border-[#f1ede4]">
+                        <span className="text-[#5c645e]">Cavaleiro:</span>
+                        <span className="font-semibold text-[#1e2420]">{horse.riderName}</span>
+                      </div>
+                      <div className="flex items-center justify-between pb-2 border-b border-[#f1ede4]">
+                        <span className="text-[#5c645e]">Tratador habitual:</span>
+                        <span className="font-semibold text-[#1e2420]">{horse.groomName}</span>
+                      </div>
+                      <div className="flex items-center justify-between pb-2 border-b border-[#f1ede4]">
+                        <span className="text-[#5c645e]">Próxima Ferragem:</span>
+                        <span className="font-semibold text-[#1e2420]">
+                          {horse.farrierHistory[0]?.nextDate || 'Por agendar'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#5c645e]">Microchip:</span>
+                        <span className="font-mono text-[#5c645e]">{horse.microchip}</span>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="pt-3 border-t border-[#f1ede4] flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedHorseForModal(horse);
+                          setActiveHorseDossierTab('identificacao');
+                        }}
+                        className="flex-1 py-2 px-3 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Ver Ficha Completa</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickHorseId(horse.id);
+                          setShowNewLogModal(true);
+                        }}
+                        className="p-2 bg-[#f1ede4] hover:bg-[#e5dfd3] text-[#1e2420] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                        title="Registar Atividade Diária"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 3. SUBTAB: GESTÃO DIÁRIA (DIÁRIO DE ESTÁBULO)             */}
+      {/* ======================================================== */}
+      {activeSubTab === 'daily' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Column: Quick logger box for groom/rider */}
+          <div className="lg:col-span-4 space-y-6">
+            <div className="bg-white rounded-2xl border border-[#e5dfd3] p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-[#1c3a2d]/10 text-[#1c3a2d] flex items-center justify-center">
+                    <Activity className="w-4 h-4" />
+                  </div>
+                  <h3 className="font-display font-semibold text-base text-[#1e2420]">
+                    Registo Rápido Diário
+                  </h3>
+                </div>
+                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                  Em direto
+                </span>
+              </div>
+
+              <form onSubmit={handleQuickSubmitLog} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Selecionar Cavalo *
+                  </label>
+                  <select
+                    value={quickHorseId}
+                    onChange={(e) => setQuickHorseId(e.target.value)}
+                    className="w-full text-xs px-3 py-2.5 rounded-lg border border-[#d8d2c5] bg-[#f9f7f2] focus:outline-none focus:border-[#1c3a2d]"
+                  >
+                    {horses.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {h.name} ({h.stableName})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Tipo de Atividade Realizada *
+                  </label>
+                  <select
+                    value={quickActivity}
+                    onChange={(e) => setQuickActivity(e.target.value as ActivityType)}
+                    className="w-full text-xs px-3 py-2.5 rounded-lg border border-[#d8d2c5] bg-[#f9f7f2] focus:outline-none focus:border-[#1c3a2d]"
+                  >
+                    <option value="montado">🏇 Trabalho Montado</option>
+                    <option value="guia">🔄 Trabalho à Guia</option>
+                    <option value="paddock">🌿 Ida ao Paddock</option>
+                    <option value="passeio">🚶‍♂️ Passeio à Mão</option>
+                    <option value="lavado">🚿 Banho / Lavagem</option>
+                    <option value="escovado">✨ Escovado & Cuidado</option>
+                    <option value="alimentacao">🥕 Alimentação / Suplementos</option>
+                    <option value="medicacao">💊 Medicação Administrada</option>
+                    <option value="tratamento">🩹 Tratamento / Fisioterapia</option>
+                    <option value="descanso">🛌 Dia de Descanso</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Duração estimada (minutos)
+                  </label>
+                  <input
+                    type="number"
+                    min="5"
+                    max="300"
+                    step="5"
+                    value={quickDuration}
+                    onChange={(e) => setQuickDuration(Number(e.target.value))}
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-[#d8d2c5] bg-[#f9f7f2]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Observações & Detalhes
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={quickNotes}
+                    onChange={(e) => setQuickNotes(e.target.value)}
+                    placeholder="Ex: Respondeu muito bem às transições; aplicou-se gel refrescante nos tendões; comeu a ração toda..."
+                    className="w-full text-xs p-3 rounded-lg border border-[#d8d2c5] bg-[#f9f7f2] focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                </div>
+
+                <div className="bg-[#f9f7f2] p-2.5 rounded-lg border border-[#e5dfd3] text-[11px] text-[#5c645e] flex items-center justify-between">
+                  <span>Autor registado:</span>
+                  <span className="font-semibold text-[#1e2420]">{userSession.name}</span>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-xl transition-colors shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Publicar no Diário</span>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          {/* Right Column: Chronological timeline of activities with collaborative edit */}
+          <div className="lg:col-span-8 space-y-4">
+            <div className="bg-white rounded-2xl border border-[#e5dfd3] p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display font-semibold text-base text-[#1e2420]">
+                  Timeline Diária do Estábulo
+                </h3>
+                <p className="text-xs text-[#5c645e]">
+                  O proprietário e o cavaleiro podem consultar e editar o que foi feito com cada cavalo.
+                </p>
+              </div>
+
+              {/* Filters */}
+              <div className="flex items-center gap-2">
+                <select
+                  value={dailyFilterHorse}
+                  onChange={(e) => setDailyFilterHorse(e.target.value)}
+                  className="text-xs px-2.5 py-1.5 rounded-lg border border-[#d8d2c5] bg-[#f9f7f2]"
+                >
+                  <option value="todos">Todos os Cavalos</option>
+                  {horses.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={dailyFilterActivity}
+                  onChange={(e) => setDailyFilterActivity(e.target.value)}
+                  className="text-xs px-2.5 py-1.5 rounded-lg border border-[#d8d2c5] bg-[#f9f7f2]"
+                >
+                  <option value="todos">Todas Atividades</option>
+                  <option value="montado">Trabalho Montado</option>
+                  <option value="guia">Trabalho à Guia</option>
+                  <option value="paddock">Paddock</option>
+                  <option value="passeio">Passeio à Mão</option>
+                  <option value="lavado">Lavagem</option>
+                  <option value="medicacao">Medicação</option>
+                  <option value="descanso">Descanso</option>
+                </select>
+              </div>
+            </div>
+
+            {/* List of entries */}
+            <div className="space-y-3">
+              {filteredDailyLogs.length === 0 ? (
+                <div className="bg-white rounded-xl border border-[#e5dfd3] p-8 text-center text-[#5c645e] text-xs">
+                  Nenhum registo de atividade encontrado para os filtros selecionados.
+                </div>
+              ) : (
+                filteredDailyLogs.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="bg-white rounded-xl border border-[#e5dfd3] p-4.5 hover:border-[#1c3a2d]/40 transition-colors shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 group"
+                  >
+                    <div className="space-y-1.5 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display font-bold text-sm text-[#1e2420]">
+                          {entry.horseName}
+                        </span>
+                        {getActivityBadge(entry.activityType)}
+                        {entry.durationMinutes && (
+                          <span className="text-[11px] text-[#5c645e] bg-[#f9f7f2] px-2 py-0.5 rounded-md border border-[#e5dfd3]">
+                            ⏱️ {entry.durationMinutes} min
+                          </span>
+                        )}
+                        {entry.status === 'planeado' ? (
+                          <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md font-bold">
+                            ⏳ Planeado
+                          </span>
+                        ) : (
+                          <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-bold">
+                            ✓ Concluído
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#3d443f] leading-relaxed">
+                        {entry.notes}
+                      </p>
+                      {entry.lastEditedBy && (
+                        <p className="text-[10px] text-[#8c948e] italic">
+                          Última edição: {entry.lastEditedBy}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-[#f1ede4] gap-2">
+                      <div className="text-left sm:text-right">
+                        <div className="text-xs font-semibold text-[#1e2420]">
+                          {entry.authorName}
+                        </div>
+                        <div className="text-[11px] text-[#5c645e]">
+                          {entry.authorRole} • {entry.date} às {entry.time}
+                        </div>
+                      </div>
+
+                      {/* Collaborative Edit & Delete actions */}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingLog(entry)}
+                          className="px-2 py-1 bg-[#f1ede4] hover:bg-[#1c3a2d] hover:text-white text-[#1e2420] text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                          title="Editar registo de trabalho"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Editar</span>
+                        </button>
+                        {onDeleteDailyLog && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteDailyLog(entry.id)}
+                            className="p-1 hover:text-rose-600 hover:bg-rose-50 text-[#5c645e] rounded-lg transition-colors cursor-pointer"
+                            title="Eliminar"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 4. SUBTAB: COMPETITION HUB (O QUE LEVAR & CHECKLIST)      */}
+      {/* ======================================================== */}
+      {activeSubTab === 'competitions' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl font-semibold text-[#1e2420]">
+                Competition Hub & Checklist de Material
+              </h2>
+              <p className="text-xs sm:text-sm text-[#5c645e]">
+                Tratadores e Cavaleiros podem adicionar o que falta levar para o concurso e acompanhar o carregamento.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            {competitionEvents.map((evt) => {
+              const currentFilter = competitionChecklistFilter[evt.id] || 'todos';
+              const pendingCount = evt.checklist.filter((i) => i.status === 'Pendente').length;
+              const preparedCount = evt.checklist.filter((i) => i.status === 'Preparado' || i.status === 'Carregado').length;
+              const localCount = evt.checklist.filter((i) => i.status === 'No Local').length;
+
+              const filteredChecklist = evt.checklist.filter((i) => {
+                if (currentFilter === 'pendente') return i.status === 'Pendente';
+                if (currentFilter === 'preparado') return i.status === 'Preparado' || i.status === 'Carregado';
+                if (currentFilter === 'local') return i.status === 'No Local';
+                return true;
+              });
+
+              return (
+                <div
+                  key={evt.id}
+                  className="bg-white rounded-2xl border border-[#e5dfd3] overflow-hidden shadow-xs space-y-6 p-6"
+                >
+                  {/* Event Header */}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#f1ede4]">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#1c3a2d]/10 text-[#1c3a2d]">
+                          {evt.status}
+                        </span>
+                        <span className="text-xs text-[#5c645e]">
+                          📅 {evt.startDate} até {evt.endDate}
+                        </span>
+                      </div>
+                      <h3 className="font-display text-xl font-bold text-[#1e2420] mt-1">
+                        {evt.name}
+                      </h3>
+                      <p className="text-xs text-[#5c645e] mt-0.5">
+                        📍 {evt.location}
+                      </p>
+                    </div>
+
+                    {/* Share Event Code via WhatsApp */}
+                    <div className="flex items-center gap-2 bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
+                      <div className="text-right">
+                        <span className="text-[10px] text-[#5c645e] font-semibold uppercase block">
+                          Código do Concurso
+                        </span>
+                        <span className="font-mono font-bold text-sm text-[#1c3a2d]">
+                          {evt.accessCode}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCode(evt.accessCode)}
+                        className="p-2 bg-white border border-[#d8d2c5] rounded-lg text-xs hover:bg-[#f1ede4] cursor-pointer"
+                        title="Copiar Código"
+                      >
+                        <Copy className="w-3.5 h-3.5 text-[#1e2420]" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleShareWhatsApp(evt.accessCode, evt.name)}
+                        className="px-3 py-1.5 bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>Convidar Equipa</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Event Horses and Classes */}
+                  <div>
+                    <h4 className="font-display font-semibold text-sm text-[#1e2420] mb-3">
+                      🏇 Cavalos Inscritos & Provas
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {evt.horses.map((h, idx) => (
+                        <div key={idx} className="bg-[#f9f7f2] p-3.5 rounded-xl border border-[#e5dfd3] space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-display font-bold text-sm text-[#1e2420]">
+                              {h.horseName}
+                            </span>
+                            <span className="text-xs text-[#5c645e]">
+                              Cavaleiro: {h.riderName}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {h.classes.map((c, i) => (
+                              <span key={i} className="text-[11px] bg-white border border-[#d8d2c5] text-[#1c3a2d] px-2 py-0.5 rounded-md font-medium">
+                                {c}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Checklist de Equipamento e Material: Tanto Tratador como Cavaleiro podem adicionar e editar */}
+                  <div className="space-y-3 pt-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h4 className="font-display font-semibold text-sm text-[#1e2420] flex items-center gap-2">
+                          <CheckSquare className="w-4 h-4 text-[#1c3a2d]" />
+                          <span>O Que Levar / Checklist do Concurso</span>
+                        </h4>
+                        <p className="text-xs text-[#5c645e]">
+                          {pendingCount} itens em falta • {preparedCount} preparados/carregados • {localCount} no local
+                        </p>
+                      </div>
+
+                      {/* Add Item Button: Tanto Tratador como Cavaleiro podem meter o que tem de levar */}
+                      <button
+                        type="button"
+                        onClick={() => setActiveChecklistModalEventId(evt.id)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shadow-xs self-start sm:self-auto"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>+ O Que Levar / Falta no Concurso</span>
+                      </button>
+                    </div>
+
+                    {/* Filter buttons for checklist */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCompetitionChecklistFilter((prev) => ({ ...prev, [evt.id]: 'todos' }))}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          currentFilter === 'todos' ? 'bg-[#1c3a2d] text-white' : 'bg-[#f1ede4] text-[#5c645e]'
+                        }`}
+                      >
+                        Todos ({evt.checklist.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCompetitionChecklistFilter((prev) => ({ ...prev, [evt.id]: 'pendente' }))}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          currentFilter === 'pendente' ? 'bg-amber-600 text-white' : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        ⚠️ O Que Falta ({pendingCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCompetitionChecklistFilter((prev) => ({ ...prev, [evt.id]: 'preparado' }))}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          currentFilter === 'preparado' ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-800'
+                        }`}
+                      >
+                        📦 Preparado / Na Carrinha ({preparedCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCompetitionChecklistFilter((prev) => ({ ...prev, [evt.id]: 'local' }))}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          currentFilter === 'local' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-800'
+                        }`}
+                      >
+                        ✓ No Concurso ({localCount})
+                      </button>
+                    </div>
+
+                    {/* Checklist Items list */}
+                    <div className="space-y-2">
+                      {filteredChecklist.length === 0 ? (
+                        <div className="p-4 text-center text-xs text-[#5c645e] bg-[#f9f7f2] rounded-xl">
+                          Nenhum item com este filtro.
+                        </div>
+                      ) : (
+                        filteredChecklist.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-[#f1ede4] bg-white hover:border-[#1c3a2d]/30 text-xs shadow-2xs group"
+                          >
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <span
+                                className={`w-2.5 h-2.5 rounded-full ${
+                                  item.status === 'No Local'
+                                    ? 'bg-emerald-500'
+                                    : item.status === 'Carregado'
+                                    ? 'bg-blue-500'
+                                    : item.status === 'Preparado'
+                                    ? 'bg-amber-500'
+                                    : 'bg-rose-500 animate-pulse'
+                                }`}
+                              />
+                              <span className="font-semibold text-[#1e2420] text-sm sm:text-xs">{item.item}</span>
+                              <span className="text-[10px] bg-[#f9f7f2] text-[#5c645e] px-2 py-0.5 rounded border border-[#e5dfd3]">
+                                {item.category}
+                              </span>
+                              {item.horseName && (
+                                <span className="text-[10px] bg-[#1c3a2d]/10 text-[#1c3a2d] px-2 py-0.5 rounded font-medium">
+                                  🐴 {item.horseName}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#f1ede4]">
+                              <span className="text-[#5c645e] text-[11px]">
+                                Resp: <strong>{item.assignedTo}</strong>
+                              </span>
+
+                              {/* Status cycle button */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextStatusMap: Record<ChecklistItem['status'], ChecklistItem['status']> = {
+                                    Pendente: 'Preparado',
+                                    Preparado: 'Carregado',
+                                    Carregado: 'No Local',
+                                    'No Local': 'Pendente',
+                                  };
+                                  const updated = evt.checklist.map((ci) =>
+                                    ci.id === item.id ? { ...ci, status: nextStatusMap[ci.status] } : ci
+                                  );
+                                  onUpdateChecklist(evt.id, updated);
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                                  item.status === 'No Local'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : item.status === 'Carregado'
+                                    ? 'bg-blue-100 text-blue-800'
+                                    : item.status === 'Preparado'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-rose-100 text-rose-800'
+                                }`}
+                              >
+                                {item.status === 'Pendente' ? '⚠️ Falta Levar ➔' : `${item.status} ➔`}
+                              </button>
+
+                              {/* Delete item button */}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteChecklistItem(evt.id, item.id)}
+                                className="p-1 text-[#8c948e] hover:text-rose-600 rounded transition-colors cursor-pointer"
+                                title="Remover item da checklist"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 5. SUBTAB: A MINHA EQUIPA & CÓDIGOS DE ACESSO             */}
+      {/* ======================================================== */}
+      {activeSubTab === 'team' && (
+        <div className="space-y-6">
+          {/* VIP Business Model Explanation Card */}
+          <div className="bg-gradient-to-r from-amber-50 to-amber-100/60 rounded-2xl border border-amber-200 p-5 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-amber-500 text-white shrink-0 mt-0.5">
+                <Crown className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-display font-bold text-sm text-[#1e2420] flex items-center gap-2">
+                  <span>Modelo VIP do EquiFlow Team: Como Funciona</span>
+                  <span className="text-[11px] font-bold bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">
+                    29 € / mês
+                  </span>
+                </h4>
+                <p className="text-xs text-[#5c645e] leading-relaxed max-w-2xl">
+                  O <strong>Cavaleiro</strong> paga a subscrição mensal para ter acesso VIP ao planeador e gestão dos cavalos.
+                  Com o código abaixo, os <strong>tratadores, grooms e proprietários entram com acesso 100% gratuito</strong>,
+                  sem precisarem de pagar qualquer mensalidade!
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {userSession.role === 'cavaleiro' || userSession.role === 'admin' ? (
+                <button
+                  type="button"
+                  onClick={() => setShowVipModal(true)}
+                  className="px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
+                >
+                  <Crown className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Gerir Subscrição VIP</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowJoinWithCodeModal(true)}
+                  className="px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
+                >
+                  <Users className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Entrar com Código VIP</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Code sharing highlight card */}
+          <div className="bg-white rounded-2xl border border-[#e5dfd3] p-6 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <div className="md:col-span-8 space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-semibold">
+                <Shield className="w-3.5 h-3.5" />
+                <span>Gestão Segura de Acessos & Códigos</span>
+              </div>
+              <h3 className="font-display text-xl font-bold text-[#1e2420]">
+                Código de Entrada da Equipa Equestre
+              </h3>
+              <p className="text-xs sm:text-sm text-[#5c645e] leading-relaxed">
+                Partilhe este código único com novos tratadores, proprietários, ferradores ou veterinários.
+                Quem ainda não tiver conta poderá registar-se e entrar diretamente na organização da sua equipa.
+              </p>
+            </div>
+
+            <div className="md:col-span-4 bg-[#f9f7f2] p-4.5 rounded-xl border border-[#e5dfd3] text-center space-y-3">
+              <span className="text-[11px] text-[#5c645e] font-semibold uppercase tracking-wider block">
+                Código Ativo
+              </span>
+              <div className="font-mono text-2xl font-black text-[#1c3a2d] tracking-widest bg-white py-2 px-3 rounded-lg border border-[#d8d2c5] flex items-center justify-center gap-2">
+                <span>{teamCode}</span>
+                <button
+                  type="button"
+                  onClick={() => setTeamCode(`EF-TEAM-${Math.floor(10 + Math.random() * 89)}`)}
+                  className="p-1 text-[#5c645e] hover:text-[#1c3a2d] rounded cursor-pointer"
+                  title="Gerar novo código da equipa"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCopyCode(teamCode)}
+                  className="px-3 py-1.5 bg-white hover:bg-[#f1ede4] border border-[#d8d2c5] text-[#1e2420] text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  {codeCopied ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{codeCopied ? 'Copiado!' : 'Copiar'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleShareWhatsApp(teamCode, 'Equipa & Estábulo')}
+                  className="px-3 py-1.5 bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>WhatsApp</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Members Roster */}
+          <div className="space-y-4">
+            <h3 className="font-display font-semibold text-base text-[#1e2420]">
+              Membros Ativos & Níveis de Permissão ({teamMembers.length})
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {teamMembers.map((member) => (
+                <div
+                  key={member.id}
+                  className="bg-white rounded-2xl border border-[#e5dfd3] p-5 shadow-xs space-y-4 flex flex-col justify-between"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h4 className="font-display font-semibold text-base text-[#1e2420]">
+                          {member.name}
+                        </h4>
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#1c3a2d]/10 text-[#1c3a2d] mt-1">
+                          {member.role}
+                        </span>
+                      </div>
+                      <div className="w-9 h-9 rounded-full bg-[#f1ede4] flex items-center justify-center font-display font-bold text-sm text-[#1e2420]">
+                        {member.name.charAt(0)}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 text-xs text-[#5c645e]">
+                      <div className="flex items-center gap-2">
+                        <Phone className="w-3.5 h-3.5 text-[#9a5b32]" />
+                        <span>{member.phone}</span>
+                      </div>
+                      {member.email && (
+                        <div className="flex items-center gap-2">
+                          <Mail className="w-3.5 h-3.5 text-[#9a5b32]" />
+                          <span>{member.email}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Permissions tags */}
+                    <div className="pt-2 border-t border-[#f1ede4]">
+                      <span className="text-[10px] uppercase font-bold text-[#5c645e] tracking-wider block mb-1.5">
+                        Permissões Atribuídas:
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        {member.permissions.canLogDaily && (
+                          <span className="text-[10px] bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-md font-medium">
+                            ✓ Diário Estábulo
+                          </span>
+                        )}
+                        {member.permissions.canEditMedical && (
+                          <span className="text-[10px] bg-blue-50 text-blue-800 px-2 py-0.5 rounded-md font-medium">
+                            ✓ Ficha Clínica
+                          </span>
+                        )}
+                        {member.permissions.canEditFarrier && (
+                          <span className="text-[10px] bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md font-medium">
+                            ✓ Ferrador
+                          </span>
+                        )}
+                        {member.permissions.canManageCompetitions && (
+                          <span className="text-[10px] bg-purple-50 text-purple-800 px-2 py-0.5 rounded-md font-medium">
+                            ✓ Concursos
+                          </span>
+                        )}
+                        {member.permissions.canInviteMembers && (
+                          <span className="text-[10px] bg-rose-50 text-rose-800 px-2 py-0.5 rounded-md font-medium">
+                            ✓ Gerar Códigos
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-[#f1ede4] flex items-center justify-between text-xs text-[#5c645e]">
+                    <span>Cavalos atribuídos:</span>
+                    <span className="font-semibold text-[#1e2420]">
+                      {member.assignedHorses.length} {member.assignedHorses.length === 1 ? 'cavalo' : 'cavalos'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 6. SUBTAB: CALENDÁRIO & ALERTAS INTEGRADOS                */}
+      {/* ======================================================== */}
+      {activeSubTab === 'calendar' && (
+        <div className="bg-white rounded-2xl border border-[#e5dfd3] p-6 shadow-xs space-y-6">
+          <div className="flex items-center justify-between pb-4 border-b border-[#f1ede4]">
+            <div>
+              <h3 className="font-display text-xl font-bold text-[#1e2420]">
+                Agenda Central & Notificações de Saúde
+              </h3>
+              <p className="text-xs text-[#5c645e] mt-0.5">
+                Acompanhe concursos, vacinas, desparasitações e ferragens programadas para todo o efetivo.
+              </p>
+            </div>
+          </div>
+
+          {/* Alert cards for expiring items */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-amber-50 rounded-xl p-4 border border-amber-200 flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-amber-100 text-amber-800 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-display font-bold text-sm text-amber-900">
+                  Alerta de Vacinação: Cornet Star Boy
+                </h4>
+                <p className="text-xs text-amber-800 leading-relaxed">
+                  Vacina <strong>Gripe Equina + Tétano</strong> expira a <strong>10/11/2026</strong>. Agendar reforço com o Dr. Afonso Henriques antes do próximo concurso.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-blue-50 rounded-xl p-4 border border-blue-200 flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-blue-100 text-blue-800 shrink-0">
+                <Calendar className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-display font-bold text-sm text-blue-900">
+                  Próxima Visita do Ferrador: 25/11/2026
+                </h4>
+                <p className="text-xs text-blue-800 leading-relaxed">
+                  Mestre Joaquim Ferrador agendado para Cornet Star Boy e Baloubet Diamond (jogo de crampons para Vilamoura).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Agenda items list */}
+          <div className="space-y-3">
+            <h4 className="font-display font-semibold text-sm text-[#1e2420]">
+              Compromissos dos Próximos 30 Dias
+            </h4>
+
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#e5dfd3] bg-[#f9f7f2]">
+                <div className="flex items-center gap-3">
+                  <span className="font-bold text-[#1c3a2d] bg-white px-2.5 py-1 rounded-md border border-[#d8d2c5]">
+                    25 Nov
+                  </span>
+                  <div>
+                    <span className="font-bold text-[#1e2420] block">Ferrador no Estábulo</span>
+                    <span className="text-[#5c645e]">Mestre Joaquim • Revisão de ferraduras para concurso</span>
+                  </div>
+                </div>
+                <span className="font-semibold text-[#1c3a2d]">Estábulo Principal</span>
+              </div>
+
+              <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#e5dfd3] bg-[#f9f7f2]">
+                <div className="flex items-center gap-3">
+                  <span className="font-bold text-[#1c3a2d] bg-white px-2.5 py-1 rounded-md border border-[#d8d2c5]">
+                    26-29 Nov
+                  </span>
+                  <div>
+                    <span className="font-bold text-[#1e2420] block">Vilamoura Champions Tour (Semana 3)</span>
+                    <span className="text-[#5c645e]">CSI2* 2 cavalos inscritos • Rodrigo Almeida & Inês Magalhães</span>
+                  </div>
+                </div>
+                <span className="font-semibold text-[#1c3a2d]">Vilamoura</span>
+              </div>
+
+              <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#e5dfd3] bg-[#f9f7f2]">
+                <div className="flex items-center gap-3">
+                  <span className="font-bold text-[#1c3a2d] bg-white px-2.5 py-1 rounded-md border border-[#d8d2c5]">
+                    01 Dez
+                  </span>
+                  <div>
+                    <span className="font-bold text-[#1e2420] block">Ferrador Zimbro d'Atela</span>
+                    <span className="text-[#5c645e]">Ferragem de rotina 6 semanas</span>
+                  </div>
+                </div>
+                <span className="font-semibold text-[#1c3a2d]">Quinta Vale do Tejo</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL: EDITAR REGISTO DE TRABALHO (COLABORATIVO)         */}
+      {/* ======================================================== */}
+      {editingLog && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-[#e5dfd3]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
+              <div className="flex items-center gap-2">
+                <Edit3 className="w-5 h-5 text-[#1c3a2d]" />
+                <h3 className="font-display font-bold text-base text-[#1e2420]">
+                  Editar Trabalho: {editingLog.horseName}
+                </h3>
+              </div>
+              <button type="button" onClick={() => setEditingLog(null)} className="cursor-pointer">
+                <X className="w-5 h-5 text-[#5c645e]" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!onUpdateDailyLog) return;
+                const form = e.target as HTMLFormElement;
+                const fd = new FormData(form);
+
+                const updated: DailyLogEntry = {
+                  ...editingLog,
+                  activityType: (fd.get('activityType') as ActivityType) || editingLog.activityType,
+                  date: (fd.get('date') as string) || editingLog.date,
+                  time: (fd.get('time') as string) || editingLog.time,
+                  durationMinutes: Number(fd.get('durationMinutes')) || undefined,
+                  notes: (fd.get('notes') as string) || editingLog.notes,
+                  status: (fd.get('status') as any) || editingLog.status || 'concluido',
+                  lastEditedBy: `${userSession.name} (${userSession.role === 'tratador' ? 'Tratador' : 'Cavaleiro'})`,
+                };
+
+                onUpdateDailyLog(updated);
+                setEditingLog(null);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-semibold mb-1">Estado da Atividade</label>
+                <select name="status" defaultValue={editingLog.status || 'concluido'} className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                  <option value="concluido">✓ Concluído / Realizado</option>
+                  <option value="planeado">⏳ Planeado / Agendado</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Tipo de Trabalho</label>
+                <select name="activityType" defaultValue={editingLog.activityType} className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                  <option value="montado">🏇 Trabalho Montado</option>
+                  <option value="guia">🔄 Trabalho à Guia</option>
+                  <option value="paddock">🌿 Ida ao Paddock</option>
+                  <option value="passeio">🚶‍♂️ Passeio à Mão</option>
+                  <option value="lavado">🚿 Banho / Lavagem</option>
+                  <option value="escovado">✨ Escovado & Cuidado</option>
+                  <option value="alimentacao">🥕 Alimentação / Suplementos</option>
+                  <option value="medicacao">💊 Medicação Administrada</option>
+                  <option value="tratamento">🩹 Tratamento / Fisioterapia</option>
+                  <option value="descanso">🛌 Dia de Descanso</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Data</label>
+                  <input name="date" type="date" defaultValue={editingLog.date} className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Duração (minutos)</label>
+                  <input name="durationMinutes" type="number" defaultValue={editingLog.durationMinutes || 45} className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Observações & Notas de Treino</label>
+                <textarea
+                  name="notes"
+                  rows={3}
+                  defaultValue={editingLog.notes}
+                  className="w-full p-2 border rounded-lg bg-[#f9f7f2]"
+                />
+              </div>
+
+              <div className="bg-[#f9f7f2] p-2.5 rounded-lg border text-[11px] text-[#5c645e]">
+                Registado originalmente por <strong>{editingLog.authorName}</strong>. A alteração ficará gravada em nome de <strong>{userSession.name}</strong>.
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingLog(null)}
+                  className="flex-1 py-2 bg-[#f1ede4] hover:bg-[#e5dfd3] font-semibold rounded-xl text-[#1e2420] cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white font-semibold rounded-xl cursor-pointer"
+                >
+                  Guardar Alterações
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL: ADICIONAR ITEM À CHECKLIST DO CONCURSO (O QUE LEVAR)*/}
+      {/* ======================================================== */}
+      {activeChecklistModalEventId && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-[#e5dfd3]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
+              <div className="flex items-center gap-2">
+                <Plus className="w-5 h-5 text-[#1c3a2d]" />
+                <h3 className="font-display font-bold text-base text-[#1e2420]">
+                  O Que Levar / Falta no Concurso
+                </h3>
+              </div>
+              <button type="button" onClick={() => setActiveChecklistModalEventId(null)} className="cursor-pointer">
+                <X className="w-5 h-5 text-[#5c645e]" />
+              </button>
+            </div>
+
+            <p className="text-xs text-[#5c645e]">
+              Tanto o cavaleiro como o tratador podem introduzir os equipamentos, rações ou documentos que precisam de ir na carrinha.
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.target as HTMLFormElement;
+                const fd = new FormData(form);
+                const itemName = fd.get('item') as string;
+                const cat = fd.get('category') as ChecklistItem['category'];
+                const resp = fd.get('assignedTo') as string;
+                const hName = fd.get('horseName') as string;
+
+                if (!itemName) return;
+                handleAddChecklistItem(activeChecklistModalEventId, itemName, cat, resp, hName);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-semibold mb-1">O que é preciso levar? *</label>
+                <input
+                  name="item"
+                  required
+                  placeholder="Ex: Selas de concurso, crampons, manta impermeável, 6 sacos ração..."
+                  className="w-full p-2.5 border rounded-lg bg-[#f9f7f2]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Categoria do Equipamento *</label>
+                <select name="category" className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                  <option value="Selas & Arreios">Selas & Arreios</option>
+                  <option value="Têxtil & Mantas">Têxtil & Mantas</option>
+                  <option value="Higiene & Farmácia">Higiene & Farmácia</option>
+                  <option value="Alimentação">Alimentação & Suplementos</option>
+                  <option value="Documentos">Documentos & Passaportes</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Responsável pela Tarefa *</label>
+                <select name="assignedTo" defaultValue={userSession.name} className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                  <option value={userSession.name}>{userSession.name} ({userSession.role === 'tratador' ? 'Tratador' : 'Cavaleiro'})</option>
+                  {teamMembers.map((m) => (
+                    <option key={m.id} value={m.name}>
+                      {m.name} ({m.role})
+                    </option>
+                  ))}
+                  <option value="Tratador">Tratador Habitual</option>
+                  <option value="Cavaleiro">Cavaleiro Responsável</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Para que cavalo? (Opcional)</label>
+                <select name="horseName" className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                  <option value="">Geral do Concurso (Todos os cavalos)</option>
+                  {horses.map((h) => (
+                    <option key={h.id} value={h.name}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white font-semibold rounded-xl text-xs cursor-pointer mt-2"
+              >
+                Adicionar à Checklist do Concurso
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL: FICHA COMPLETA INDIVIDUAL DO CAVALO               */}
+      {/* ======================================================== */}
+      {selectedHorseForModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-[#e5dfd3] my-8 flex flex-col">
+            {/* Modal Header */}
+            <div className="p-6 bg-gradient-to-r from-[#1c3a2d] to-[#254b3b] text-white flex items-start justify-between relative shrink-0">
+              <div className="flex items-center gap-4">
+                <img
+                  src={selectedHorseForModal.photo}
+                  alt={selectedHorseForModal.name}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = '/images/hero.jpg';
+                  }}
+                  className="w-16 h-16 rounded-xl object-cover border-2 border-white/30"
+                />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-display text-xl sm:text-2xl font-bold">
+                      {selectedHorseForModal.name}
+                    </h3>
+                    <span className="text-xs bg-white/20 px-2.5 py-0.5 rounded-full font-semibold">
+                      "{selectedHorseForModal.stableName}"
+                    </span>
+                  </div>
+                  <p className="text-xs text-white/80 mt-1">
+                    {selectedHorseForModal.breed} • {selectedHorseForModal.gender} • {selectedHorseForModal.age} anos • {selectedHorseForModal.coat}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedHorseForModal(null)}
+                className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Dossier Tabs */}
+            <div className="border-b border-[#e5dfd3] bg-[#f9f7f2] px-6 flex flex-wrap gap-2 shrink-0">
+              {[
+                { id: 'identificacao', label: '1. Identificação' },
+                { id: 'saude', label: '2. Veterinária & Saúde' },
+                { id: 'ferrador', label: '3. Ferrador' },
+                { id: 'alimentacao', label: '4. Alimentação' },
+                { id: 'treino', label: '5. Treino & Provas' },
+                { id: 'documentos', label: '6. Documentos' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveHorseDossierTab(tab.id as any)}
+                  className={`py-3 px-3 text-xs font-semibold border-b-2 transition-all cursor-pointer ${
+                    activeHorseDossierTab === tab.id
+                      ? 'border-[#1c3a2d] text-[#1c3a2d]'
+                      : 'border-transparent text-[#5c645e] hover:text-[#1e2420]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Dossier Content */}
+            <div className="p-6 space-y-6 flex-1 text-xs">
+              {/* 1. IDENTIFICAÇÃO */}
+              {activeHorseDossierTab === 'identificacao' && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
+                      <span className="text-[#5c645e] block">Data de Nascimento:</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.birthDate}</span>
+                    </div>
+                    <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
+                      <span className="text-[#5c645e] block">Número Microchip:</span>
+                      <span className="font-mono font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.microchip}</span>
+                    </div>
+                    <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
+                      <span className="text-[#5c645e] block">Passaporte / Livro:</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.passportNumber}</span>
+                    </div>
+                    <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
+                      <span className="text-[#5c645e] block">Proprietário:</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.ownerName}</span>
+                    </div>
+                    <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
+                      <span className="text-[#5c645e] block">Cavaleiro Responsável:</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.riderName}</span>
+                    </div>
+                    <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
+                      <span className="text-[#5c645e] block">Tratador Habitual:</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.groomName}</span>
+                    </div>
+                  </div>
+
+                  {selectedHorseForModal.studbook && (
+                    <div className="p-3 bg-white border border-[#e5dfd3] rounded-xl">
+                      <span className="text-[#5c645e] block font-semibold mb-1">Livro Genealógico & Ascendência:</span>
+                      <p className="text-[#1e2420]">{selectedHorseForModal.studbook}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 2. VETERINÁRIA & SAÚDE */}
+              {activeHorseDossierTab === 'saude' && (
+                <div className="space-y-6">
+                  {/* Vet contact */}
+                  <div className="bg-[#f9f7f2] p-4 rounded-xl border border-[#e5dfd3] flex items-center justify-between">
+                    <div>
+                      <span className="text-[#5c645e] block">Veterinário Habitual:</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.vetName}</span>
+                    </div>
+                    <a
+                      href={`tel:${selectedHorseForModal.vetPhone}`}
+                      className="px-3 py-1.5 bg-[#1c3a2d] text-white rounded-lg font-semibold flex items-center gap-1.5"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>{selectedHorseForModal.vetPhone}</span>
+                    </a>
+                  </div>
+
+                  {/* Vaccines */}
+                  <div>
+                    <h4 className="font-display font-semibold text-sm text-[#1e2420] mb-2">
+                      💉 Registo de Vacinas
+                    </h4>
+                    <div className="space-y-2">
+                      {selectedHorseForModal.vaccines.map((v) => (
+                        <div key={v.id} className="p-3 rounded-xl border border-[#e5dfd3] bg-white flex items-center justify-between">
+                          <div>
+                            <span className="font-semibold text-[#1e2420] block">{v.name}</span>
+                            <span className="text-[#5c645e] text-[11px]">
+                              Administrada: {v.dateAdministered} • Veterinário: {v.veterinarian}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                              v.status === 'Válida' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              Próxima: {v.nextDueDate} ({v.status})
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Medical History */}
+                  <div>
+                    <h4 className="font-display font-semibold text-sm text-[#1e2420] mb-2">
+                      🩺 Histórico Clínico & Exames
+                    </h4>
+                    <div className="space-y-2">
+                      {selectedHorseForModal.medicalHistory.map((m) => (
+                        <div key={m.id} className="p-3 rounded-xl border border-[#e5dfd3] bg-white space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-[#1c3a2d]">{m.type} — {m.date}</span>
+                            <span className="text-[#5c645e]">{m.veterinarian}</span>
+                          </div>
+                          <p className="text-[#1e2420]"><strong>Diagnóstico:</strong> {m.diagnosis}</p>
+                          <p className="text-[#5c645e]"><strong>Tratamento:</strong> {m.treatment}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 3. FERRADOR */}
+              {activeHorseDossierTab === 'ferrador' && (
+                <div className="space-y-4">
+                  <div className="bg-[#f9f7f2] p-4 rounded-xl border border-[#e5dfd3] flex items-center justify-between">
+                    <div>
+                      <span className="text-[#5c645e] block">Ferrador Responsável:</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.farrierName}</span>
+                    </div>
+                    <a
+                      href={`tel:${selectedHorseForModal.farrierPhone}`}
+                      className="px-3 py-1.5 bg-[#1c3a2d] text-white rounded-lg font-semibold flex items-center gap-1.5"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>{selectedHorseForModal.farrierPhone}</span>
+                    </a>
+                  </div>
+
+                  <div className="space-y-2">
+                    {selectedHorseForModal.farrierHistory.map((f) => (
+                      <div key={f.id} className="p-4 rounded-xl border border-[#e5dfd3] bg-white space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-[#1e2420]">Última ferragem: {f.date}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-semibold">
+                            Próxima prevista: {f.nextDate}
+                          </span>
+                        </div>
+                        <p className="text-[#1e2420]"><strong>Tipo de ferradura:</strong> {f.shoeingType}</p>
+                        <p className="text-[#5c645e]"><strong>Condição dos cascos:</strong> {f.hoofCondition}</p>
+                        {f.notes && <p className="text-amber-800 bg-amber-50 p-2 rounded-lg">⚠️ {f.notes}</p>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 4. ALIMENTAÇÃO */}
+              {activeHorseDossierTab === 'alimentacao' && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-xl border border-[#e5dfd3] bg-white space-y-2">
+                      <span className="font-semibold text-sm text-[#1e2420] block">🌾 Ração & Feno</span>
+                      <p><strong>Concentrado:</strong> {selectedHorseForModal.feedingPlan.concentrate}</p>
+                      <p><strong>Forragem:</strong> {selectedHorseForModal.feedingPlan.forage}</p>
+                      <p><strong>Refeições diárias:</strong> {selectedHorseForModal.feedingPlan.portionsPerDay} porções</p>
+                      <p><strong>Horários:</strong> {selectedHorseForModal.feedingPlan.schedule}</p>
+                    </div>
+
+                    <div className="p-4 rounded-xl border border-[#e5dfd3] bg-white space-y-2">
+                      <span className="font-semibold text-sm text-[#1e2420] block">🧪 Suplementação & Alergias</span>
+                      <p><strong>Suplementos:</strong> {selectedHorseForModal.feedingPlan.supplements}</p>
+                      <p className="text-rose-700"><strong>Alergias:</strong> {selectedHorseForModal.feedingPlan.allergies}</p>
+                      <p className="text-amber-800"><strong>Notas de Maneio:</strong> {selectedHorseForModal.feedingPlan.specialNotes}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 5. TREINO & PROVAS */}
+              {activeHorseDossierTab === 'treino' && (
+                <div className="space-y-4">
+                  <h4 className="font-display font-semibold text-sm text-[#1e2420]">
+                    Resultados & Classificações em Concurso
+                  </h4>
+                  <div className="space-y-2">
+                    {selectedHorseForModal.competitionHistory.map((c) => (
+                      <div key={c.id} className="p-3.5 rounded-xl border border-[#e5dfd3] bg-white flex items-center justify-between">
+                        <div>
+                          <span className="font-bold text-[#1e2420] block">{c.eventName} ({c.date})</span>
+                          <span className="text-[#5c645e]">{c.classCategory} • Cavaleiro: {c.riderName}</span>
+                          {c.notes && <p className="text-[11px] text-[#5c645e] mt-1">{c.notes}</p>}
+                        </div>
+                        <div className="text-right">
+                          <span className="font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg block">
+                            {c.ranking || 'Concluído'}
+                          </span>
+                          <span className="text-[11px] text-[#5c645e] mt-0.5 block">
+                            {c.faults} faltas {c.time ? `• ${c.time}` : ''}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 6. DOCUMENTOS */}
+              {activeHorseDossierTab === 'documentos' && (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl border border-[#e5dfd3] bg-[#f9f7f2] flex items-center justify-between">
+                    <div>
+                      <span className="font-semibold text-sm text-[#1e2420] block">Passaporte & Registo Oficial</span>
+                      <span className="text-xs text-[#5c645e]">{selectedHorseForModal.passportNumber}</span>
+                    </div>
+                    <span className="text-xs px-3 py-1.5 bg-white border border-[#d8d2c5] rounded-lg font-semibold text-[#1c3a2d]">
+                      Anexo Digital Ativo
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-[#f9f7f2] border-t border-[#e5dfd3] flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedHorseForModal(null)}
+                className="px-5 py-2 bg-[#1c3a2d] text-white font-semibold rounded-xl text-xs hover:bg-[#142a20] cursor-pointer"
+              >
+                Fechar Ficha
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: NOVO CAVALO */}
+      {showNewHorseModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-[#e5dfd3]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
+              <h3 className="font-display font-bold text-base text-[#1e2420]">
+                🐴 Registar Novo Cavalo no EquiFlow Team
+              </h3>
+              <button type="button" onClick={() => setShowNewHorseModal(false)} className="cursor-pointer">
+                <X className="w-5 h-5 text-[#5c645e]" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.target as HTMLFormElement;
+                const fd = new FormData(form);
+                const newHorse: Horse = {
+                  id: `horse-${Date.now()}`,
+                  name: (fd.get('name') as string) || 'Novo Cavalo',
+                  stableName: (fd.get('stableName') as string) || 'Sem apelido',
+                  photo:
+                    (fd.get('photo') as string) ||
+                    'https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?auto=format&fit=crop&w=800&q=80',
+                  birthDate: (fd.get('birthDate') as string) || '2020-01-01',
+                  age: Number(fd.get('age')) || 6,
+                  breed: (fd.get('breed') as string) || 'Warmblood',
+                  gender: (fd.get('gender') as any) || 'Castrado',
+                  coat: (fd.get('coat') as string) || 'Castanho',
+                  microchip: (fd.get('microchip') as string) || '985141000000000',
+                  ownerName: (fd.get('ownerName') as string) || userSession.name,
+                  riderName: userSession.role === 'cavaleiro' ? userSession.name : 'A atribuir',
+                  groomName: userSession.role === 'tratador' ? userSession.name : 'A atribuir',
+                  passportNumber: (fd.get('passportNumber') as string) || 'PT 00000',
+                  vetName: 'Dr. Veterinário',
+                  vetPhone: '+351 900 000 000',
+                  farrierName: 'Mestre Ferrador',
+                  farrierPhone: '+351 900 000 000',
+                  feedingPlan: {
+                    concentrate: '3 kg/dia',
+                    forage: 'Feno à discrição',
+                    portionsPerDay: 3,
+                    schedule: '08:00 • 13:00 • 19:30',
+                    supplements: 'Nenhum',
+                    allergies: 'Nenhuma',
+                    specialNotes: 'Sem notas especiais',
+                  },
+                  vaccines: [],
+                  farrierHistory: [],
+                  medicalHistory: [],
+                  competitionHistory: [],
+                };
+                onAddHorse(newHorse);
+                setShowNewHorseModal(false);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-semibold mb-1">Nome Completo do Cavalo *</label>
+                <input name="name" required placeholder="Ex: Cornet de Semilly" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Nome de Estábulo</label>
+                  <input name="stableName" placeholder="Ex: Cornet" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Raça *</label>
+                  <input name="breed" required placeholder="Ex: KWPN, PSL, SF" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Sexo *</label>
+                  <select name="gender" className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                    <option value="Garanhão">Garanhão</option>
+                    <option value="Égua">Égua</option>
+                    <option value="Castrado">Castrado</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Idade (anos)</label>
+                  <input name="age" type="number" defaultValue={7} className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Pelagem</label>
+                  <input name="coat" placeholder="Castanho, Tordilho" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Nº Microchip</label>
+                  <input name="microchip" placeholder="985141..." className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Passaporte / FEI</label>
+                  <input name="passportNumber" placeholder="FEI 106..." className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Proprietário</label>
+                <input name="ownerName" placeholder="Nome do proprietário" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2.5 bg-[#1c3a2d] text-white font-semibold rounded-xl text-xs hover:bg-[#142a20] cursor-pointer mt-2"
+              >
+                Guardar e Criar Ficha
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: REGISTAR / AGENDAR ATIVIDADE DIÁRIA NO ESTÁBULO */}
+      {showNewLogModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-[#e5dfd3]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
+              <h3 className="font-display font-bold text-base text-[#1e2420]">
+                ⏱️ Registar ou Agendar Trabalho
+              </h3>
+              <button type="button" onClick={() => setShowNewLogModal(false)} className="cursor-pointer">
+                <X className="w-5 h-5 text-[#5c645e]" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.target as HTMLFormElement;
+                const fd = new FormData(form);
+                const hId = (fd.get('horseId') as string) || quickHorseId;
+                const h = horses.find((item) => item.id === hId) || horses[0];
+                const dateVal = (fd.get('date') as string) || quickDateForModal || new Date().toISOString().split('T')[0];
+                const statusVal = (fd.get('status') as any) || 'concluido';
+
+                const newEntry: DailyLogEntry = {
+                  id: `log-${Date.now()}`,
+                  horseId: h.id,
+                  horseName: h.name,
+                  date: dateVal,
+                  time: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
+                  activityType: (fd.get('activityType') as ActivityType) || 'montado',
+                  authorName: userSession.name,
+                  authorRole: userSession.role === 'tratador' ? 'Tratador' : 'Cavaleiro',
+                  notes: (fd.get('notes') as string) || 'Atividade registada no calendário de trabalho.',
+                  durationMinutes: Number(fd.get('durationMinutes')) || undefined,
+                  status: statusVal,
+                };
+                onAddDailyLog(newEntry);
+                setShowNewLogModal(false);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-semibold mb-1">Selecionar Cavalo *</label>
+                <select name="horseId" defaultValue={quickHorseId} className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                  {horses.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name} ({h.stableName})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Estado *</label>
+                  <select name="status" defaultValue="concluido" className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                    <option value="concluido">✓ Já Realizado (Concluído)</option>
+                    <option value="planeado">⏳ Agendar Futuro (Planeado)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Data *</label>
+                  <input
+                    name="date"
+                    type="date"
+                    defaultValue={quickDateForModal || new Date().toISOString().split('T')[0]}
+                    required
+                    className="w-full p-2 border rounded-lg bg-[#f9f7f2]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Tipo de Trabalho / Atividade *</label>
+                <select name="activityType" defaultValue="montado" className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                  <option value="montado">🏇 Trabalho Montado</option>
+                  <option value="guia">🔄 Trabalho à Guia</option>
+                  <option value="paddock">🌿 Ida ao Paddock</option>
+                  <option value="passeio">🚶‍♂️ Passeio à Mão</option>
+                  <option value="lavado">🚿 Banho / Lavagem</option>
+                  <option value="escovado">✨ Escovado & Cuidado</option>
+                  <option value="alimentacao">🥕 Alimentação / Suplementos</option>
+                  <option value="medicacao">💊 Medicação Administrada</option>
+                  <option value="tratamento">🩹 Tratamento / Fisioterapia</option>
+                  <option value="descanso">🛌 Dia de Descanso</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Duração Estimada (minutos)</label>
+                <input name="durationMinutes" type="number" defaultValue={45} className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Observações & Notas de Maneio</label>
+                <textarea name="notes" rows={3} placeholder="Notas do treino, piso, resposta às ajudas, medicação..." className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 bg-[#1c3a2d] text-white font-semibold rounded-xl text-xs hover:bg-[#142a20] cursor-pointer mt-2"
+              >
+                Registar na Semana de Trabalho
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: NOVO MEMBRO DA EQUIPA */}
+      {showNewMemberModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-[#e5dfd3]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
+              <h3 className="font-display font-bold text-base text-[#1e2420]">
+                Convidar Membro para a Equipa
+              </h3>
+              <button type="button" onClick={() => setShowNewMemberModal(false)} className="cursor-pointer">
+                <X className="w-5 h-5 text-[#5c645e]" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.target as HTMLFormElement;
+                const fd = new FormData(form);
+                const role = (fd.get('role') as any) || 'Tratador';
+                const newMember: TeamMember = {
+                  id: `tm-${Date.now()}`,
+                  name: (fd.get('name') as string) || 'Novo Membro',
+                  role,
+                  phone: (fd.get('phone') as string) || '+351 900 000 000',
+                  email: (fd.get('email') as string) || undefined,
+                  assignedHorses: horses.map((h) => h.id),
+                  permissions: {
+                    canLogDaily: true,
+                    canEditMedical: role === 'Veterinário' || role === 'Cavaleiro',
+                    canEditFarrier: role === 'Ferrador',
+                    canManageCompetitions: role === 'Cavaleiro' || role === 'Tratador',
+                    canInviteMembers: role === 'Cavaleiro',
+                  },
+                };
+                onAddTeamMember(newMember);
+                setShowNewMemberModal(false);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-semibold mb-1">Nome Completo *</label>
+                <input name="name" required placeholder="Ex: Gonçalo Carvalho" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Função / Cargo *</label>
+                <select name="role" className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                  <option value="Tratador">Tratador / Groom</option>
+                  <option value="Cavaleiro">Cavaleiro</option>
+                  <option value="Proprietário">Proprietário</option>
+                  <option value="Veterinário">Veterinário</option>
+                  <option value="Ferrador">Ferrador</option>
+                  <option value="Treinador">Treinador</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Telemóvel (WhatsApp) *</label>
+                <input name="phone" required placeholder="+351 9..." className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Email (opcional)</label>
+                <input name="email" type="email" placeholder="membro@email.com" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2.5 bg-[#1c3a2d] text-white font-semibold rounded-xl text-xs hover:bg-[#142a20] cursor-pointer mt-2"
+              >
+                Adicionar e Atribuir Permissões
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: NOVO CONCURSO / COMPETITION HUB */}
+      {showNewCompetitionModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-[#e5dfd3]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
+              <h3 className="font-display font-bold text-base text-[#1e2420]">
+                🏆 Novo Evento / Concurso no Hub
+              </h3>
+              <button type="button" onClick={() => setShowNewCompetitionModal(false)} className="cursor-pointer">
+                <X className="w-5 h-5 text-[#5c645e]" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.target as HTMLFormElement;
+                const fd = new FormData(form);
+                const code = `EF-${(fd.get('name') as string).substring(0, 4).toUpperCase()}-${Math.floor(10 + Math.random() * 89)}`;
+                const newEvt: CompetitionHubEvent = {
+                  id: `che-${Date.now()}`,
+                  name: (fd.get('name') as string) || 'Concurso Nacional',
+                  location: (fd.get('location') as string) || 'Portugal',
+                  startDate: (fd.get('startDate') as string) || '2026-12-01',
+                  endDate: (fd.get('endDate') as string) || '2026-12-04',
+                  accessCode: code,
+                  status: 'Próximo',
+                  horses: horses.slice(0, 2).map((h) => ({
+                    horseId: h.id,
+                    horseName: h.name,
+                    classes: ['1.20m', '1.30m'],
+                    riderName: userSession.name,
+                  })),
+                  teamMembers: [userSession.name],
+                  checklist: [
+                    { id: `chk-${Date.now()}-1`, item: 'Passaportes FEI e vacinas atualizadas', category: 'Documentos', assignedTo: userSession.name, status: 'Pendente' },
+                    { id: `chk-${Date.now()}-2`, item: 'Selas e cabeçadas de concurso', category: 'Selas & Arreios', assignedTo: userSession.name, status: 'Pendente' },
+                    { id: `chk-${Date.now()}-3`, item: 'Fardos de feno e ração desportiva', category: 'Alimentação', assignedTo: userSession.name, status: 'Pendente' },
+                  ],
+                };
+                onCreateCompetitionEvent(newEvt);
+                setShowNewCompetitionModal(false);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-semibold mb-1">Nome do Concurso *</label>
+                <input name="name" required placeholder="Ex: CSN-A Sociedade Hípica Portuguesa" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Localização *</label>
+                <input name="location" required placeholder="Ex: Hipódromo Campo Grande, Lisboa" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Data Início</label>
+                  <input name="startDate" type="date" required className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Data Fim</label>
+                  <input name="endDate" type="date" required className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2.5 bg-[#1c3a2d] text-white font-semibold rounded-xl text-xs hover:bg-[#142a20] cursor-pointer mt-2"
+              >
+                Criar Concurso & Gerar Código de Partilha
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: SUBSCRIÇÃO VIP DO CAVALEIRO (29 € / MÊS) */}
+      {showVipModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-amber-200">
+            <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
+                  <Crown className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-base text-[#1e2420]">
+                    EquiFlow Team VIP — Subscrição Mensal
+                  </h3>
+                  <span className="text-[11px] text-amber-800 font-semibold">
+                    Plano Exclusivo para Cavaleiros
+                  </span>
+                </div>
+              </div>
+              <button type="button" onClick={() => setShowVipModal(false)} className="cursor-pointer">
+                <X className="w-5 h-5 text-[#5c645e]" />
+              </button>
+            </div>
+
+            {/* Price badge & explanation */}
+            <div className="bg-gradient-to-r from-amber-50 to-amber-100/60 p-4 rounded-xl border border-amber-200 space-y-2">
+              <div className="flex items-baseline justify-between">
+                <div>
+                  <span className="text-xs uppercase font-bold text-amber-900 tracking-wider block">
+                    Mensalidade de Cavaleiro
+                  </span>
+                  <span className="font-display text-3xl font-black text-[#1c3a2d]">
+                    29,00 €
+                    <span className="text-xs font-normal text-[#5c645e]"> / mês</span>
+                  </span>
+                </div>
+                <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full">
+                  {vipSubscribed ? '✓ Subscrição Ativa' : 'Disponível'}
+                </span>
+              </div>
+              <p className="text-xs text-[#3d443f] leading-relaxed">
+                Ao subscrever o <strong>EquiFlow Team VIP</strong>, a sua mensalidade cobre toda a sua equipa.
+                Gere o seu código exclusivo e os <strong>seus tratadores, grooms e ferradores entram 100% grátis</strong> sem pagarem rigorosamente nada.
+              </p>
+            </div>
+
+            {/* Feature highlights */}
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-[#1e2420]">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Gestão ilimitada de cavalos e fichas clínicas completas</span>
+              </div>
+              <div className="flex items-center gap-2 text-[#1e2420]">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Planeador Semanal de trabalho colaborativo em tempo real</span>
+              </div>
+              <div className="flex items-center gap-2 text-[#1e2420]">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Competition Hub com checklist de carrinha e provas</span>
+              </div>
+              <div className="flex items-center gap-2 text-[#1e2420]">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span><strong>Acesso ilimitado e gratuito para todos os tratadores convidados via código</strong></span>
+              </div>
+            </div>
+
+            {/* Payment Method / MB WAY */}
+            <div className="p-4 bg-[#f9f7f2] rounded-xl border border-[#e5dfd3] space-y-3">
+              <label className="block text-xs font-semibold text-[#1e2420]">
+                Método de Pagamento da Mensalidade (MB WAY)
+              </label>
+              <div className="flex items-center gap-2">
+                <div className="flex-1">
+                  <input
+                    type="tel"
+                    value={vipPhone}
+                    onChange={(e) => setVipPhone(e.target.value)}
+                    placeholder="918 765 432"
+                    className="w-full p-2.5 text-xs rounded-lg border border-[#d8d2c5] bg-white font-mono font-semibold"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVipSubscribed(true);
+                    alert(`Subscrição VIP de 29,00 €/mês ativada com sucesso via MB WAY (${vipPhone})! Próxima renovação a 01/12/2026.`);
+                    setShowVipModal(false);
+                  }}
+                  className="px-4 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                >
+                  Confirmar MB WAY
+                </button>
+              </div>
+              <span className="text-[11px] text-[#5c645e] block">
+                Renovação automática mensal. Pode cancelar ou alterar o método de pagamento a qualquer momento.
+              </span>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setShowVipModal(false)}
+                className="px-4 py-2 bg-[#f1ede4] hover:bg-[#e5dfd3] text-[#1e2420] text-xs font-semibold rounded-lg cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: TRATADOR INSERE CÓDIGO VIP DO CAVALEIRO */}
+      {showJoinWithCodeModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-[#e5dfd3]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
+              <div className="flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#1c3a2d]" />
+                <h3 className="font-display font-bold text-base text-[#1e2420]">
+                  Entrar com Código VIP da Equipa
+                </h3>
+              </div>
+              <button type="button" onClick={() => setShowJoinWithCodeModal(false)} className="cursor-pointer">
+                <X className="w-5 h-5 text-[#5c645e]" />
+              </button>
+            </div>
+
+            <p className="text-xs text-[#5c645e] leading-relaxed">
+              O seu cavaleiro enviou-lhe um código de acesso VIP? Introduza-o aqui para se associar aos cavalos e concursos da equipa com <strong>acesso 100% gratuito</strong>.
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!joinCodeInput.trim()) return;
+                setJoinSuccessMsg(`Acesso VIP validado com sucesso para a equipa com o código ${joinCodeInput.toUpperCase()}!`);
+                setTimeout(() => {
+                  setJoinSuccessMsg(null);
+                  setShowJoinWithCodeModal(false);
+                }, 2000);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-semibold mb-1 text-[#1e2420]">
+                  Código VIP Recebido (ex: EF-TEAM-94) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={joinCodeInput}
+                  onChange={(e) => setJoinCodeInput(e.target.value)}
+                  placeholder="EF-TEAM-94"
+                  className="w-full p-2.5 border rounded-lg bg-[#f9f7f2] font-mono font-bold text-center text-sm uppercase tracking-wider"
+                />
+              </div>
+
+              {joinSuccessMsg && (
+                <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{joinSuccessMsg}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="w-full py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white font-semibold rounded-xl text-xs cursor-pointer mt-2"
+              >
+                Validar e Entrar na Equipa Grátis
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

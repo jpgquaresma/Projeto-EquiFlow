@@ -1,6 +1,17 @@
 import React, { useState } from 'react';
-import { CalendarDays, MapPin, PlusCircle, Users, Trophy } from 'lucide-react';
-import type { Competition, OpenRequest, Region, ServiceCategory } from '../types/equiflow';
+import {
+  CalendarDays,
+  MapPin,
+  PlusCircle,
+  Users,
+  Trophy,
+  RefreshCw,
+  Globe,
+  ExternalLink,
+  CheckCircle2,
+  Info,
+} from 'lucide-react';
+import type { Competition, OpenRequest, Region, ServiceCategory, CompetitionDiscipline } from '../types/equiflow';
 
 interface RequestsAndCompetitionsViewProps {
   requests: OpenRequest[];
@@ -22,7 +33,16 @@ const REGIONS: Region[] = [
   'Ribatejo / Golegã',
   'Algarve / Vilamoura',
   'Porto & Norte',
+  'Centro / Coimbra & Leiria',
   'Alentejo',
+  'Madeira & Açores',
+  'Espanha — Andaluzia (Vejer / Sunshine Tour)',
+  'Espanha — Madrid & Centro',
+  'Espanha — Catalunha (Barcelona)',
+  'Espanha — Valência (Oliva Nova)',
+  'Espanha — Galiza & Norte',
+  'França / Centro Equestre',
+  'Outro Internacional',
 ];
 
 export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewProps> = ({
@@ -39,6 +59,55 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
   const [horsesCount, setHorsesCount] = useState(2);
   const [budget, setBudget] = useState('90 € / dia');
   const [description, setDescription] = useState('');
+
+  // Sincronização & Filtros FEP / Espanha
+  const [selectedDiscipline, setSelectedDiscipline] = useState<'Todas' | CompetitionDiscipline>('Todas');
+  const [selectedCountry, setSelectedCountry] = useState<'Todos' | 'Portugal' | 'Espanha'>('Todos');
+  const [selectedLevel, setSelectedLevel] = useState<'Todos' | 'CSN-C' | 'CSN-B' | 'CSN-A' | 'CSI' | 'Outros'>('Todos');
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [lastSyncTime, setLastSyncTime] = useState('Hoje, 13:00');
+
+  const handleTriggerSync = () => {
+    setIsSyncing(true);
+    setSyncNotice(null);
+    setTimeout(() => {
+      setIsSyncing(false);
+      setLastSyncTime('Agora mesmo');
+      setSyncNotice('✅ Calendário atualizado com as últimas provas oficiais da FEP e RFHE!');
+      setTimeout(() => setSyncNotice(null), 4000);
+    }, 1200);
+  };
+
+  const filteredCompetitions = competitions.filter((comp) => {
+    if (selectedDiscipline !== 'Todas') {
+      if (comp.mainCategory !== selectedDiscipline && !comp.discipline.toLowerCase().includes(selectedDiscipline.toLowerCase())) {
+        return false;
+      }
+    }
+    if (selectedCountry !== 'Todos') {
+      if (comp.country && comp.country !== selectedCountry) {
+        return false;
+      }
+      if (!comp.country) {
+        if (selectedCountry === 'Espanha' && !comp.region.includes('Espanha')) return false;
+        if (selectedCountry === 'Portugal' && comp.region.includes('Espanha')) return false;
+      }
+    }
+    if (selectedLevel !== 'Todos') {
+      if (selectedLevel === 'CSN-C' && comp.level !== 'CSN-C') return false;
+      if (selectedLevel === 'CSN-B' && comp.level !== 'CSN-B') return false;
+      if (selectedLevel === 'CSN-A' && comp.level !== 'CSN-A') return false;
+      if (selectedLevel === 'CSI' && comp.level !== 'CSI') return false;
+      if (
+        selectedLevel === 'Outros' &&
+        (comp.level === 'CSN-C' || comp.level === 'CSN-B' || comp.level === 'CSN-A' || comp.level === 'CSI')
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,6 +305,43 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
                   {req.responsesCount} proposta(s) recebida(s)
                 </span>
               </div>
+
+              {req.proposals && req.proposals.length > 0 && (
+                <div className="mt-2.5 pt-2.5 border-t border-[#f1ede4] space-y-2 bg-[#f9f7f2] p-3 rounded-lg">
+                  <span className="text-xs font-semibold text-[#1c3a2d] block">
+                    Propostas Recebidas de Tratadores:
+                  </span>
+                  {req.proposals.map((prop) => (
+                    <div
+                      key={prop.id}
+                      className="text-xs bg-white p-2.5 rounded-lg border border-[#e5dfd3] flex items-start justify-between gap-2"
+                    >
+                      <div className="flex items-start gap-2">
+                        <img
+                          src={prop.professionalAvatar}
+                          alt={prop.professionalName}
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = '/images/groom1.jpg';
+                          }}
+                          className="w-7 h-7 rounded-full object-cover shrink-0 mt-0.5 border border-[#e5dfd3]"
+                        />
+                        <div>
+                          <span className="font-semibold text-[#1e2420]">
+                            {prop.professionalName}
+                          </span>
+                          <span className="text-[10px] text-[#5c645e] ml-2">
+                            {prop.createdAt}
+                          </span>
+                          <p className="text-[#5c645e] mt-0.5 italic">"{prop.message}"</p>
+                        </div>
+                      </div>
+                      <span className="font-bold text-[#1c3a2d] shrink-0 bg-[#f1ede4] px-2 py-0.5 rounded">
+                        {prop.rateProposed}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </article>
           ))}
         </div>
@@ -243,59 +349,281 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
 
       {/* Right: Competitions */}
       <aside className="lg:col-span-5 space-y-4">
-        <div>
-          <h2 className="font-display text-2xl font-semibold text-[#1e2420]">
-            Concursos & Eventos
-          </h2>
-          <p className="text-sm text-[#5c645e]">
-            Encontra profissionais já disponíveis para os próximos concursos.
-          </p>
+        {/* Header & Sync Bar */}
+        <div className="bg-white rounded-2xl border border-[#e5dfd3] p-5 shadow-xs space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#1c3a2d]/10 text-[#1c3a2d] text-xs font-bold mb-1.5">
+                <Globe className="w-3.5 h-3.5" />
+                Calendário Oficial FEP & Espanha
+              </div>
+              <h2 className="font-display text-2xl font-semibold text-[#1e2420]">
+                Concursos & Provas
+              </h2>
+              <p className="text-xs text-[#5c645e] mt-0.5">
+                Obstáculos, Dressage, Cross/CCE e Raide sincronizados com as Federações.
+              </p>
+            </div>
+
+            <div className="flex flex-col items-end gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handleTriggerSync}
+                disabled={isSyncing}
+                title="Sincronizar agora com FEP e RFHE"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#1c3a2d] to-[#2b5845] text-white text-xs font-semibold hover:from-[#142a20] hover:to-[#1c3a2d] transition-all shadow-xs cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                {isSyncing ? 'A sincronizar...' : 'Sincronizar'}
+              </button>
+              <span className="text-[10px] text-[#8c948e]">
+                Última sync: {lastSyncTime}
+              </span>
+            </div>
+          </div>
+
+          {syncNotice && (
+            <div className="p-2.5 rounded-xl bg-[#1c3a2d]/10 border border-[#1c3a2d]/20 text-xs text-[#1c3a2d] font-medium flex items-center gap-2 animate-fadeIn">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[#1c3a2d]" />
+              <span>{syncNotice}</span>
+            </div>
+          )}
+
+          {/* Discipline Filter Tabs */}
+          <div className="space-y-2 pt-1 border-t border-[#f1ede4]">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#5c645e]">
+              <span>Modalidade:</span>
+              <span>{filteredCompetitions.length} provas encontradas</span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'Todas', label: 'Todas' },
+                { id: 'Obstáculos', label: '🏇 Obstáculos' },
+                { id: 'Dressage', label: '🩰 Dressage' },
+                { id: 'Cross / CCE', label: '🌲 Cross / CCE' },
+                { id: 'Raide / Endurance', label: '⏱️ Raide' },
+              ].map((disc) => (
+                <button
+                  key={disc.id}
+                  type="button"
+                  onClick={() => setSelectedDiscipline(disc.id as 'Todas' | CompetitionDiscipline)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    selectedDiscipline === disc.id
+                      ? 'bg-[#1c3a2d] text-white font-semibold shadow-xs'
+                      : 'bg-[#f9f7f2] text-[#5c645e] hover:bg-[#f1ede4] border border-[#e5dfd3]'
+                  }`}
+                >
+                  {disc.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Country Filter */}
+            <div className="flex items-center gap-2 pt-1">
+              <span className="text-[11px] font-semibold text-[#5c645e]">País:</span>
+              <div className="flex items-center gap-1.5">
+                {[
+                  { id: 'Todos', label: 'Todos' },
+                  { id: 'Portugal', label: '🇵🇹 Portugal (FEP)' },
+                  { id: 'Espanha', label: '🇪🇸 Espanha (RFHE)' },
+                ].map((country) => (
+                  <button
+                    key={country.id}
+                    type="button"
+                    onClick={() => setSelectedCountry(country.id as 'Todos' | 'Portugal' | 'Espanha')}
+                    className={`px-2 py-0.5 rounded-md text-[11px] transition-colors cursor-pointer ${
+                      selectedCountry === country.id
+                        ? 'bg-[#b98b48] text-white font-bold'
+                        : 'bg-[#f1ede4] text-[#5c645e] hover:text-[#1e2420]'
+                    }`}
+                  >
+                    {country.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Level / Category Filter (CSN-C, CSN-B, CSN-A, CSI) */}
+            <div className="flex items-center gap-2 pt-1 flex-wrap">
+              <span className="text-[11px] font-semibold text-[#5c645e]">Nível FEP:</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[
+                  { id: 'Todos', label: 'Todos os Níveis' },
+                  { id: 'CSN-C', label: '🏷️ CSN-C (Regional / Escolas)' },
+                  { id: 'CSN-B', label: '🏷️ CSN-B (Intermédio)' },
+                  { id: 'CSN-A', label: '⭐ CSN-A (Elite / GP)' },
+                  { id: 'CSI', label: '🌐 CSI (Internacional)' },
+                  { id: 'Outros', label: 'Dressage / Cross / Raide' },
+                ].map((lvl) => (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    onClick={() => setSelectedLevel(lvl.id as any)}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                      selectedLevel === lvl.id
+                        ? 'bg-[#1c3a2d] text-white font-bold shadow-xs'
+                        : 'bg-[#f1ede4] text-[#5c645e] hover:text-[#1e2420]'
+                    }`}
+                  >
+                    {lvl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Guia Didático de Categorias FEP */}
+            <div className="bg-[#f9f7f2] border border-[#e5dfd3] p-2.5 rounded-xl text-xs space-y-1.5 mt-1">
+              <div className="flex items-center gap-1.5 font-bold text-[#1c3a2d] text-[11px]">
+                <Info className="w-3.5 h-3.5 text-[#b98b48]" />
+                <span>Significado das Categorias FEP:</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10px] text-[#5c645e]">
+                <div className="bg-white p-1.5 rounded-md border border-sky-200">
+                  <span className="font-bold text-sky-800">CSN-C (Regional)</span>
+                  <p className="mt-0.5">Cruzes a 1.10m. Foco em escolas, iniciação e cavalos novos.</p>
+                </div>
+                <div className="bg-white p-1.5 rounded-md border border-emerald-200">
+                  <span className="font-bold text-emerald-800">CSN-B (Intermédio)</span>
+                  <p className="mt-0.5">1.00m a 1.35m. Pequeno GP e cavaleiros experientes.</p>
+                </div>
+                <div className="bg-white p-1.5 rounded-md border border-purple-200">
+                  <span className="font-bold text-purple-800">CSN-A (Elite Nacional)</span>
+                  <p className="mt-0.5">1.40m a 1.50m. Grande Prémio oficial e alta competição.</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
+        {/* Competitions List */}
         <div className="space-y-3">
-          {competitions.map((comp) => (
-            <div
-              key={comp.id}
-              className="bg-white rounded-xl border border-[#e5dfd3] p-4 flex flex-col gap-2.5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-start gap-2.5">
-                  <div className="w-9 h-9 rounded-lg bg-[#f1ede4] text-[#9a5b32] flex items-center justify-center shrink-0">
-                    <Trophy className="w-4 h-4" />
+          {filteredCompetitions.length === 0 ? (
+            <div className="bg-white rounded-xl border border-[#e5dfd3] p-8 text-center text-xs text-[#5c645e]">
+              Nenhum concurso encontrado para os filtros selecionados.
+            </div>
+          ) : (
+            filteredCompetitions.map((comp) => (
+              <div
+                key={comp.id}
+                className="bg-white rounded-xl border border-[#e5dfd3] p-4 flex flex-col gap-2.5 hover:border-[#1c3a2d]/30 transition-all shadow-2xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-9 h-9 rounded-lg bg-[#f1ede4] text-[#9a5b32] flex items-center justify-center shrink-0">
+                      <Trophy className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                        {/* Federation Badge */}
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.2 rounded-md ${
+                            comp.federation === 'FEP'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                              : comp.federation === 'RFHE'
+                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                              : 'bg-blue-100 text-blue-800 border border-blue-300'
+                          }`}
+                        >
+                          {comp.country === 'Espanha' ? '🇪🇸 RFHE' : comp.federation === 'FEI' ? '🌐 FEI' : '🇵🇹 FEP'}
+                        </span>
+
+                        {/* Specific Category Level Badge (CSN-C, CSN-B, CSN-A, CSI, etc.) */}
+                        {comp.level && (
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.2 rounded-md border ${
+                              comp.level === 'CSN-C'
+                                ? 'bg-sky-50 text-sky-800 border-sky-300'
+                                : comp.level === 'CSN-B'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                : comp.level === 'CSN-A'
+                                ? 'bg-purple-50 text-purple-800 border-purple-300'
+                                : comp.level === 'CSI'
+                                ? 'bg-amber-50 text-amber-900 border-amber-300'
+                                : comp.level === 'CDN-C'
+                                ? 'bg-pink-50 text-pink-800 border-pink-300'
+                                : 'bg-[#f1ede4] text-[#1c3a2d] border-[#e5dfd3]'
+                            }`}
+                          >
+                            {comp.level}
+                          </span>
+                        )}
+
+                        {comp.mainCategory && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-md bg-[#f9f7f2] text-[#5c645e] border border-[#e5dfd3]">
+                            {comp.mainCategory}
+                          </span>
+                        )}
+
+                        {comp.prizeMoney && (
+                          <span className="text-[10px] font-bold text-[#b98b48]">
+                            💰 {comp.prizeMoney}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="font-semibold text-sm text-[#1e2420] leading-snug">
+                        {comp.name}
+                      </h3>
+                      {comp.levelLabel ? (
+                        <p className="text-xs font-medium text-[#b98b48] mt-0.5">
+                          {comp.levelLabel}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-[#5c645e] mt-0.5">{comp.discipline}</p>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-semibold text-sm text-[#1e2420]">{comp.name}</h3>
-                    <p className="text-xs text-[#5c645e]">{comp.discipline}</p>
+                </div>
+
+                {comp.description && (
+                  <p className="text-xs text-[#5c645e] bg-[#f9f7f2] p-2 rounded-lg border border-[#f1ede4] leading-relaxed">
+                    {comp.description}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5c645e]">
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-[#9a5b32]" />
+                    {comp.location}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    {comp.dates}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-[#e5dfd3] flex-wrap gap-2">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1c3a2d]">
+                    <Users className="w-3.5 h-3.5" />
+                    {comp.availableProsCount} profissionais disponíveis
+                  </span>
+
+                  <div className="flex items-center gap-3">
+                    {comp.officialUrl && (
+                      <a
+                        href={comp.officialUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#b98b48] hover:underline"
+                        title="Ver ficha oficial no site da Federação"
+                      >
+                        Site Oficial
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onFilterByRegion(comp.region)}
+                      className="text-xs font-semibold text-[#1c3a2d] hover:underline cursor-pointer"
+                    >
+                      Ver profissionais →
+                    </button>
                   </div>
                 </div>
               </div>
-
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5c645e]">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-[#9a5b32]" />
-                  {comp.location}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <CalendarDays className="w-3.5 h-3.5" />
-                  {comp.dates}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-[#e5dfd3]">
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1c3a2d]">
-                  <Users className="w-3.5 h-3.5" />
-                  {comp.availableProsCount} profissionais na zona
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onFilterByRegion(comp.region)}
-                  className="text-xs font-semibold text-[#1c3a2d] hover:underline cursor-pointer"
-                >
-                  Ver profissionais →
-                </button>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </aside>
     </div>
