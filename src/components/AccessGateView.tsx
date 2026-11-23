@@ -111,6 +111,31 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
         {/* Action Buttons Section */}
         <div className="p-6 sm:p-10 bg-[#fdfcf9]">
           <div className="max-w-2xl mx-auto space-y-4">
+            {/* Founders Club VIP Banner */}
+            <div className="bg-gradient-to-r from-amber-500/15 via-[#d4af37]/15 to-emerald-500/10 border-2 border-[#d4af37] rounded-2xl p-4 text-[#1e2420] flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#9a5b32] to-[#c5a880] text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+                  👑
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-display font-black text-sm text-[#142a20]">
+                      Oferta Fundadores: 1 Ano VIP 100% Grátis!
+                    </span>
+                    <span className="text-[9px] bg-amber-500 text-black font-extrabold px-1.5 py-0.2 rounded uppercase">
+                      Vagas Limitadas
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#5c645e] mt-0.5">
+                    Para os 1ºs 10 Cavaleiros, 10 Grooms, 5 Ferradores e 5 Veterinários inscritos.
+                  </p>
+                </div>
+              </div>
+              <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-300 shrink-0">
+                ⚡ Prioridade no Lançamento
+              </span>
+            </div>
+
             {/* Primary Action: Cadastro */}
             <button
               type="button"

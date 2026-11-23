@@ -208,18 +208,86 @@ Gostaria de validar o meu registo na plataforma.`;
           </div>
         </div>
 
+        {/* 👑 EXCLUSIVE FOUNDERS CLUB & EARLY ACCESS VIP BADGE */}
+        <div className="bg-gradient-to-r from-[#d4af37]/25 via-amber-500/20 to-amber-600/20 border-2 border-[#d4af37] rounded-3xl p-5 text-white shadow-xl backdrop-blur-md relative overflow-hidden animate-fade-in">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-xl">👑</span>
+            <span className="text-xs font-black uppercase tracking-wider text-[#f5e1a4] bg-amber-950/60 px-2.5 py-0.5 rounded-full border border-[#d4af37]/60">
+              Oferta Especial de Pré-Lançamento
+            </span>
+          </div>
+
+          <h3 className="font-display font-black text-lg text-white leading-tight">
+            Garante 1 Ano VIP 100% Grátis no Lançamento Oficial!
+          </h3>
+          <p className="text-xs text-white/90 mt-1 leading-relaxed">
+            Inscreve-te agora para teres <strong>Acesso Prioritário</strong> antes de toda a gente e receberes oferta de membro fundador exclusiva:
+          </p>
+
+          {/* Slots remaining counters */}
+          <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
+            <div className="bg-black/30 rounded-xl p-2.5 border border-white/10">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-200">🐴 Cavaleiros</span>
+                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">10 VAGAS</span>
+              </div>
+              <p className="text-[11px] text-white/80 mt-0.5">1 Ano EquiFlow Team VIP Grátis</p>
+              <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                <div className="bg-amber-400 h-full w-[40%]" />
+              </div>
+              <span className="text-[9px] text-amber-300 mt-1 block">Restam apenas 6 vagas</span>
+            </div>
+
+            <div className="bg-black/30 rounded-xl p-2.5 border border-white/10">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-200">🧰 Grooms</span>
+                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">10 VAGAS</span>
+              </div>
+              <p className="text-[11px] text-white/80 mt-0.5">Destaque VIP no Topo do Catálogo</p>
+              <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                <div className="bg-amber-400 h-full w-[60%]" />
+              </div>
+              <span className="text-[9px] text-amber-300 mt-1 block">Restam apenas 4 vagas</span>
+            </div>
+
+            <div className="bg-black/30 rounded-xl p-2.5 border border-white/10">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-200">🔨 Ferradores</span>
+                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">5 VAGAS</span>
+              </div>
+              <p className="text-[11px] text-white/80 mt-0.5">Perfil Verificado Prioritário</p>
+              <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                <div className="bg-amber-400 h-full w-[60%]" />
+              </div>
+              <span className="text-[9px] text-amber-300 mt-1 block">Restam apenas 2 vagas</span>
+            </div>
+
+            <div className="bg-black/30 rounded-xl p-2.5 border border-white/10">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-200">🩺 Veterinários</span>
+                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">5 VAGAS</span>
+              </div>
+              <p className="text-[11px] text-white/80 mt-0.5">Selo SOS Emergência 24h Grátis</p>
+              <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                <div className="bg-amber-400 h-full w-[60%]" />
+              </div>
+              <span className="text-[9px] text-amber-300 mt-1 block">Restam apenas 2 vagas</span>
+            </div>
+          </div>
+        </div>
+
         {/* 🌟 DIRECT CADASTRO / REGISTRATION FORM (THE MAIN CONVERTER) */}
         <div className="bg-white rounded-3xl p-6 text-[#1e2420] shadow-2xl border border-white/30 relative overflow-hidden">
           <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#9a5b32] mb-1">
             <Sparkles className="w-4 h-4 text-[#b98b48]" />
-            <span>Inscrição Oficial pelo Instagram</span>
+            <span>Lista de Espera VIP • Vaga Garantida</span>
           </div>
 
           <h2 className="font-display font-bold text-xl text-[#142a20] leading-tight">
-            Faz o teu Cadastro Gratuito
+            Garante a tua Vaga de Fundador
           </h2>
           <p className="text-xs text-[#5c645e] mt-1 mb-4 leading-relaxed">
-            Registo direto para cavaleiros, proprietários, tratadores e prestadores. O teu perfil será validado pelo Gestor para ativação de acesso.
+            Preenche os teus dados abaixo. Assim que lançarmos a app serás contactado com prioridade máxima e terás o teu estatuto VIP ativo de graça!
           </p>
 
           {formSubmitted ? (
