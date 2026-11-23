@@ -157,8 +157,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isPinUnlocked, pinDigits]);
 
-  // Navigation Subtabs
-  const [activeSubTab, setActiveSubTab] = useState<'finances' | 'users' | 'bookings' | 'competitions'>('finances');
+  // Navigation Subtabs (Default to 'users' to immediately see registrations)
+  const [activeSubTab, setActiveSubTab] = useState<'finances' | 'users' | 'bookings' | 'competitions'>('users');
 
   // Competitions State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -702,15 +702,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             <span className="text-[10px] text-white/60">Taxas e comissões já retidas</span>
           </div>
 
-          <div className="bg-white/10 rounded-xl p-3.5 border border-white/10">
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('users')}
+            className="bg-white/10 hover:bg-white/20 transition-all rounded-xl p-3.5 border border-white/10 text-left cursor-pointer"
+          >
             <span className="text-[11px] font-semibold text-white/70 uppercase tracking-wider block">
               Inscritos na Plataforma
             </span>
             <span className="font-display text-xl sm:text-2xl font-bold text-white mt-1 block">
               {registeredUsers.length + professionals.length} Pessoas
             </span>
-            <span className="text-[10px] text-emerald-300">Cavaleiros, Grooms & Vets</span>
-          </div>
+            <span className="text-[10px] text-emerald-300">Cavaleiros, Grooms & Vets → Ver</span>
+          </button>
 
           <div className="bg-white/10 rounded-xl p-3.5 border border-white/10">
             <span className="text-[11px] font-semibold text-white/70 uppercase tracking-wider block">
@@ -738,19 +742,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       <div className="bg-white rounded-2xl border border-[#e5dfd3] p-1.5 shadow-xs flex items-center gap-1.5 overflow-x-auto">
         <button
           type="button"
-          onClick={() => setActiveSubTab('finances')}
-          className={`flex items-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-all whitespace-nowrap ${
-            activeSubTab === 'finances'
-              ? 'bg-[#1c3a2d] text-white shadow-xs'
-              : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f9f7f2]'
-          }`}
-        >
-          <CreditCard className="w-4 h-4 text-[#c5a880]" />
-          <span>💰 Números & Lucros ({totalNetProfit.toFixed(2)} €)</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveSubTab('users')}
           className={`flex items-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-all whitespace-nowrap ${
             activeSubTab === 'users'
@@ -760,6 +751,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         >
           <Users className="w-4 h-4 text-[#1c3a2d]" />
           <span>👥 Pessoas Inscritas ({registeredUsers.length + professionals.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('finances')}
+          className={`flex items-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-all whitespace-nowrap ${
+            activeSubTab === 'finances'
+              ? 'bg-[#1c3a2d] text-white shadow-xs'
+              : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f9f7f2]'
+          }`}
+        >
+          <CreditCard className="w-4 h-4 text-[#c5a880]" />
+          <span>💰 Números & Lucros ({totalNetProfit.toFixed(2)} €)</span>
         </button>
 
         <button
@@ -1166,6 +1170,18 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1">
+                          <a
+                            href={`https://wa.me/${user.phone?.replace(/\D/g, '') || '351939210794'}?text=${encodeURIComponent(
+                              `Olá ${user.name}! Sou o Gestor da EquiFlow (+351 939 210 794). O teu registo de ${user.role} foi recebido e analisado com sucesso!`
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2 py-1.5 text-xs bg-[#25D366]/15 hover:bg-[#25D366]/25 text-emerald-900 border border-emerald-400/40 rounded-lg flex items-center gap-1 transition-all"
+                            title="Enviar WhatsApp direto ao utilizador"
+                          >
+                            <span>📲 WhatsApp</span>
+                          </a>
+
                           {user.accessStatus === 'pendente' ? (
                             <>
                               <button

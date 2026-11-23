@@ -1689,19 +1689,45 @@ export function App() {
                 <span>Região:</span>
                 <span className="font-medium text-[#1e2420]">{pendingUser.region}</span>
               </div>
+              <div className="flex justify-between items-center">
+                <span>Telemóvel:</span>
+                <span className="font-medium text-[#1e2420]">{pendingUser.phone}</span>
+              </div>
             </div>
 
             <p className="text-xs text-[#5c645e]">
-              Assim que o Gestor aprovar a tua inscrição, poderás iniciar sessão diretamente com o teu email.
+              Enviámos uma notificação automática para o Gestor. Podes também <strong>comprovar o registo de imediato via WhatsApp</strong> para validação prioritária.
             </p>
 
-            <button
-              type="button"
-              onClick={() => setShowRegistrationSuccessModal(false)}
-              className="w-full py-3.5 px-5 bg-gradient-to-r from-[#1c3a2d] to-[#274839] hover:from-[#142a20] hover:to-[#1e3b2e] text-white font-bold text-sm rounded-xl shadow-md transition-all cursor-pointer"
-            >
-              Compreendido / Ver Estado
-            </button>
+            <div className="space-y-2 pt-1">
+              <a
+                href={`https://wa.me/351939210794?text=${encodeURIComponent(
+                  `Olá! Acabei de submeter o meu cadastro na EquiFlow como ${pendingUser.role}.\n\n👤 Nome: ${pendingUser.name}\n📱 Telemóvel: ${pendingUser.phone}\n📍 Região: ${pendingUser.region}\n✉️ Email: ${pendingUser.email}\n\nEnvio esta mensagem para comprovar o meu cadastro e solicitar a validação prioritária de acesso!`
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full py-3 px-4 bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-xs sm:text-sm rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <span>📲 Comprovar Cadastro via WhatsApp (+351 939 210 794)</span>
+              </a>
+
+              <a
+                href={`mailto:${pendingUser.email}?subject=${encodeURIComponent('EquiFlow — Comprovativo Oficial de Cadastro')}&body=${encodeURIComponent(
+                  `Olá ${pendingUser.name},\n\nO teu cadastro na plataforma EquiFlow foi submetido com sucesso com os seguintes dados:\n- Função: ${pendingUser.role}\n- Telemóvel: ${pendingUser.phone}\n- Região: ${pendingUser.region}\n\nO Gestor (+351 939 210 794) foi notificado e irá analisar o teu perfil para validação.\n\nEquipa EquiFlow Portugal & Espanha`
+                )}`}
+                className="w-full py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              >
+                <span>✉️ Enviar Comprovativo para o Meu Email</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => setShowRegistrationSuccessModal(false)}
+                className="w-full py-2.5 px-4 border border-[#e5dfd3] hover:bg-neutral-100 text-[#1e2420] text-xs font-semibold rounded-xl transition-all cursor-pointer"
+              >
+                Concluir & Voltar à Plataforma
+              </button>
+            </div>
           </div>
         </div>
       )}
