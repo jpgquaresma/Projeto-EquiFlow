@@ -42,6 +42,8 @@ export interface Review {
 export interface Professional {
   id: string;
   name: string;
+  email?: string;
+  phone?: string;
   category: ServiceCategory;
   headline: string;
   region: Region;

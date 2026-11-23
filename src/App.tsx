@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import {
   Search,
   LayoutGrid,
@@ -68,6 +68,11 @@ import { AdminDashboardView } from './components/AdminDashboardView';
 import { AccessGateView } from './components/AccessGateView';
 import { GroomJobBoardView } from './components/GroomJobBoardView';
 import { RegistrationModal } from './components/RegistrationModal';
+import {
+  fetchRegistrationsFromCloud,
+  saveRegistrationToCloud,
+  updateRegistrationStatusInCloud,
+} from './services/cloudRegistrations';
 import { LoginModal } from './components/LoginModal';
 import { InstagramBioPageView } from './components/InstagramBioPageView';
 import { EquiFlowTeamView, type TeamSubTab } from './components/EquiFlowTeamView';
@@ -217,6 +222,36 @@ export function App() {
       localStorage.setItem('equiflow_registered_users', JSON.stringify(registeredUsers));
     }
   }, [registeredUsers]);
+
+  // Synchronize registrations with Global Cloud Vault
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const refreshCloudUsers = useCallback(async () => {
+    setIsSyncingCloud(true);
+    try {
+      const users = await fetchRegistrationsFromCloud(INITIAL_REGISTERED_USERS);
+      if (users && users.length > 0) {
+        setRegisteredUsers(users);
+      }
+    } catch (err) {
+      console.warn('[EquiFlow App] Erro ao sincronizar registos na cloud:', err);
+    } finally {
+      setIsSyncingCloud(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshCloudUsers();
+    // Auto-refresh every 15 seconds so new registrations appear dynamically
+    const timer = setInterval(() => {
+      refreshCloudUsers();
+    }, 15000);
+    const handleFocus = () => refreshCloudUsers();
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [refreshCloudUsers]);
 
   const [pendingUser, setPendingUser] = useState<RegisteredUser | null>(() => {
     if (typeof window !== 'undefined') {
@@ -553,6 +588,7 @@ export function App() {
     };
 
     setRegisteredUsers((prev) => [newUser, ...prev]);
+    saveRegistrationToCloud(newUser);
     setPendingUser(newUser);
     setShowRegisterModal(false);
     setShowRegistrationSuccessModal(true);
@@ -560,13 +596,24 @@ export function App() {
   };
 
   const handleRegisterPro = (pro: Professional) => {
+    const groomAvail =
+      pro.availabilityDays
+        ?.filter((d) => d.available)
+        .map((d) => d.day)
+        .join(', ') || 'Flexível';
+
     const newUser: RegisteredUser = {
       id: pro.id,
       name: pro.name,
-      role: pro.category === 'Ferrador' ? 'Ferrador' : pro.category === 'Veterinário / Emergência' ? 'Veterinário' : 'Groom',
+      role:
+        pro.category === 'Ferrador'
+          ? 'Ferrador'
+          : pro.category === 'Veterinário / Emergência'
+          ? 'Veterinário'
+          : 'Groom',
       subTitle: pro.headline,
-      email: `${pro.name.toLowerCase().replace(/\s+/g, '.')}@equiflow.pt`,
-      phone: '+351 912 000 111',
+      email: pro.email || `${pro.name.toLowerCase().replace(/\s+/g, '.')}@equiflow.pt`,
+      phone: pro.phone || '+351 912 000 111',
       city: pro.city,
       region: pro.region,
       avatar: pro.avatar,
@@ -577,11 +624,15 @@ export function App() {
       isVip: false,
       registeredAt: 'Hoje (Recém-registado)',
       accessStatus: 'pendente',
-      notes: 'Novo registo de profissional a aguardar aprovação',
+      notes:
+        pro.category === 'Groom / Tratador'
+          ? `Tratador • Dias Disponíveis: ${groomAvail} • Diária: ${pro.dailyRate}€/${pro.rateUnit}`
+          : `Novo registo de ${pro.category} a aguardar aprovação`,
     };
 
     setProfessionals((prev) => [pro, ...prev]);
     setRegisteredUsers((prev) => [newUser, ...prev]);
+    saveRegistrationToCloud(newUser);
     setPendingUser(newUser);
     setShowRegisterModal(false);
     setShowRegistrationSuccessModal(true);
@@ -607,6 +658,7 @@ export function App() {
     setRegisteredUsers((prev) =>
       prev.map((u) => (u.id === userId ? { ...u, accessStatus: 'aprovado' } : u))
     );
+    updateRegistrationStatusInCloud(userId, 'aprovado');
     if (pendingUser && pendingUser.id === userId) {
       setPendingUser((prev) => (prev ? { ...prev, accessStatus: 'aprovado' } : null));
     }
@@ -617,6 +669,7 @@ export function App() {
     setRegisteredUsers((prev) =>
       prev.map((u) => (u.id === userId ? { ...u, accessStatus: 'bloqueado' } : u))
     );
+    updateRegistrationStatusInCloud(userId, 'bloqueado');
     showToast('Acesso do utilizador recusado ou bloqueado.');
   };
 
@@ -650,6 +703,7 @@ export function App() {
     };
 
     setRegisteredUsers((prev) => [newUser, ...prev]);
+    saveRegistrationToCloud(newUser);
     showToast(`Novo registo de ${lead.name} recebido via Instagram!`);
   };
 
@@ -1133,6 +1187,8 @@ export function App() {
             bookingsCount={bookings.length}
             bookings={bookings}
             registeredUsers={registeredUsers}
+            onRefreshCloudUsers={refreshCloudUsers}
+            isSyncingCloud={isSyncingCloud}
             onApproveUser={handleApproveUser}
             onRejectUser={handleRejectUser}
             onCreateCompetition={handleCreateCompetition}

@@ -255,6 +255,8 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
     const newProfessional: Professional = {
       id: `pro-new-${Date.now()}`,
       name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
       category,
       headline: headline.trim() || `${category} na zona de ${region}`,
       region,

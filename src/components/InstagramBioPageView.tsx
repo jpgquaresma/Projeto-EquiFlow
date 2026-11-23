@@ -16,7 +16,8 @@ import {
   Mail,
   User,
 } from 'lucide-react';
-import type { AppLanguage } from '../types/equiflow';
+import type { AppLanguage, Region } from '../types/equiflow';
+import { saveRegistrationToCloud } from '../services/cloudRegistrations';
 
 interface InstagramBioPageViewProps {
   onGoToDiscover: () => void;
@@ -80,18 +81,18 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
       return;
     }
 
+    const groomDetails =
+      role === 'Groom'
+        ? `Disponibilidade: ${groomAvailabilityType} (Dias: ${groomDays.join(', ') || 'Flexível'}) • Viatura Própria: ${
+            groomHasCar ? 'Sim' : 'Não'
+          } • Concursos Espanha: ${groomTravelSpain ? 'Sim' : 'Não'}`
+        : '';
+
+    const combinedNotes =
+      [interestNote.trim(), groomDetails].filter(Boolean).join(' • ') ||
+      `Registo efetuado através da página de Instagram (@equiflow.pt)`;
+
     if (onDirectRegisterLead) {
-      const groomDetails =
-        role === 'Groom'
-          ? `Disponibilidade: ${groomAvailabilityType} (Dias: ${groomDays.join(', ') || 'Flexível'}) • Viatura Própria: ${
-              groomHasCar ? 'Sim' : 'Não'
-            } • Concursos Espanha: ${groomTravelSpain ? 'Sim' : 'Não'}`
-          : '';
-
-      const combinedNotes = [interestNote.trim(), groomDetails]
-        .filter(Boolean)
-        .join(' • ') || `Registo efetuado através da página de Instagram (@equiflow.pt)`;
-
       onDirectRegisterLead({
         name: name.trim(),
         phone: phone.trim(),
@@ -102,6 +103,27 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
         notes: combinedNotes,
       });
     }
+
+    // Direct cloud save backup
+    saveRegistrationToCloud({
+      id: `usr-insta-${Date.now()}`,
+      name: name.trim(),
+      role,
+      subTitle: `${role} • 📸 Inscrito via Instagram`,
+      email: email.trim(),
+      phone: phone.trim(),
+      city: city.trim() || region,
+      region: region as Region,
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+      paymentMethod: '📱 MB WAY / WhatsApp Confirmado',
+      paymentVerified: false,
+      identityVerified: false,
+      experienceVerified: false,
+      isVip: false,
+      registeredAt: 'Hoje (via Instagram)',
+      accessStatus: 'pendente',
+      notes: combinedNotes,
+    });
 
     setFormSubmitted(true);
   };

@@ -37,6 +37,8 @@ export interface AdminDashboardViewProps {
   bookingsCount: number;
   bookings?: Booking[];
   registeredUsers?: RegisteredUser[];
+  onRefreshCloudUsers?: () => Promise<void>;
+  isSyncingCloud?: boolean;
   onApproveUser?: (userId: string) => void;
   onRejectUser?: (userId: string) => void;
   onCreateCompetition: (comp: Competition) => void;
@@ -86,6 +88,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   bookingsCount: _bookingsCount,
   bookings = [],
   registeredUsers: initialPropUsers,
+  onRefreshCloudUsers,
+  isSyncingCloud = false,
   onApproveUser,
   onRejectUser,
   onCreateCompetition,
@@ -983,10 +987,28 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </button>
               ))}
 
+              {onRefreshCloudUsers && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onRefreshCloudUsers();
+                    showNotification('Registos sincronizados com a Cloud em tempo real! 🟢');
+                  }}
+                  disabled={isSyncingCloud}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-lg cursor-pointer ml-auto shadow-xs transition-all disabled:opacity-50"
+                  title="Atualizar lista com os dados vindos de visitantes e telemóveis"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
+                  <span>{isSyncingCloud ? 'A Sincronizar...' : '🔄 Atualizar Cadastros'}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setShowAddUserModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#9a5b32] hover:bg-[#834c26] text-white font-bold text-xs rounded-lg cursor-pointer ml-auto shadow-xs"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#9a5b32] hover:bg-[#834c26] text-white font-bold text-xs rounded-lg cursor-pointer shadow-xs ${
+                  !onRefreshCloudUsers ? 'ml-auto' : ''
+                }`}
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>+ Inscrever Utilizador</span>
