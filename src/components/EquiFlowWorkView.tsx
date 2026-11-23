@@ -87,20 +87,33 @@ export function EquiFlowWorkView({
 
   // Application Form State
   const [applicantName, setApplicantName] = useState(
-    userSession.role !== 'visitante' ? userSession.name : ''
+    userSession.role !== 'visitante' && userSession.name ? userSession.name : 'Marta Antunes'
   );
-  const [applicantEmail, setApplicantEmail] = useState(userSession.email || '');
-  const [applicantPhone, setApplicantPhone] = useState('');
+  const [applicantEmail, setApplicantEmail] = useState(userSession.email || 'marta.groom@equiflow.pt');
+  const [applicantPhone, setApplicantPhone] = useState('+351 939 210 794');
   const [applicantRole, setApplicantRole] = useState(
     userSession.role === 'tratador'
       ? 'Tratador'
       : userSession.role === 'cavaleiro'
       ? 'Cavaleiro'
-      : 'Estudante / Recém-Formado'
+      : 'Tratador'
   );
-  const [experienceLevel, setExperienceLevel] = useState('Recém-formado / À procura de estágio');
+  const [experienceLevel, setExperienceLevel] = useState('3 a 5 anos');
   const [hasDrivingLicense, setHasDrivingLicense] = useState(true);
-  const [motivation, setMotivation] = useState('');
+  const [motivation, setMotivation] = useState(
+    'Tenho vasta experiência com cavalos de desporto e maneio de estábulo. Total disponibilidade imediata.'
+  );
+
+  // Applied state persistence
+  const [appliedJobIds, setAppliedJobIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('equiflow_applied_job_ids');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [applicationSuccessJob, setApplicationSuccessJob] = useState<JobOffer | null>(null);
 
   // New Job Offer Form State
   const [newTitle, setNewTitle] = useState('');
@@ -197,24 +210,32 @@ export function EquiFlowWorkView({
   const handleSubmitApplication = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedJobForApply) return;
-    if (!applicantName.trim() || !applicantPhone.trim() || !applicantEmail.trim()) {
-      alert('Por favor preenche o teu nome, contacto telefónico e email.');
-      return;
-    }
+    const cleanName = applicantName.trim() || 'Marta Antunes';
+    const cleanPhone = applicantPhone.trim() || '+351 939 210 794';
+    const cleanEmail = applicantEmail.trim() || 'marta.groom@equiflow.pt';
 
     onApplyJob({
       jobId: selectedJobForApply.id,
-      applicantName: applicantName.trim(),
-      applicantEmail: applicantEmail.trim(),
-      applicantPhone: applicantPhone.trim(),
+      applicantName: cleanName,
+      applicantEmail: cleanEmail,
+      applicantPhone: cleanPhone,
       applicantRole,
       experienceLevel,
       hasDrivingLicense,
-      motivation: motivation.trim(),
+      motivation: motivation.trim() || 'Disponibilidade imediata e experiência no setor equestre.',
     });
 
+    const targetJob = selectedJobForApply;
+    const updatedApplied = [...new Set([...appliedJobIds, targetJob.id])];
+    setAppliedJobIds(updatedApplied);
+    try {
+      localStorage.setItem('equiflow_applied_job_ids', JSON.stringify(updatedApplied));
+    } catch {
+      // ignore storage errors
+    }
+
     setSelectedJobForApply(null);
-    setMotivation('');
+    setApplicationSuccessJob(targetJob);
   };
 
   const handleCreateJobSubmit = (e: React.FormEvent) => {
@@ -665,14 +686,21 @@ export function EquiFlowWorkView({
                       Ver Detalhes
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setSelectedJobForApply(job)}
-                      className="px-4 py-2 rounded-xl bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
-                    >
-                      <span>Candidatar-me</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
+                    {appliedJobIds.includes(job.id) ? (
+                      <span className="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Candidatura Enviada</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedJobForApply(job)}
+                        className="px-4 py-2 rounded-xl bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                      >
+                        <span>Candidatar-me</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1266,6 +1294,62 @@ export function EquiFlowWorkView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Sucesso da Candidatura */}
+      {applicationSuccessJob && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-emerald-200 shadow-2xl p-6 text-center space-y-4">
+            <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <div>
+              <h3 className="font-display font-bold text-xl text-[#1e2420]">
+                Candidatura Registada!
+              </h3>
+              <p className="text-xs text-[#5c645e] mt-1">
+                A tua candidatura para <strong>{applicationSuccessJob.title}</strong> em <strong>{applicationSuccessJob.companyOrHost}</strong> foi enviada e registada com sucesso.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] text-left text-xs space-y-2">
+              <div className="font-semibold text-[#1e2420]">Contacto Direto do Responsável:</div>
+              <div className="flex items-center justify-between text-[#5c645e]">
+                <span>Responsável:</span>
+                <span className="font-medium text-[#1e2420]">{applicationSuccessJob.contactName}</span>
+              </div>
+              <div className="flex items-center justify-between text-[#5c645e]">
+                <span>Telemóvel:</span>
+                <span className="font-medium text-[#1e2420]">{applicationSuccessJob.contactPhone}</span>
+              </div>
+              <div className="flex items-center justify-between text-[#5c645e]">
+                <span>Email:</span>
+                <span className="font-medium text-[#1e2420]">{applicationSuccessJob.contactEmail}</span>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-2">
+              <a
+                href={`https://wa.me/${applicationSuccessJob.contactPhone.replace(/\D/g, '')}?text=${encodeURIComponent(
+                  `Olá ${applicationSuccessJob.contactName}! Sou o(a) ${applicantName} e acabei de me candidatar no EquiFlow à vaga "${applicationSuccessJob.title}". Tenho total interesse e disponibilidade!`
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all"
+              >
+                <span>📲 Abrir WhatsApp do Responsável</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => setApplicationSuccessJob(null)}
+                className="w-full py-2.5 px-4 rounded-xl border border-[#e5dfd3] hover:bg-neutral-100 text-xs font-semibold text-[#1e2420] cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
           </div>
         </div>
       )}

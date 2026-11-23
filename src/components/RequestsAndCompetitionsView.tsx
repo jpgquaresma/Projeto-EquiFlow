@@ -10,6 +10,9 @@ import {
   ExternalLink,
   CheckCircle2,
   Info,
+  Send,
+  Check,
+  X,
 } from 'lucide-react';
 import type { Competition, OpenRequest, Region, ServiceCategory, CompetitionDiscipline } from '../types/equiflow';
 
@@ -18,6 +21,7 @@ interface RequestsAndCompetitionsViewProps {
   competitions: Competition[];
   onPublishRequest: (req: OpenRequest) => void;
   onFilterByRegion: (region: Region) => void;
+  onApplyToRequest?: (requestId: string, proposal: { rateProposed: string; message: string }) => void;
 }
 
 const CATEGORIES: ServiceCategory[] = [
@@ -50,6 +54,7 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
   competitions,
   onPublishRequest,
   onFilterByRegion,
+  onApplyToRequest,
 }) => {
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
@@ -57,8 +62,17 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
   const [region, setRegion] = useState<Region>('Lisboa & Tejo');
   const [dateNeeded, setDateNeeded] = useState('21 – 24 Nov 2026');
   const [horsesCount, setHorsesCount] = useState(2);
-  const [budget, setBudget] = useState('90 € / dia');
+  const [budget, setBudget] = useState('35 € / cavalo (70 € / dia)');
   const [description, setDescription] = useState('');
+
+  // Candidaturas aos pedidos (Grooms / Prestadores)
+  const [applyingRequest, setApplyingRequest] = useState<OpenRequest | null>(null);
+  const [appliedReqIds, setAppliedReqIds] = useState<string[]>([]);
+  const [proposalRate, setProposalRate] = useState('35 € / cavalo');
+  const [proposalMsg, setProposalMsg] = useState(
+    'Olá! Tenho total disponibilidade para estas datas, experiência em concurso e trago todo o material necessário de groom.'
+  );
+  const [successAppliedReq, setSuccessAppliedReq] = useState<OpenRequest | null>(null);
 
   // Sincronização & Filtros FEP / Espanha
   const [selectedDiscipline, setSelectedDiscipline] = useState<'Todas' | CompetitionDiscipline>('Todas');
@@ -128,6 +142,29 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
     setTitle('');
     setDescription('');
     setShowForm(false);
+  };
+
+  const handleOpenProposal = (req: OpenRequest) => {
+    setApplyingRequest(req);
+    const defaultRate = req.category === 'Groom / Tratador'
+      ? `${req.budget.includes('cavalo') ? req.budget : '35 € / cavalo'}`
+      : req.budget;
+    setProposalRate(defaultRate);
+  };
+
+  const handleSubmitProposal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!applyingRequest) return;
+    if (onApplyToRequest) {
+      onApplyToRequest(applyingRequest.id, {
+        rateProposed: proposalRate,
+        message: proposalMsg,
+      });
+    }
+    const req = applyingRequest;
+    setAppliedReqIds((prev) => [...prev, req.id]);
+    setApplyingRequest(null);
+    setSuccessAppliedReq(req);
   };
 
   return (
@@ -301,9 +338,26 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
                   </span>
                   <span>{req.horsesCount} cavalo(s)</span>
                 </div>
-                <span className="font-semibold text-[#1c3a2d]">
-                  {req.responsesCount} proposta(s) recebida(s)
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-[#1c3a2d]">
+                    {req.responsesCount + (appliedReqIds.includes(req.id) ? 1 : 0)} proposta(s)
+                  </span>
+                  {appliedReqIds.includes(req.id) ? (
+                    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold text-xs">
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      Proposta Enviada
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenProposal(req)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold cursor-pointer shadow-2xs transition-all"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Candidatar-me / Proposta</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {req.proposals && req.proposals.length > 0 && (
@@ -626,6 +680,123 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
           )}
         </div>
       </aside>
+
+      {/* Modal: Candidatar-se ao Pedido Aberto */}
+      {applyingRequest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-[#e5dfd3] shadow-2xl max-w-lg w-full p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#e5dfd3]">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#9a5b32]">
+                  {applyingRequest.category}
+                </span>
+                <h3 className="font-display font-semibold text-lg text-[#1e2420]">
+                  Candidatar-me a: {applyingRequest.title}
+                </h3>
+                <p className="text-xs text-[#5c645e]">
+                  Publicado por: {applyingRequest.author} • {applyingRequest.region}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApplyingRequest(null)}
+                className="w-7 h-7 rounded-full bg-neutral-100 hover:bg-neutral-200 text-[#5c645e] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitProposal} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                  A tua Proposta de Valor {applyingRequest.category === 'Groom / Tratador' ? '(Tarifa por Cavalo)' : ''} *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={proposalRate}
+                  onChange={(e) => setProposalRate(e.target.value)}
+                  placeholder={applyingRequest.category === 'Groom / Tratador' ? 'Ex: 35 € / cavalo' : 'Ex: 80 €'}
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                />
+                <p className="text-[11px] text-[#5c645e] mt-1">
+                  💡 {applyingRequest.horsesCount} cavalo(s) solicitados. Para grooms, o valor padrão é <strong>por cavalo</strong>.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                  Mensagem de Apresentação & Disponibilidade *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={proposalMsg}
+                  onChange={(e) => setProposalMsg(e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#e5dfd3]">
+                <button
+                  type="button"
+                  onClick={() => setApplyingRequest(null)}
+                  className="px-4 py-2 text-xs font-semibold text-[#5c645e] hover:text-[#1e2420] cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Enviar Proposta</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Confirmação e Contacto WhatsApp */}
+      {successAppliedReq && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-emerald-300 shadow-2xl max-w-md w-full p-6 text-center space-y-4">
+            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-7 h-7" />
+            </div>
+            <div>
+              <h3 className="font-display font-bold text-lg text-[#1e2420]">
+                Proposta Enviada com Sucesso!
+              </h3>
+              <p className="text-xs text-[#5c645e] mt-1">
+                A tua proposta de <strong>{proposalRate}</strong> foi enviada para o cavaleiro <strong>{successAppliedReq.author}</strong>.
+              </p>
+            </div>
+
+            <div className="space-y-2 pt-2">
+              <a
+                href={`https://wa.me/351939210794?text=${encodeURIComponent(
+                  `Olá ${successAppliedReq.author}! Acabei de submeter no EquiFlow uma proposta para o teu pedido "${successAppliedReq.title}" (${proposalRate}). Tenho total disponibilidade para estas datas!`
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all"
+              >
+                <span>📲 Notificar Cavaleiro no WhatsApp</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => setSuccessAppliedReq(null)}
+                className="w-full py-2 px-4 rounded-xl border border-[#e5dfd3] hover:bg-neutral-100 text-xs font-semibold text-[#1e2420] cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

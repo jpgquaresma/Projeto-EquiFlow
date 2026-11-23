@@ -1535,6 +1535,7 @@ export function App() {
               setSelectedCategory('Todas');
               setActiveTab('discover');
             }}
+            onApplyToRequest={handleApplyToRequest}
           />
         )}
 

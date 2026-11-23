@@ -140,10 +140,10 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
     if (type === 'cavaleiro') {
       setDiscipline('Salto de Obstáculos');
     } else if (type === 'groom') {
-      setRateUnit('dia');
-      setDailyRate(85);
-      setHeadline('Groom de Concurso & Tratador Profissional');
-      setSelectedSpecialties(['Trançagem de Concurso', 'Paddock & Boxes']);
+      setRateUnit('cavalo');
+      setDailyRate(35);
+      setHeadline('Groom de Concurso & Tratador (Tarifa por Cavalo)');
+      setSelectedSpecialties(['Trançagem de Concurso', 'Maneio & Boxes', 'Apoio em Paddock']);
     } else if (type === 'ferrador') {
       setRateUnit('serviço');
       setDailyRate(90);
@@ -600,13 +600,14 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-                      Tarifa Diária (€ / dia)
+                      Tarifa por Cavalo (€ / cavalo)
                     </label>
                     <input
                       type="number"
-                      min={20}
+                      min={10}
                       value={dailyRate}
                       onChange={(e) => setDailyRate(Number(e.target.value))}
+                      placeholder="Ex: 35 € / cavalo"
                       className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
                     />
                   </div>

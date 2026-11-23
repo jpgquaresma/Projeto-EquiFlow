@@ -60,7 +60,11 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
 
   const handleOpenApplyModal = (req: OpenRequest) => {
     setApplyingRequestId(req.id);
-    setProposedRate(req.budget.includes('€') ? req.budget : `${currentPro.dailyRate} € / dia`);
+    setProposedRate(
+      req.budget.includes('€')
+        ? req.budget
+        : `${currentPro.dailyRate} € / cavalo (${currentPro.dailyRate * (req.horsesCount || 1)} € / dia)`
+    );
   };
 
   const handleSubmitProposal = (e: React.FormEvent) => {
@@ -344,16 +348,19 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
             <form onSubmit={handleSubmitProposal} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-                  A tua proposta de valor (Tarifa)
+                  A tua proposta de valor (Tarifa por cavalo / total)
                 </label>
                 <input
                   type="text"
                   required
                   value={proposedRate}
                   onChange={(e) => setProposedRate(e.target.value)}
-                  placeholder="Ex: 85 € / dia ou 250 € para os 3 dias"
+                  placeholder="Ex: 35 € / cavalo (ou 105 € / dia para 3 cavalos)"
                   className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
                 />
+                <p className="text-[11px] text-[#5c645e] mt-1">
+                  💡 Modelo padrão de Groom: <strong>por cavalo</strong> (ex: 35 € / cavalo).
+                </p>
               </div>
 
               <div>

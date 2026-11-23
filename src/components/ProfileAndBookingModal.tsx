@@ -106,7 +106,10 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
           : 'Nº de dias';
 
   const platformFee = 2;
-  const subtotal = Number((pro.dailyRate * quantityForRate).toFixed(2));
+  const subtotal =
+    pro.rateUnit === 'cavalo'
+      ? Number((pro.dailyRate * horsesCount * days).toFixed(2))
+      : Number((pro.dailyRate * quantityForRate).toFixed(2));
   const total = Number((subtotal + platformFee).toFixed(2));
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -659,24 +662,22 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
                     className="w-full px-3 py-2 rounded-xl border border-[#e5dfd3] bg-[#f9f7f2] text-sm text-[#1e2420] focus:outline-none focus:border-[#1c3a2d] focus:bg-white"
                   />
                 </div>
-                {pro.rateUnit !== 'cavalo' && (
-                  <div>
-                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-                      {unitLabel} *
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={pro.rateUnit === 'km' ? 3000 : 120}
-                      value={days}
-                      onChange={(e) => setDays(Math.max(1, Number(e.target.value)))}
-                      className="w-full px-3 py-2 rounded-xl border border-[#e5dfd3] bg-[#f9f7f2] text-sm text-[#1e2420] focus:outline-none focus:border-[#1c3a2d] focus:bg-white"
-                    />
-                  </div>
-                )}
                 <div>
                   <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-                    Nº de cavalos *
+                    {pro.rateUnit === 'cavalo' ? 'Duração (dias de concurso / serviço) *' : `${unitLabel} *`}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={pro.rateUnit === 'km' ? 3000 : 120}
+                    value={days}
+                    onChange={(e) => setDays(Math.max(1, Number(e.target.value)))}
+                    className="w-full px-3 py-2 rounded-xl border border-[#e5dfd3] bg-[#f9f7f2] text-sm text-[#1e2420] focus:outline-none focus:border-[#1c3a2d] focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    Nº de cavalos * {pro.rateUnit === 'cavalo' && <span className="text-[#9a5b32] font-normal">(Tarifa por cavalo)</span>}
                   </label>
                   <input
                     type="number"
@@ -729,7 +730,9 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
               <div className="bg-[#f9f7f2] p-4 rounded-xl border border-[#e5dfd3] space-y-1.5 text-sm">
                 <div className="flex justify-between text-[#5c645e]">
                   <span>
-                    {pro.dailyRate} € × {quantityForRate} {pro.rateUnit === 'km' ? 'km' : `${pro.rateUnit}(s)`}
+                    {pro.rateUnit === 'cavalo'
+                      ? `${pro.dailyRate} € / cavalo × ${horsesCount} cavalos × ${days} dia(s)`
+                      : `${pro.dailyRate} € × ${quantityForRate} ${pro.rateUnit === 'km' ? 'km' : `${pro.rateUnit}(s)`}`}
                   </span>
                   <span className="font-medium text-[#1e2420]">{subtotal} €</span>
                 </div>
