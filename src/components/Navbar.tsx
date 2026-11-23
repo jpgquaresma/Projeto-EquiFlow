@@ -23,6 +23,7 @@ import {
   Plus,
   Truck,
   Compass,
+  Boxes,
   ShieldCheck,
   Lock,
 } from 'lucide-react';
@@ -187,6 +188,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       { id: 'weekly', label: 'Planeador Semanal', icon: <CalendarDays className="w-4 h-4" /> },
       { id: 'horses', label: 'Os Meus Cavalos', icon: <span>🐴</span>, badge: horsesCount },
       { id: 'daily', label: 'Diário de Trabalho', icon: <FileText className="w-4 h-4" /> },
+      { id: 'stock', label: 'Stock & Fardos / Ração', icon: <Boxes className="w-4 h-4" /> },
       { id: 'competitions', label: 'Competition Hub', icon: <Trophy className="w-4 h-4" /> },
       { id: 'team', label: 'A Minha Equipa', icon: <Users className="w-4 h-4" /> },
       { id: 'calendar', label: 'Calendário Geral', icon: <Calendar className="w-4 h-4" /> },

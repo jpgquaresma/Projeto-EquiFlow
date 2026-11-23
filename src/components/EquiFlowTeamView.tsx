@@ -27,7 +27,9 @@ import {
   Play,
   Film,
   Lock,
+  Boxes,
 } from 'lucide-react';
+import { EquiFlowStockManagementView } from './EquiFlowStockManagementView';
 import type {
   Horse,
   DailyLogEntry,
@@ -56,7 +58,7 @@ interface EquiFlowTeamViewProps {
   onSelectSubTab?: (subTab: TeamSubTab) => void;
 }
 
-export type TeamSubTab = 'weekly' | 'horses' | 'daily' | 'competitions' | 'team' | 'calendar';
+export type TeamSubTab = 'weekly' | 'horses' | 'daily' | 'stock' | 'competitions' | 'team' | 'calendar';
 
 export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   userSession,
@@ -615,6 +617,20 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
           >
             <Clock className="w-4 h-4" />
             <span>Diário de Estábulo</span>
+          </button>
+
+          {/* NOVO: Gestão de Stock, Fardos, Ração & Material */}
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('stock')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              activeSubTab === 'stock'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f1ede4]'
+            }`}
+          >
+            <Boxes className="w-4 h-4 text-[#d4af37]" />
+            <span>Stock & Fardos / Ração</span>
           </button>
 
           {/* 4. Competition Hub */}
@@ -1344,6 +1360,16 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* NOVO SUBTAB: GESTÃO DE STOCK & FORRAGEM / ALIMENTAÇÃO      */}
+      {/* ======================================================== */}
+      {activeSubTab === 'stock' && (
+        <EquiFlowStockManagementView
+          horsesCount={horses.length}
+          horses={horses}
+        />
       )}
 
       {/* ======================================================== */}

@@ -431,6 +431,33 @@ export interface CompetitionHubEvent {
 }
 
 // ==========================================
+// EQUIFLOW TEAM STOCK & ALIMENTAÇÃO / FORRAGEM
+// ==========================================
+
+export type StockCategory =
+  | 'feno'
+  | 'palha'
+  | 'racao'
+  | 'suplementos'
+  | 'material';
+
+export interface StockItem {
+  id: string;
+  name: string;
+  category: StockCategory;
+  currentQuantity: number;
+  unit: 'fardos' | 'sacos' | 'kg' | 'unidades' | 'baldes' | 'litros';
+  minThreshold: number; // Ponto de encomenda / Alerta
+  dailyConsumptionAverage: number; // Consumo médio diário da coudelaria
+  costPerUnit: number; // € por unidade
+  supplierName: string;
+  supplierPhone: string;
+  location?: string;
+  lastRestockedDate?: string;
+  notes?: string;
+}
+
+// ==========================================
 // EQUIFLOW SOCIAL — REDE SOCIAL & AVALIAÇÕES
 // ==========================================
 
