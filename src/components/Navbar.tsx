@@ -26,6 +26,7 @@ import {
   Boxes,
   ShieldCheck,
   Lock,
+  Bell,
 } from 'lucide-react';
 import type { UserSession, AppLanguage, TransportSubTab } from '../types/equiflow';
 import { TRANSLATIONS } from '../i18n/translations';
@@ -77,6 +78,7 @@ interface NavbarProps {
   jobsCount?: number;
   transportRidesCount?: number;
   transportRequestsCount?: number;
+  notificationsCount?: number;
   onOpenCreateJob?: () => void;
   onOpenVipModal?: () => void;
 }
@@ -108,6 +110,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   jobsCount = 6,
   transportRidesCount = 5,
   transportRequestsCount = 3,
+  notificationsCount = 0,
   onOpenCreateJob,
   onOpenVipModal,
 }) => {
@@ -364,6 +367,26 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Right Tools: Session / Profile + Language + Urgência 24h */}
           <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
+            {/* Live Team Notifications Bell */}
+            {(userSession.role === 'cavaleiro' || userSession.role === 'tratador' || userSession.role === 'admin') && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectTab('team');
+                  onSelectTeamSubTab?.('daily');
+                }}
+                className="relative p-1.5 sm:p-2 rounded-xl text-white/85 hover:text-white hover:bg-white/10 transition-colors cursor-pointer border border-white/20 bg-white/5"
+                title="Central de Notificações de Maneio (Cavaleiro ➔ Tratador)"
+              >
+                <Bell className="w-4 h-4 text-[#d4af37]" />
+                {notificationsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white font-extrabold text-[9px] flex items-center justify-center animate-pulse shadow-md">
+                    {notificationsCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             {/* If Logged In */}
             {userSession.role !== 'visitante' ? (
               <div className="relative">

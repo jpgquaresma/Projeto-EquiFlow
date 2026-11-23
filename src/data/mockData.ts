@@ -15,6 +15,7 @@ import type {
   TransportRequest,
   RegisteredUser,
   StockItem,
+  TeamNotification,
 } from '../types/equiflow';
 
 export const PROFESSIONALS: Professional[] = [
@@ -1346,6 +1347,43 @@ export const INITIAL_TEAM_MEMBERS: TeamMember[] = [
       canManageCompetitions: false,
       canInviteMembers: false,
     },
+  },
+];
+
+export const INITIAL_TEAM_NOTIFICATIONS: TeamNotification[] = [
+  {
+    id: 'tnotif-1',
+    title: '🐴 Nova Instrução de Maneio: Cornet Star Boy',
+    message: 'Colocar ligaduras de descanso frias após trabalho de tarde e dar feno humedecido.',
+    horseName: 'Cornet Star Boy',
+    activityType: 'Maneio & Descanso',
+    authorName: 'Rodrigo Almeida',
+    authorRole: 'Cavaleiro',
+    timestamp: 'Hoje às 16:40',
+    targetRole: 'Tratador',
+    targetMemberName: 'Inês Magalhães',
+    targetPhone: '+351 939 210 794',
+    targetEmail: 'ines.magalhaes@equiflow.pt',
+    isRead: false,
+    smsSent: true,
+    emailSent: true,
+  },
+  {
+    id: 'tnotif-2',
+    title: '💊 Medicação & Farmácia: Baloubet Diamond',
+    message: 'Administrar protetor gástrico GastroGuard 30 min antes da ração da manhã.',
+    horseName: 'Baloubet Diamond',
+    activityType: 'Veterinário & Farmácia',
+    authorName: 'Dr. Afonso Henriques',
+    authorRole: 'Veterinário',
+    timestamp: 'Hoje às 11:15',
+    targetRole: 'Tratador',
+    targetMemberName: 'Inês Magalhães',
+    targetPhone: '+351 939 210 794',
+    targetEmail: 'ines.magalhaes@equiflow.pt',
+    isRead: false,
+    smsSent: true,
+    emailSent: true,
   },
 ];
 

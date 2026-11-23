@@ -25,6 +25,7 @@ import {
   INITIAL_TRANSPORT_RIDES,
   INITIAL_TRANSPORT_REQUESTS,
   INITIAL_REGISTERED_USERS,
+  INITIAL_TEAM_NOTIFICATIONS,
 } from './data/mockData';
 import type {
   Booking,
@@ -53,6 +54,7 @@ import type {
   TransportRide,
   TransportRequest,
   TransportSubTab,
+  TeamNotification,
 } from './types/equiflow';
 import { Navbar, type ActiveTab } from './components/Navbar';
 import { TRANSLATIONS } from './i18n/translations';
@@ -241,14 +243,16 @@ export function App() {
 
   useEffect(() => {
     refreshCloudUsers();
-    // Auto-refresh every 15 seconds so new registrations appear dynamically
-    const timer = setInterval(() => {
-      refreshCloudUsers();
-    }, 15000);
-    const handleFocus = () => refreshCloudUsers();
+    // Refresh when user returns to window (throttled)
+    let lastSync = Date.now();
+    const handleFocus = () => {
+      if (Date.now() - lastSync > 60000) {
+        lastSync = Date.now();
+        refreshCloudUsers();
+      }
+    };
     window.addEventListener('focus', handleFocus);
     return () => {
-      clearInterval(timer);
       window.removeEventListener('focus', handleFocus);
     };
   }, [refreshCloudUsers]);
@@ -344,6 +348,36 @@ export function App() {
   const [showVipModal, setShowVipModal] = useState(false);
   const [vipDefaultTarget, setVipDefaultTarget] = useState<'professional' | 'job_offer'>('professional');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Live Team Notifications Engine (Cavaleiro -> Tratadores)
+  const [teamNotifications, setTeamNotifications] = useState<TeamNotification[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_team_notifications');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return INITIAL_TEAM_NOTIFICATIONS;
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_team_notifications', JSON.stringify(teamNotifications));
+    }
+  }, [teamNotifications]);
+
+  const handleAddTeamNotification = (notif: TeamNotification) => {
+    setTeamNotifications((prev) => [notif, ...prev]);
+    showToast(`🔔 Notificação de Maneio enviada para o Tratador (${notif.targetMemberName || 'Inês Magalhães'})!`);
+  };
+
+  const handleMarkNotificationRead = (notifId: string) => {
+    setTeamNotifications((prev) =>
+      prev.map((n) => (n.id === notifId ? { ...n, isRead: true } : n))
+    );
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -1017,6 +1051,7 @@ export function App() {
           onSelectTab={setActiveTab}
           compareCount={compareIds.length}
           bookingsCount={bookings.length}
+          notificationsCount={teamNotifications.filter((n) => !n.isRead).length}
           onEmergencyClick={handleEmergencyClick}
           onOpenRegister={() => setShowRegisterModal(true)}
           onOpenLogin={() => setShowLoginModal(true)}
@@ -1092,6 +1127,7 @@ export function App() {
               dailyLogs={dailyLogs}
               teamMembers={teamMembers}
               competitionEvents={competitionEvents}
+              teamNotifications={teamNotifications}
               onAddHorse={handleAddHorse}
               onUpdateHorse={handleUpdateHorse}
               onAddDailyLog={handleAddDailyLog}
@@ -1100,6 +1136,8 @@ export function App() {
               onAddTeamMember={handleAddTeamMember}
               onCreateCompetitionEvent={handleCreateCompetitionEvent}
               onUpdateChecklist={handleUpdateChecklist}
+              onAddNotification={handleAddTeamNotification}
+              onMarkNotificationRead={handleMarkNotificationRead}
               currentSubTab={teamSubTab}
               onSelectSubTab={setTeamSubTab}
             />

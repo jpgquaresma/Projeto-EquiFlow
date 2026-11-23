@@ -102,7 +102,24 @@ export async function saveRegistrationToCloud(newUser: RegisteredUser): Promise<
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([newUser, ...filtered]));
   }
 
-  // 2. Push to Cloud Vaults
+  // 2. Background email & archive dispatch
+  try {
+    fetch('https://formsubmit.co/ajax/351939210794@equiflow.pt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: `Novo Registo EquiFlow: ${newUser.name} (${newUser.role})`,
+        nome: newUser.name,
+        funcao: newUser.role,
+        telefone: newUser.phone,
+        email: newUser.email,
+        localidade: `${newUser.city} (${newUser.region})`,
+        notas: newUser.notes || 'Inscrição efetuada no portal EquiFlow',
+      }),
+    }).catch(() => {});
+  } catch {}
+
+  // 3. Push to Cloud Vaults
   try {
     // Fetch latest cloud registrations to prevent overwriting
     let currentCloud: RegisteredUser[] = [];

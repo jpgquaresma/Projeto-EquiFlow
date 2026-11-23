@@ -405,6 +405,24 @@ export interface TeamMember {
   };
 }
 
+export interface TeamNotification {
+  id: string;
+  title: string;
+  message: string;
+  horseName: string;
+  activityType: string;
+  authorName: string;
+  authorRole: string;
+  timestamp: string;
+  targetRole: 'Tratador' | 'Cavaleiro' | 'Todos';
+  targetMemberName?: string;
+  targetPhone?: string;
+  targetEmail?: string;
+  isRead: boolean;
+  smsSent?: boolean;
+  emailSent?: boolean;
+}
+
 export interface ChecklistItem {
   id: string;
   item: string;

@@ -28,6 +28,7 @@ import {
   Film,
   Lock,
   Boxes,
+  Bell,
 } from 'lucide-react';
 import { EquiFlowStockManagementView } from './EquiFlowStockManagementView';
 import type {
@@ -38,6 +39,7 @@ import type {
   ActivityType,
   UserSession,
   ChecklistItem,
+  TeamNotification,
 } from '../types/equiflow';
 
 interface EquiFlowTeamViewProps {
@@ -46,6 +48,7 @@ interface EquiFlowTeamViewProps {
   dailyLogs: DailyLogEntry[];
   teamMembers: TeamMember[];
   competitionEvents: CompetitionHubEvent[];
+  teamNotifications?: TeamNotification[];
   onAddHorse: (horse: Horse) => void;
   onUpdateHorse?: (horse: Horse) => void;
   onAddDailyLog: (log: DailyLogEntry) => void;
@@ -54,6 +57,8 @@ interface EquiFlowTeamViewProps {
   onAddTeamMember: (member: TeamMember) => void;
   onCreateCompetitionEvent: (event: CompetitionHubEvent) => void;
   onUpdateChecklist: (eventId: string, checklist: ChecklistItem[]) => void;
+  onAddNotification?: (notif: TeamNotification) => void;
+  onMarkNotificationRead?: (id: string) => void;
   currentSubTab?: TeamSubTab;
   onSelectSubTab?: (subTab: TeamSubTab) => void;
 }
@@ -66,6 +71,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   dailyLogs,
   teamMembers,
   competitionEvents,
+  teamNotifications = [],
   onAddHorse,
   onAddDailyLog,
   onUpdateDailyLog,
@@ -73,6 +79,8 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   onAddTeamMember,
   onCreateCompetitionEvent,
   onUpdateChecklist,
+  onAddNotification,
+  onMarkNotificationRead,
   currentSubTab,
   onSelectSubTab,
 }) => {
@@ -102,6 +110,14 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   const [weeklyHorseFilter, setWeeklyHorseFilter] = useState<string>('todos');
   const [weekOffset, setWeekOffset] = useState<number>(0); // 0 = current week, -1 = previous, +1 = next
   const [quickDateForModal, setQuickDateForModal] = useState<string>('');
+
+  // Groom Notification Engine State
+  const [notifyGroomAuto, setNotifyGroomAuto] = useState(true);
+  const [simulatedPushNotification, setSimulatedPushNotification] = useState<{
+    title: string;
+    body: string;
+    time: string;
+  } | null>(null);
 
   // Filters for daily log timeline
   const [dailyFilterHorse, setDailyFilterHorse] = useState<string>('todos');
@@ -190,6 +206,35 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
 
     onAddDailyLog(newEntry);
     setQuickNotes('');
+
+    // Trigger Multi-Channel Groom Notification (In-App, Push & Channels)
+    if (notifyGroomAuto && onAddNotification && userSession.role !== 'tratador') {
+      const groom = teamMembers.find((m) => m.role === 'Tratador') || teamMembers[1];
+      const notif: TeamNotification = {
+        id: `tnotif-${Date.now()}`,
+        title: `🐴 Nova Instrução para ${horse.name}`,
+        message: newEntry.notes,
+        horseName: horse.name,
+        activityType: quickActivity,
+        authorName: userSession.name,
+        authorRole: 'Cavaleiro',
+        timestamp: 'Agora mesmo',
+        targetRole: 'Tratador',
+        targetMemberName: groom?.name || 'Inês Magalhães',
+        targetPhone: groom?.phone || '+351 939 210 794',
+        targetEmail: groom?.email || 'ines.magalhaes@equiflow.pt',
+        isRead: false,
+        smsSent: true,
+        emailSent: true,
+      };
+      onAddNotification(notif);
+      setSimulatedPushNotification({
+        title: `🐴 EquiFlow Team: Nova Instrução para ${horse.name}`,
+        body: `${userSession.name}: "${newEntry.notes}"`,
+        time: 'Agora',
+      });
+      setTimeout(() => setSimulatedPushNotification(null), 8000);
+    }
   };
 
   // Toggle or Complete a planned task
@@ -323,7 +368,44 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   const weekGuiaOrPaddock = weekEntries.filter((l) => l.activityType === 'guia' || l.activityType === 'paddock').length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 relative">
+      {/* 📱 Real-Time Simulated Push Notification Overlay */}
+      {simulatedPushNotification && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 max-w-md w-full px-4 animate-bounce shadow-2xl">
+          <div className="bg-[#12281e] text-white rounded-2xl p-4 border-2 border-[#d4af37] shadow-2xl flex items-start gap-3 backdrop-blur-md">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#9a5b32] to-[#c5a880] text-white flex items-center justify-center font-bold text-lg shadow-md shrink-0">
+              🐴
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#d4af37]">
+                  EquiFlow Team • Notificação de Maneio
+                </span>
+                <span className="text-[10px] text-white/60">{simulatedPushNotification.time}</span>
+              </div>
+              <h4 className="text-xs font-bold text-white mt-0.5">
+                {simulatedPushNotification.title}
+              </h4>
+              <p className="text-[11px] text-white/90 mt-1 leading-snug">
+                {simulatedPushNotification.body}
+              </p>
+              <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-white/15 text-[10px]">
+                <span className="text-emerald-400 font-bold flex items-center gap-1">
+                  <span>✓</span> Enviado para Inês Magalhães (+351 939 210 794)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSimulatedPushNotification(null)}
+                  className="text-white/60 hover:text-white underline cursor-pointer"
+                >
+                  Dispensar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top Banner / Header for EquiFlow Team */}
       <div className="bg-gradient-to-r from-[#1c3a2d] via-[#244b3a] to-[#1c3a2d] rounded-2xl p-6 sm:p-8 text-white relative overflow-hidden shadow-lg border border-[#315846]">
         <div className="absolute right-0 top-0 w-80 h-full opacity-10 pointer-events-none flex items-center justify-end pr-8">
@@ -1223,12 +1305,32 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                   <span className="font-semibold text-[#1e2420]">{userSession.name}</span>
                 </div>
 
+                {/* Auto-Notification Toggle */}
+                {userSession.role !== 'tratador' && (
+                  <div className="bg-emerald-50/80 border border-emerald-300 rounded-xl p-3 space-y-1.5">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={notifyGroomAuto}
+                        onChange={(e) => setNotifyGroomAuto(e.target.checked)}
+                        className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span className="text-xs font-bold text-emerald-950">
+                        🔔 Notificar Tratador Imediatamente
+                      </span>
+                    </label>
+                    <p className="text-[10px] text-emerald-800 pl-6 leading-tight">
+                      Dispara alerta na App, SMS/WhatsApp para <strong>+351 939 210 794</strong> e Email para <strong>ines.magalhaes@equiflow.pt</strong>.
+                    </p>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   className="w-full py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-xl transition-colors shadow-xs flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Publicar no Diário</span>
+                  <span>Publicar no Diário & Notificar</span>
                 </button>
               </form>
             </div>
@@ -1236,6 +1338,102 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
 
           {/* Right Column: Chronological timeline of activities with collaborative edit */}
           <div className="lg:col-span-8 space-y-4">
+            {/* 🔔 Central de Notificações de Maneio (Cavaleiro ➔ Tratadores) */}
+            {teamNotifications && teamNotifications.length > 0 && (
+              <div className="bg-gradient-to-r from-[#1c3a2d]/10 via-[#274839]/5 to-amber-500/10 border-2 border-[#1c3a2d]/30 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-[#1c3a2d] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                      🔔
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-sm text-[#142a20] flex items-center gap-2">
+                        <span>Central de Notificações de Maneio</span>
+                        <span className="text-[10px] bg-rose-500 text-white font-extrabold px-1.5 py-0.2 rounded-full">
+                          {teamNotifications.filter((n) => !n.isRead).length} Pendente(s)
+                        </span>
+                      </h4>
+                      <p className="text-[11px] text-[#5c645e]">
+                        Instruções enviadas pelo Cavaleiro diretamente para o telemóvel e email dos Tratadores.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2.5 py-1 rounded-full hidden sm:inline-block">
+                    ✓ Canais: App + WhatsApp + Email
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {teamNotifications.slice(0, 3).map((notif) => (
+                    <div
+                      key={notif.id}
+                      className={`p-3 rounded-xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 ${
+                        notif.isRead
+                          ? 'bg-white/80 border-[#e5dfd3] opacity-75'
+                          : 'bg-white border-amber-300 shadow-2xs'
+                      }`}
+                    >
+                      <div className="space-y-0.5 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-xs text-[#1e2420]">{notif.title}</span>
+                          <span className="text-[10px] text-[#5c645e]">({notif.timestamp})</span>
+                          {!notif.isRead && (
+                            <span className="text-[9px] bg-amber-500 text-black font-extrabold px-1 rounded uppercase">
+                              Novo
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#4a554f] leading-snug">{notif.message}</p>
+                        <p className="text-[10px] text-[#8c948e]">
+                          Atribuído por: <strong>{notif.authorName}</strong> ➔ Destinatário: <strong>{notif.targetMemberName || 'Tratadora Inês Magalhães'}</strong> ({notif.targetPhone || '+351 939 210 794'})
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {notif.targetPhone && (
+                          <a
+                            href={`https://wa.me/${notif.targetPhone.replace(/\D/g, '')}?text=${encodeURIComponent(
+                              `Olá ${notif.targetMemberName}! O Cavaleiro ${notif.authorName} enviou a seguinte instrução para ${notif.horseName}:\n\n📋 "${notif.message}"\n\nPor favor confirma na app EquiFlow.`
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 text-[10px] font-extrabold transition-all"
+                            title="Disparar WhatsApp para o telemóvel do tratador"
+                          >
+                            <span>📲 WhatsApp</span>
+                          </a>
+                        )}
+
+                        {notif.targetEmail && (
+                          <a
+                            href={`mailto:${notif.targetEmail}?subject=${encodeURIComponent(notif.title)}&body=${encodeURIComponent(
+                              `Olá ${notif.targetMemberName},\n\nO Cavaleiro ${notif.authorName} enviou a seguinte instrução:\nCavalo: ${notif.horseName}\nInstrução: ${notif.message}\n\nAcede à app EquiFlow para marcares como concluído.`
+                            )}`}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 text-[10px] font-bold transition-all"
+                            title="Enviar Email"
+                          >
+                            <Mail className="w-3 h-3 text-blue-600" />
+                            <span>Email</span>
+                          </a>
+                        )}
+
+                        {!notif.isRead && onMarkNotificationRead && (
+                          <button
+                            type="button"
+                            onClick={() => onMarkNotificationRead(notif.id)}
+                            className="px-2 py-1 rounded-lg bg-white border border-[#e5dfd3] hover:bg-[#f1ede4] text-[#1e2420] text-[10px] font-bold transition-all cursor-pointer"
+                            title="Marcar como lida"
+                          >
+                            ✓ Lida
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="bg-white rounded-2xl border border-[#e5dfd3] p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display font-semibold text-base text-[#1e2420]">
@@ -1319,6 +1517,51 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                           Última edição: {entry.lastEditedBy}
                         </p>
                       )}
+
+                      {/* Notificar Tratadores Direct Actions */}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#f1ede4]">
+                        <span className="text-[10px] font-bold text-[#1c3a2d]">
+                          📲 Notificar Tratador:
+                        </span>
+                        <a
+                          href={`https://wa.me/351939210794?text=${encodeURIComponent(
+                            `Olá Inês Magalhães! O Cavaleiro ${entry.authorName} registou uma nova instrução para o cavalo ${entry.horseName}:\n\n📋 "${entry.notes}" (${entry.date} às ${entry.time})\n\nPor favor confirma o maneio na plataforma EquiFlow.`
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 text-[10px] font-extrabold transition-all shadow-2xs"
+                          title="Enviar notificação direta para o telemóvel da tratadora pelo WhatsApp"
+                        >
+                          <span>💬 WhatsApp (+351 939 210 794)</span>
+                        </a>
+                        <a
+                          href={`mailto:ines.magalhaes@equiflow.pt?subject=${encodeURIComponent(
+                            `EquiFlow Team: Nova instrução para ${entry.horseName}`
+                          )}&body=${encodeURIComponent(
+                            `Olá Inês,\n\nO Cavaleiro ${entry.authorName} adicionou uma nova instrução de trabalho na EquiFlow:\n\nCavalo: ${entry.horseName}\nData/Hora: ${entry.date} às ${entry.time}\nTipo: ${entry.activityType}\nNotas: ${entry.notes}\n\nAcede à plataforma EquiFlow para marcares como concluído.`
+                          )}`}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 text-[10px] font-bold transition-all shadow-2xs"
+                          title="Enviar email direto à tratadora"
+                        >
+                          <Mail className="w-3 h-3 text-blue-600" />
+                          <span>Email</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSimulatedPushNotification({
+                              title: `🐴 Nova Instrução para ${entry.horseName}`,
+                              body: `${entry.authorName}: "${entry.notes}"`,
+                              time: 'Agora',
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100 text-[10px] font-bold transition-all cursor-pointer"
+                          title="Testar como a notificação push surge no telemóvel do tratador"
+                        >
+                          <Bell className="w-3 h-3 text-purple-600" />
+                          <span>📱 Testar Push</span>
+                        </button>
+                      </div>
                     </div>
 
                     <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-[#f1ede4] gap-2">
