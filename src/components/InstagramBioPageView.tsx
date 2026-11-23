@@ -242,7 +242,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
           </div>
 
           <h3 className="font-display font-black text-lg text-white leading-tight">
-            Garante 1 Ano VIP 100% Grátis no Lançamento Oficial!
+            Garante 1 Mês VIP 100% Grátis no Lançamento Oficial!
           </h3>
           <p className="text-xs text-white/90 mt-1 leading-relaxed">
             Inscreve-te agora para teres <strong>Acesso Prioritário</strong> antes de toda a gente e receberes oferta de membro fundador exclusiva:
@@ -255,7 +255,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                 <span className="font-bold text-amber-200">🐴 Cavaleiros</span>
                 <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">10 VAGAS</span>
               </div>
-              <p className="text-[11px] text-white/80 mt-0.5">1 Ano EquiFlow Team VIP Grátis</p>
+              <p className="text-[11px] text-white/80 mt-0.5">1 Mês EquiFlow Team VIP Grátis</p>
               <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
                 <div className="bg-amber-400 h-full w-[40%]" />
               </div>
@@ -267,7 +267,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                 <span className="font-bold text-amber-200">🧰 Grooms</span>
                 <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">10 VAGAS</span>
               </div>
-              <p className="text-[11px] text-white/80 mt-0.5">Destaque VIP no Topo do Catálogo</p>
+              <p className="text-[11px] text-white/80 mt-0.5">1 Mês Destaque VIP no Catálogo</p>
               <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
                 <div className="bg-amber-400 h-full w-[60%]" />
               </div>

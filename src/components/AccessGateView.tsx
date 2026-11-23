@@ -120,7 +120,7 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-display font-black text-sm text-[#142a20]">
-                      Oferta Fundadores: 1 Ano VIP 100% Grátis!
+                      Oferta Fundadores: 1 Mês VIP 100% Grátis!
                     </span>
                     <span className="text-[9px] bg-amber-500 text-black font-extrabold px-1.5 py-0.2 rounded uppercase">
                       Vagas Limitadas
