@@ -116,6 +116,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [experienceYears, setExperienceYears] = useState<number>(5);
   const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
   const [availableNow, setAvailableNow] = useState(true);
+  const [groomAvailableDays, setGroomAvailableDays] = useState<string[]>(['Sex', 'Sáb', 'Dom']);
 
   // Vet Specific
   const [omvNumber, setOmvNumber] = useState('');
@@ -278,13 +279,13 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         bio.trim() ||
         `${name.trim()}, profissional dedicado ao setor equestre na região de ${region}.`,
       availabilityDays: [
-        { day: 'Sex', label: '15 Nov', available: true },
-        { day: 'Sáb', label: '16 Nov', available: true },
-        { day: 'Dom', label: '17 Nov', available: true },
-        { day: 'Seg', label: '18 Nov', available: true },
-        { day: 'Ter', label: '19 Nov', available: true },
-        { day: 'Qua', label: '20 Nov', available: true },
-        { day: 'Qui', label: '21 Nov', available: true },
+        { day: 'Sex', label: 'Sex', available: groomAvailableDays.includes('Sex') },
+        { day: 'Sáb', label: 'Sáb', available: groomAvailableDays.includes('Sáb') },
+        { day: 'Dom', label: 'Dom', available: groomAvailableDays.includes('Dom') },
+        { day: 'Seg', label: 'Seg', available: groomAvailableDays.includes('Seg') },
+        { day: 'Ter', label: 'Ter', available: groomAvailableDays.includes('Ter') },
+        { day: 'Qua', label: 'Qua', available: groomAvailableDays.includes('Qua') },
+        { day: 'Qui', label: 'Qui', available: groomAvailableDays.includes('Qui') },
       ],
       languages: selectedLanguages,
       reviews: [],
@@ -640,6 +641,38 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                     ))}
                   </div>
                 </div>
+
+                {/* Dias de Disponibilidade do Tratador */}
+                <div className="pt-2 border-t border-[#f1ede4]">
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    📅 Dias da Semana com Disponibilidade:
+                  </label>
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => {
+                      const isSel = groomAvailableDays.includes(d);
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            if (isSel) {
+                              setGroomAvailableDays(groomAvailableDays.filter((x) => x !== d));
+                            } else {
+                              setGroomAvailableDays([...groomAvailableDays, d]);
+                            }
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            isSel
+                              ? 'bg-[#1c3a2d] text-white shadow-xs'
+                              : 'bg-[#f9f7f2] text-[#5c645e] border border-[#e5dfd3] hover:bg-[#ede8dc]'
+                          }`}
+                        >
+                          {d}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -703,6 +736,38 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                         <span>{spec}</span>
                       </label>
                     ))}
+                  </div>
+                </div>
+
+                {/* Dias de Disponibilidade do Tratador */}
+                <div className="pt-2 border-t border-[#f1ede4]">
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                    📅 Dias da Semana com Disponibilidade:
+                  </label>
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => {
+                      const isSel = groomAvailableDays.includes(d);
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            if (isSel) {
+                              setGroomAvailableDays(groomAvailableDays.filter((x) => x !== d));
+                            } else {
+                              setGroomAvailableDays([...groomAvailableDays, d]);
+                            }
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            isSel
+                              ? 'bg-[#1c3a2d] text-white shadow-xs'
+                              : 'bg-[#f9f7f2] text-[#5c645e] border border-[#e5dfd3] hover:bg-[#ede8dc]'
+                          }`}
+                        >
+                          {d}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

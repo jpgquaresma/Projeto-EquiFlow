@@ -58,6 +58,12 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
   const [interestNote, setInterestNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Groom-Specific Availability State
+  const [groomAvailabilityType, setGroomAvailabilityType] = useState('Fins de Semana / Concursos');
+  const [groomDays, setGroomDays] = useState<string[]>(['Sex', 'Sáb', 'Dom']);
+  const [groomHasCar, setGroomHasCar] = useState(true);
+  const [groomTravelSpain, setGroomTravelSpain] = useState(true);
+
   const handleCopyLink = () => {
     const url = window.location.origin + '?view=instagram';
     navigator.clipboard.writeText(url);
@@ -75,6 +81,17 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
     }
 
     if (onDirectRegisterLead) {
+      const groomDetails =
+        role === 'Groom'
+          ? `Disponibilidade: ${groomAvailabilityType} (Dias: ${groomDays.join(', ') || 'Flexível'}) • Viatura Própria: ${
+              groomHasCar ? 'Sim' : 'Não'
+            } • Concursos Espanha: ${groomTravelSpain ? 'Sim' : 'Não'}`
+          : '';
+
+      const combinedNotes = [interestNote.trim(), groomDetails]
+        .filter(Boolean)
+        .join(' • ') || `Registo efetuado através da página de Instagram (@equiflow.pt)`;
+
       onDirectRegisterLead({
         name: name.trim(),
         phone: phone.trim(),
@@ -82,7 +99,7 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
         role,
         region,
         city: city.trim() || region,
-        notes: interestNote.trim() || `Registo efetuado através da página de Instagram (@equiflow.pt)`,
+        notes: combinedNotes,
       });
     }
 
@@ -90,14 +107,21 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
   };
 
   const generateWhatsAppMessage = () => {
+    const groomText =
+      role === 'Groom'
+        ? `\n• Disponibilidade: ${groomAvailabilityType} (${groomDays.join(', ')})\n• Viatura: ${
+            groomHasCar ? 'Sim' : 'Não'
+          } | Espanha: ${groomTravelSpain ? 'Sim' : 'Não'}`
+        : '';
+
     const text = `Olá EquiFlow! Acabei de fazer a minha inscrição através do Instagram:
 • Nome: ${name}
-• Função: ${role}
+• Função: ${role}${groomText}
 • Contacto: ${phone}
 • Email: ${email}
 • Localidade: ${city || region}
 ${interestNote ? `• Nota: ${interestNote}` : ''}
-Gostaria de validar o meu registo na plataforma.`;
+Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
     return `https://wa.me/351939210794?text=${encodeURIComponent(text)}`;
   };
 
@@ -450,6 +474,96 @@ Gostaria de validar o meu registo na plataforma.`;
                   className="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
                 />
               </div>
+
+              {/* GROOM-SPECIFIC AVAILABILITY FIELDS */}
+              {role === 'Groom' && (
+                <div className="bg-amber-50/70 border-2 border-amber-300 rounded-2xl p-4 space-y-3 animate-fade-in">
+                  <div className="flex items-center gap-2">
+                    <span className="text-base">📅</span>
+                    <div>
+                      <h4 className="text-xs font-bold text-amber-950 uppercase tracking-wide">
+                        Disponibilidade do Groom / Tratador
+                      </h4>
+                      <p className="text-[11px] text-amber-800">
+                        Indica os dias e horários em que podes trabalhar.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                      Tipo de Disponibilidade:
+                    </label>
+                    <select
+                      value={groomAvailabilityType}
+                      onChange={(e) => setGroomAvailabilityType(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-amber-300 bg-white font-semibold text-[#1e2420]"
+                    >
+                      <option value="Fins de Semana / Concursos">⚡ Fins de Semana / Concursos (Sex a Dom)</option>
+                      <option value="Dias Úteis (Segunda a Sexta)">📅 Dias Úteis (Segunda a Sexta)</option>
+                      <option value="Toda a Semana (Flexível)">🏇 Toda a Semana (Flexível / Concursos)</option>
+                      <option value="Época Completa (Vilamoura / Vejer)">🏆 Época Completa (Vilamoura / Vejer / Oliva)</option>
+                      <option value="Diárias Pontuais / Urgências">🕒 Diárias Pontuais / Substituições</option>
+                      <option value="Full-Time Permanente">🏡 Full-Time Fixo em Coudelaria</option>
+                    </select>
+                  </div>
+
+                  {/* Day Picker Pills */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1e2420] mb-1.5">
+                      Dias da semana em que tens disponibilidade:
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((day) => {
+                        const isSelected = groomDays.includes(day);
+                        return (
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() => {
+                              if (isSelected) {
+                                setGroomDays((prev) => prev.filter((d) => d !== day));
+                              } else {
+                                setGroomDays((prev) => [...prev, day]);
+                              }
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                                : 'bg-white text-[#5c645e] border border-amber-200 hover:bg-amber-100'
+                            }`}
+                          >
+                            {day}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Mobility Checkboxes */}
+                  <div className="pt-2 border-t border-amber-200/80 space-y-2 text-xs">
+                    <label className="flex items-center gap-2 cursor-pointer font-medium text-[#1e2420]">
+                      <input
+                        type="checkbox"
+                        checked={groomHasCar}
+                        onChange={(e) => setGroomHasCar(e.target.checked)}
+                        className="rounded text-[#1c3a2d] focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span>Tenho carta de condução e viatura própria</span>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer font-medium text-[#1e2420]">
+                      <input
+                        type="checkbox"
+                        checked={groomTravelSpain}
+                        onChange={(e) => setGroomTravelSpain(e.target.checked)}
+                        className="rounded text-[#1c3a2d] focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span>Disponível para viajar para concursos em Espanha (Vejer / Oliva)</span>
+                    </label>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-[#1e2420] mb-1">
