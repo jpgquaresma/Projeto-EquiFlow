@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test:api": "node --test tests/api.registrations.test.mjs",
     "preview": "vite preview",
     "cap:sync": "cap sync",
     "cap:add:android": "cap add android",

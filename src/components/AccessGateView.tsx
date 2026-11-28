@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ShieldCheck,
   Lock,
@@ -17,7 +17,7 @@ interface AccessGateViewProps {
   onOpenRegister: () => void;
   onOpenLogin: () => void;
   pendingUser?: RegisteredUser | null;
-  onCheckPendingStatus?: () => void;
+  onCheckPendingStatus?: () => void | Promise<void>;
 }
 
 export const AccessGateView: React.FC<AccessGateViewProps> = ({
@@ -26,6 +26,17 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
   pendingUser,
   onCheckPendingStatus,
 }) => {
+  const [isChecking, setIsChecking] = useState(false);
+
+  const handleCheckClick = async () => {
+    if (!onCheckPendingStatus || isChecking) return;
+    setIsChecking(true);
+    try {
+      await onCheckPendingStatus();
+    } finally {
+      setIsChecking(false);
+    }
+  };
   return (
     <div className="min-h-[85vh] flex flex-col justify-center py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
       {/* PENDING APPROVAL ALERT BANNER (If user just submitted registration) */}
@@ -60,11 +71,12 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
             {onCheckPendingStatus && (
               <button
                 type="button"
-                onClick={onCheckPendingStatus}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer whitespace-nowrap self-start sm:self-center"
+                disabled={isChecking}
+                onClick={handleCheckClick}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer whitespace-nowrap self-start sm:self-center"
               >
-                <RefreshCw className="w-4 h-4" />
-                <span>Verificar Aprovação</span>
+                <RefreshCw className={`w-4 h-4 ${isChecking ? 'animate-spin' : ''}`} />
+                <span>{isChecking ? 'A verificar...' : 'Verificar Aprovação'}</span>
               </button>
             )}
           </div>

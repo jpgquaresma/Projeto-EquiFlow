@@ -25,8 +25,8 @@ import { TRANSLATIONS } from '../i18n/translations';
 interface RegistrationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onRegisterRider: (rider: RiderProfile) => void;
-  onRegisterPro: (pro: Professional) => void;
+  onRegisterRider: (rider: RiderProfile) => void | Promise<void>;
+  onRegisterPro: (pro: Professional) => void | Promise<void>;
   lang?: AppLanguage;
 }
 
@@ -103,6 +103,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [bio, setBio] = useState('');
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>(['pt']);
   const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Cavaleiro Specific Fields
   const [riderType, setRiderType] = useState<'Amador' | 'Profissional' | 'Proprietário' | 'Centro Hípico'>('Amador');
@@ -171,12 +172,24 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
 
     if (!name.trim()) {
       setFormError('Por favor introduz o teu nome completo.');
+      return;
+    }
+
+    if (!phone.trim()) {
+      setFormError('Por favor introduz o teu número de telefone / WhatsApp.');
+      return;
+    }
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setFormError('Por favor introduz um endereço de email válido.');
       return;
     }
 
@@ -201,6 +214,11 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       }
     }
 
+    if (selectedType === 'veterinario' && !omvNumber.trim()) {
+      setFormError('Por favor introduz o teu número de cédula OMV.');
+      return;
+    }
+
     const paymentMethodData: UserPaymentMethod = {
       type: paymentType,
       label:
@@ -219,83 +237,84 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       verifiedAt: 'Hoje',
     };
 
-    if (selectedType === 'cavaleiro') {
-      onRegisterRider({
-        name: name.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        riderType,
-        discipline,
-        region,
-        city: city.trim() || region,
-        horsesCount,
-        languages: selectedLanguages,
-        paymentMethod: paymentMethodData,
-      });
-      onClose();
-      return;
-    }
-
-    // Professional Registration (Groom, Ferrador, Veterinario)
-    let category: ServiceCategory = 'Groom / Tratador';
-    let defaultAvatar = '/images/groom1.jpg';
-
-    if (selectedType === 'ferrador') {
-      category = 'Ferrador';
-      defaultAvatar = '/images/groom2.jpg';
-    } else if (selectedType === 'veterinario') {
-      category = 'Veterinário / Emergência';
-      defaultAvatar = '/images/groom3.jpg';
-      if (!omvNumber.trim()) {
-        setFormError('Por favor introduz o teu número de cédula OMV.');
+    setIsSubmitting(true);
+    try {
+      if (selectedType === 'cavaleiro') {
+        await onRegisterRider({
+          name: name.trim(),
+          email: trimmedEmail,
+          phone: phone.trim(),
+          riderType,
+          discipline,
+          region,
+          city: city.trim() || region,
+          horsesCount,
+          languages: selectedLanguages,
+          paymentMethod: paymentMethodData,
+        });
+        onClose();
         return;
       }
+
+      // Professional Registration (Groom, Ferrador, Veterinario)
+      let category: ServiceCategory = 'Groom / Tratador';
+      let defaultAvatar = '/images/groom1.jpg';
+
+      if (selectedType === 'ferrador') {
+        category = 'Ferrador';
+        defaultAvatar = '/images/groom2.jpg';
+      } else if (selectedType === 'veterinario') {
+        category = 'Veterinário / Emergência';
+        defaultAvatar = '/images/groom3.jpg';
+      }
+
+      const newProfessional: Professional = {
+        id: `pro-new-${Date.now()}`,
+        name: name.trim(),
+        email: trimmedEmail,
+        phone: phone.trim(),
+        category,
+        headline: headline.trim() || `${category} na zona de ${region}`,
+        region,
+        city: city.trim() || region,
+        coordinates: { x: 30 + Math.random() * 20, y: 35 + Math.random() * 30 },
+        avatar: defaultAvatar,
+        dailyRate: Number(dailyRate) || 80,
+        rateUnit,
+        experienceYears: Number(experienceYears) || 3,
+        verifiedIdentity: true,
+        verifiedExperience: false, // will be verified by admin
+        acceptingNewClients: true,
+        availableNow,
+        emergencyReady: selectedType === 'veterinario' ? emergencyReady : undefined,
+        rating: 5.0,
+        reviewCount: 0,
+        completedJobs: 0,
+        responseTime: '< 30 min',
+        disciplines: [discipline || 'Obstáculos'],
+        specialties: selectedSpecialties.length > 0 ? selectedSpecialties : ['Maneio Geral'],
+        bio:
+          bio.trim() ||
+          `${name.trim()}, profissional dedicado ao setor equestre na região de ${region}.`,
+        availabilityDays: [
+          { day: 'Sex', label: 'Sex', available: groomAvailableDays.includes('Sex') },
+          { day: 'Sáb', label: 'Sáb', available: groomAvailableDays.includes('Sáb') },
+          { day: 'Dom', label: 'Dom', available: groomAvailableDays.includes('Dom') },
+          { day: 'Seg', label: 'Seg', available: groomAvailableDays.includes('Seg') },
+          { day: 'Ter', label: 'Ter', available: groomAvailableDays.includes('Ter') },
+          { day: 'Qua', label: 'Qua', available: groomAvailableDays.includes('Qua') },
+          { day: 'Qui', label: 'Qui', available: groomAvailableDays.includes('Qui') },
+        ],
+        languages: selectedLanguages,
+        reviews: [],
+        paymentMethod: paymentMethodData,
+      };
+
+      await onRegisterPro(newProfessional);
+      onClose();
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const newProfessional: Professional = {
-      id: `pro-new-${Date.now()}`,
-      name: name.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      category,
-      headline: headline.trim() || `${category} na zona de ${region}`,
-      region,
-      city: city.trim() || region,
-      coordinates: { x: 30 + Math.random() * 20, y: 35 + Math.random() * 30 },
-      avatar: defaultAvatar,
-      dailyRate: Number(dailyRate) || 80,
-      rateUnit,
-      experienceYears: Number(experienceYears) || 3,
-      verifiedIdentity: true,
-      verifiedExperience: false, // will be verified by admin
-      acceptingNewClients: true,
-      availableNow,
-      emergencyReady: selectedType === 'veterinario' ? emergencyReady : undefined,
-      rating: 5.0,
-      reviewCount: 0,
-      completedJobs: 0,
-      responseTime: '< 30 min',
-      disciplines: [discipline || 'Obstáculos'],
-      specialties: selectedSpecialties.length > 0 ? selectedSpecialties : ['Maneio Geral'],
-      bio:
-        bio.trim() ||
-        `${name.trim()}, profissional dedicado ao setor equestre na região de ${region}.`,
-      availabilityDays: [
-        { day: 'Sex', label: 'Sex', available: groomAvailableDays.includes('Sex') },
-        { day: 'Sáb', label: 'Sáb', available: groomAvailableDays.includes('Sáb') },
-        { day: 'Dom', label: 'Dom', available: groomAvailableDays.includes('Dom') },
-        { day: 'Seg', label: 'Seg', available: groomAvailableDays.includes('Seg') },
-        { day: 'Ter', label: 'Ter', available: groomAvailableDays.includes('Ter') },
-        { day: 'Qua', label: 'Qua', available: groomAvailableDays.includes('Qua') },
-        { day: 'Qui', label: 'Qui', available: groomAvailableDays.includes('Qui') },
-      ],
-      languages: selectedLanguages,
-      reviews: [],
-      paymentMethod: paymentMethodData,
-    };
-
-    onRegisterPro(newProfessional);
-    onClose();
   };
 
   return (
@@ -489,10 +508,11 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-                Email
+                Email *
               </label>
               <input
                 type="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Ex: utilizador@equiflow.pt"
@@ -1079,9 +1099,10 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-6 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer shadow-sm"
+                disabled={isSubmitting}
+                className="px-6 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer shadow-sm"
               >
-                {t.completeRegister}
+                {isSubmitting ? 'A guardar registo...' : t.completeRegister}
               </button>
             </div>
           </form>

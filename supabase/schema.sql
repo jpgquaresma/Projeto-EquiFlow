@@ -265,3 +265,49 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- =========================================================================
+-- 10. TABELA DE CADASTROS MULTI-DISPOSITIVO (/api/registrations)
+-- =========================================================================
+
+create table if not exists public.registrations (
+  id text primary key,
+  name text not null,
+  role text not null,
+  sub_title text default '',
+  email text not null default '',
+  phone text not null default '',
+  city text default '',
+  region text default 'Lisboa & Tejo',
+  avatar text default '',
+  payment_method text default '',
+  payment_verified boolean not null default false,
+  identity_verified boolean not null default false,
+  experience_verified boolean not null default false,
+  is_vip boolean not null default false,
+  registered_at text not null default '',
+  created_at_iso timestamptz not null default timezone('utc'::text, now()),
+  horses_count integer,
+  access_status text not null default 'pendente' check (access_status in ('aprovado', 'pendente', 'bloqueado')),
+  notes text,
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default timezone('utc'::text, now())
+);
+
+create index if not exists idx_registrations_created_at_iso
+  on public.registrations (created_at_iso desc);
+
+drop index if exists public.idx_registrations_email_lower;
+create unique index if not exists uniq_registrations_email_lower
+  on public.registrations ((lower(email)))
+  where email <> '';
+
+create table if not exists public.app_state (
+  key text primary key,
+  value jsonb not null default 'false'::jsonb,
+  updated_at timestamptz not null default timezone('utc'::text, now())
+);
+
+alter table public.registrations enable row level security;
+alter table public.app_state enable row level security;
+-- Sem políticas para anon/authenticated: acesso estritamente server-side via SUPABASE_SERVICE_ROLE_KEY.

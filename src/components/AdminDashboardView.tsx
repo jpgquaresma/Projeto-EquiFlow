@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import type { Competition, Professional, Region, Booking, BookingStatus, RegisteredUser } from '../types/equiflow';
 import { INITIAL_REGISTERED_USERS } from '../data/mockData';
+import { flushPendingSyncQueue, type CloudSyncResult } from '../services/cloudRegistrations';
 
 export interface AdminDashboardViewProps {
   competitions: Competition[];
@@ -37,10 +38,12 @@ export interface AdminDashboardViewProps {
   bookingsCount: number;
   bookings?: Booking[];
   registeredUsers?: RegisteredUser[];
-  onRefreshCloudUsers?: () => Promise<void>;
+  onRefreshCloudUsers?: () => Promise<unknown>;
   isSyncingCloud?: boolean;
-  onApproveUser?: (userId: string) => void;
-  onRejectUser?: (userId: string) => void;
+  onApproveUser?: (userId: string) => Promise<CloudSyncResult | void> | void;
+  onRejectUser?: (userId: string) => Promise<CloudSyncResult | void> | void;
+  onAddUser?: (user: RegisteredUser) => Promise<CloudSyncResult | void> | void;
+  onApproveAllPending?: (userIds: string[]) => Promise<CloudSyncResult | void> | void;
   onCreateCompetition: (comp: Competition) => void;
   onUpdateCompetition: (id: string, comp: Partial<Competition>) => void;
   onDeleteCompetition: (id: string) => void;
@@ -92,6 +95,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   isSyncingCloud = false,
   onApproveUser,
   onRejectUser,
+  onAddUser,
+  onApproveAllPending,
   onCreateCompetition,
   onUpdateCompetition,
   onDeleteCompetition,
@@ -103,7 +108,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const MASTER_PIN = '1304';
   const [isPinUnlocked, setIsPinUnlocked] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    return sessionStorage.getItem('equiflow_admin_pin_verified') === 'true';
+    return (
+      sessionStorage.getItem('equiflow_admin_pin_verified') === 'true' &&
+      Boolean(sessionStorage.getItem('equiflow_admin_pin'))
+    );
   });
   const [pinDigits, setPinDigits] = useState<string>('');
   const [pinError, setPinError] = useState<string | null>(null);
@@ -117,9 +125,18 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       if (next === MASTER_PIN) {
         if (typeof window !== 'undefined') {
           sessionStorage.setItem('equiflow_admin_pin_verified', 'true');
+          sessionStorage.setItem('equiflow_admin_pin', next);
         }
         setIsPinUnlocked(true);
         showNotification('Acesso do Gestor Autorizado com Sucesso! 🔓');
+        flushPendingSyncQueue(next)
+          .then((res) => {
+            if (res.flushed > 0 && onRefreshCloudUsers) {
+              return onRefreshCloudUsers();
+            }
+            return undefined;
+          })
+          .catch(() => {});
       } else {
         setPinError('Código PIN incorreto. Tente novamente.');
         setTimeout(() => setPinDigits(''), 700);
@@ -135,6 +152,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const handleLockAdmin = () => {
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('equiflow_admin_pin_verified');
+      sessionStorage.removeItem('equiflow_admin_pin');
     }
     setIsPinUnlocked(false);
     setPinDigits('');
@@ -183,11 +201,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   // Registered Users State
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>(
-    initialPropUsers && initialPropUsers.length > 0 ? initialPropUsers : INITIAL_REGISTERED_USERS
+    initialPropUsers ?? INITIAL_REGISTERED_USERS
   );
 
   useEffect(() => {
-    if (initialPropUsers && initialPropUsers.length > 0) {
+    if (initialPropUsers) {
       setRegisteredUsers(initialPropUsers);
     }
   }, [initialPropUsers]);
@@ -195,6 +213,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [userRoleFilter, setUserRoleFilter] = useState<'Todos' | RegisteredUser['role']>('Todos');
   const [searchUserQuery, setSearchUserQuery] = useState('');
   const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [showImportWhatsAppModal, setShowImportWhatsAppModal] = useState(false);
+  const [whatsAppRawText, setWhatsAppRawText] = useState('');
+  const [parsedName, setParsedName] = useState('');
+  const [parsedPhone, setParsedPhone] = useState('');
+  const [parsedRole, setParsedRole] = useState<RegisteredUser['role']>('Groom');
+  const [parsedRegion, setParsedRegion] = useState<Region>('Lisboa & Tejo');
+  const [parsedEmail, setParsedEmail] = useState('');
 
   // Form State for Adding New User
   const [newUserName, setNewUserName] = useState('');
@@ -315,7 +340,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   // ---------------------------------------------------------------------------
   // User Handlers
   // ---------------------------------------------------------------------------
-  const handleAddNewUser = (e: React.FormEvent) => {
+  const handleAddNewUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUserName.trim() || !newUserEmail.trim()) {
       alert('Por favor introduza o nome e email do novo utilizador.');
@@ -338,10 +363,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       experienceVerified: true,
       isVip: newUserVip,
       registeredAt: 'Hoje',
+      createdAtIso: new Date().toISOString(),
       accessStatus: 'aprovado',
     };
 
-    setRegisteredUsers((prev) => [newUser, ...prev]);
+    const res = onAddUser ? await onAddUser(newUser) : undefined;
+    if (res && !res.ok && !res.queued) {
+      showNotification(`Erro ao inscrever ${newUser.name} na cloud: ${res.error || 'Erro de validação ou PIN.'}`);
+      return;
+    }
+
+    const savedUser =
+      res && res.data && typeof res.data === 'object' ? (res.data as RegisteredUser) : newUser;
+    setRegisteredUsers((prev) => [savedUser, ...prev.filter((u) => u.id !== savedUser.id)]);
     setShowAddUserModal(false);
     setNewUserName('');
     setNewUserEmail('');
@@ -349,7 +383,118 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     setNewUserCity('');
     setNewUserSubTitle('');
     setNewUserVip(false);
-    showNotification(`Utilizador ${newUser.name} inscrito com sucesso no EquiFlow!`);
+    if (res?.queued) {
+      showNotification(`Utilizador ${savedUser.name} guardado localmente para sincronização automática.`);
+    } else {
+      showNotification(`Utilizador ${savedUser.name} inscrito com sucesso no EquiFlow!`);
+    }
+  };
+
+  const handleParseWhatsAppText = (text: string) => {
+    setWhatsAppRawText(text);
+    if (!text.trim()) return;
+
+    // Detect Role
+    let role: RegisteredUser['role'] = 'Cavaleiro';
+    if (/tratador|groom/i.test(text)) role = 'Groom';
+    else if (/ferrador/i.test(text)) role = 'Ferrador';
+    else if (/veterin[áa]rio/i.test(text)) role = 'Veterinário';
+    else if (/centro\s*h[íi]pico|coudelaria/i.test(text)) role = 'Centro Hípico';
+    else if (/transporte|transportador/i.test(text)) role = 'Transportador';
+    else if (/cavaleiro/i.test(text)) role = 'Cavaleiro';
+    setParsedRole(role);
+
+    // Detect Name
+    const nameMatch = text.match(/(?:nome|👤)\s*[:-]\s*([^\n\r]+)/i);
+    if (nameMatch) {
+      setParsedName(nameMatch[1].trim());
+    } else {
+      const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+      if (lines.length > 0 && !lines[0].includes(':') && lines[0].length < 40) {
+        setParsedName(lines[0]);
+      }
+    }
+
+    // Detect Phone
+    const phoneMatch = text.match(/(?:telem[óo]vel|telefone|whatsapp|contacto|📱)\s*[:-]\s*([+0-9\s-]+)/i);
+    if (phoneMatch) {
+      setParsedPhone(phoneMatch[1].trim());
+    } else {
+      const anyPhone = text.match(/(?:\+351[\s-]?)?9[1236]\d[\s-]?\d{3}[\s-]?\d{3}/);
+      if (anyPhone) setParsedPhone(anyPhone[0].trim());
+    }
+
+    // Detect Region
+    const regionMatch = text.match(/(?:regi[ãa]o|localiza[çc][ãa]o|cidade|📍)\s*[:-]\s*([^\n\r]+)/i);
+    if (regionMatch) {
+      const found = regionMatch[1].trim();
+      const match = REGIONS.find((r) => r.toLowerCase().includes(found.toLowerCase()) || found.toLowerCase().includes(r.toLowerCase()));
+      if (match) setParsedRegion(match);
+    }
+
+    // Detect Email
+    const emailMatch = text.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+    if (emailMatch) {
+      setParsedEmail(emailMatch[1].trim());
+    }
+  };
+
+  const handleConfirmImportWhatsApp = async (approvedImmediately: boolean = true) => {
+    if (!parsedName.trim()) {
+      alert('Por favor introduza pelo menos o nome da pessoa.');
+      return;
+    }
+
+    const cleanName = parsedName.trim();
+    const cleanPhone = parsedPhone.trim() || '+351 910 000 000';
+    const cleanEmail = parsedEmail.trim() || `${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'utilizador'}@equiflow-user.pt`;
+
+    const newUser: RegisteredUser = {
+      id: `usr-${Date.now()}`,
+      name: cleanName,
+      role: parsedRole,
+      subTitle: `${parsedRole} • Inscrição via WhatsApp`,
+      email: cleanEmail,
+      phone: cleanPhone,
+      city: 'Lisboa',
+      region: parsedRegion,
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+      paymentMethod: '📱 MB WAY / WhatsApp Confirmado',
+      paymentVerified: true,
+      identityVerified: true,
+      experienceVerified: true,
+      isVip: false,
+      registeredAt: 'Hoje (WhatsApp)',
+      createdAtIso: new Date().toISOString(),
+      accessStatus: approvedImmediately ? 'aprovado' : 'pendente',
+    };
+
+    const res = onAddUser ? await onAddUser(newUser) : undefined;
+    if (res && !res.ok && !res.queued) {
+      showNotification(`Erro ao importar ${newUser.name} para a cloud: ${res.error || 'Erro de validação ou PIN.'}`);
+      return;
+    }
+
+    const savedUser =
+      res && res.data && typeof res.data === 'object' ? (res.data as RegisteredUser) : newUser;
+    const cleanEmailNorm = cleanEmail.trim().toLowerCase();
+    setRegisteredUsers((prev) => [
+      savedUser,
+      ...prev.filter(
+        (u) => u.id !== savedUser.id && (!cleanEmailNorm || u.email?.trim().toLowerCase() !== cleanEmailNorm)
+      ),
+    ]);
+
+    setShowImportWhatsAppModal(false);
+    setWhatsAppRawText('');
+    setParsedName('');
+    setParsedPhone('');
+    setParsedEmail('');
+    if (res?.queued) {
+      showNotification(`Utilizador ${savedUser.name} (${savedUser.role}) guardado localmente para sincronização automática.`);
+    } else {
+      showNotification(`Utilizador ${savedUser.name} (${savedUser.role}) importado com sucesso! ✅ ${approvedImmediately ? 'Acesso Aprovado!' : 'Aguardando validação.'}`);
+    }
   };
 
   const handleToggleUserVerification = (userId: string, type: 'identity' | 'vip') => {
@@ -373,47 +518,91 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     );
   };
 
-  const handleApproveUserAccess = (userId: string) => {
-    if (onApproveUser) {
-      onApproveUser(userId);
+  const handleApproveUserAccess = async (userId: string) => {
+    const targetUser = registeredUsers.find((u) => u.id === userId);
+    const res = onApproveUser ? await onApproveUser(userId) : undefined;
+    if (res && !res.ok && !res.queued) {
+      showNotification(`Erro ao aprovar acesso de ${targetUser?.name || 'utilizador'}: ${res.error || 'Verifica o PIN do Gestor.'}`);
+      return;
     }
     setRegisteredUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === userId) {
-          showNotification(`Acesso de ${u.name} aprovado com sucesso! ✅ O utilizador já pode aceder à plataforma.`);
-          return { ...u, accessStatus: 'aprovado' };
-        }
-        return u;
-      })
+      prev.map((u) => (u.id === userId ? { ...u, accessStatus: 'aprovado' } : u))
     );
+    if (targetUser) {
+      if (res?.queued) {
+        showNotification(`Aprovação de ${targetUser.name} guardada localmente para sincronização automática.`);
+      } else {
+        showNotification(`Acesso de ${targetUser.name} aprovado com sucesso! ✅ O utilizador já pode aceder à plataforma.`);
+      }
+    }
   };
 
-  const handleRejectUserAccess = (userId: string) => {
-    if (onRejectUser) {
-      onRejectUser(userId);
+  const handleRejectUserAccess = async (userId: string) => {
+    const targetUser = registeredUsers.find((u) => u.id === userId);
+    const res = onRejectUser ? await onRejectUser(userId) : undefined;
+    if (res && !res.ok && !res.queued) {
+      showNotification(`Erro ao recusar acesso de ${targetUser?.name || 'utilizador'}: ${res.error || 'Verifica o PIN do Gestor.'}`);
+      return;
     }
     setRegisteredUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === userId) {
-          showNotification(`Acesso de ${u.name} recusado ou suspenso.`);
-          return { ...u, accessStatus: 'bloqueado' };
-        }
-        return u;
-      })
+      prev.map((u) => (u.id === userId ? { ...u, accessStatus: 'bloqueado' } : u))
     );
+    if (targetUser) {
+      if (res?.queued) {
+        showNotification(`Suspensão de ${targetUser.name} guardada localmente para sincronização automática.`);
+      } else {
+        showNotification(`Acesso de ${targetUser.name} recusado ou suspenso.`);
+      }
+    }
   };
 
-  const handleApproveAllPending = () => {
-    setRegisteredUsers((prev) =>
-      prev.map((u) => {
-        if (u.accessStatus === 'pendente') {
-          if (onApproveUser) onApproveUser(u.id);
-          return { ...u, accessStatus: 'aprovado' };
+  const handleApproveAllPending = async () => {
+    const pendingIds = registeredUsers
+      .filter((u) => u.accessStatus === 'pendente')
+      .map((u) => u.id);
+    if (pendingIds.length === 0) return;
+
+    let anyQueued = false;
+    if (onApproveAllPending) {
+      const res = await onApproveAllPending(pendingIds);
+      if (res && !res.ok && !res.queued) {
+        showNotification(`Erro ao aprovar todos os cadastros: ${res.error || 'Verifica o PIN do Gestor.'}`);
+        return;
+      }
+      if (res?.queued) anyQueued = true;
+    } else if (onApproveUser) {
+      const approvedIds: string[] = [];
+      let failedRes: CloudSyncResult | undefined;
+      for (const id of pendingIds) {
+        const res = await onApproveUser(id);
+        if (res && !res.ok && !res.queued) {
+          failedRes = res;
+          break;
         }
-        return u;
-      })
+        if (res?.queued) anyQueued = true;
+        approvedIds.push(id);
+      }
+      if (failedRes) {
+        if (approvedIds.length > 0) {
+          const approvedSet = new Set(approvedIds);
+          setRegisteredUsers((prev) =>
+            prev.map((u) => (approvedSet.has(u.id) ? { ...u, accessStatus: 'aprovado' } : u))
+          );
+        }
+        showNotification(`Erro ao aprovar cadastros na cloud: ${failedRes.error || 'Verifica o PIN do Gestor.'}`);
+        return;
+      }
+    }
+
+    const pendingSet = new Set(pendingIds);
+    setRegisteredUsers((prev) =>
+      prev.map((u) => (pendingSet.has(u.id) ? { ...u, accessStatus: 'aprovado' } : u))
     );
-    showNotification('Todos os novos cadastros foram aprovados com sucesso! ✅');
+    if (anyQueued) {
+      showNotification('Aprovação em lote guardada localmente para sincronização automática.');
+    } else {
+      showNotification('Todos os novos cadastros foram aprovados com sucesso! ✅');
+    }
   };
 
   // ---------------------------------------------------------------------------
@@ -1009,10 +1198,26 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => setShowAddUserModal(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#9a5b32] hover:bg-[#834c26] text-white font-bold text-xs rounded-lg cursor-pointer shadow-xs ${
+                onClick={() => {
+                  setWhatsAppRawText('');
+                  setParsedName('');
+                  setParsedPhone('');
+                  setParsedEmail('');
+                  setShowImportWhatsAppModal(true);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg cursor-pointer shadow-xs transition-colors ${
                   !onRefreshCloudUsers ? 'ml-auto' : ''
                 }`}
+                title="Colar mensagem que recebeu no WhatsApp para registar e aprovar imediatamente"
+              >
+                <Phone className="w-3.5 h-3.5" />
+                <span>📲 Importar do WhatsApp</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowAddUserModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#9a5b32] hover:bg-[#834c26] text-white font-bold text-xs rounded-lg cursor-pointer shadow-xs"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>+ Inscrever Utilizador</span>
@@ -1929,6 +2134,176 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* MODAL: IMPORTAR INSCRIÇÃO DO WHATSAPP (939 210 794)                  */}
+      {/* ===================================================================== */}
+      {showImportWhatsAppModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-[#e5dfd3] space-y-5 my-8">
+            <div className="flex items-center justify-between pb-4 border-b border-[#e5dfd3]">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Phone className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-xl text-[#1e2420]">
+                    Importar Registo do WhatsApp
+                  </h3>
+                  <p className="text-xs text-[#5c645e]">
+                    Cole o texto recebido no seu WhatsApp (+351 939 210 794)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowImportWhatsAppModal(false)}
+                className="p-2 text-[#5c645e] hover:text-[#1e2420] rounded-xl cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-emerald-950 flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <span>
+                <strong>Deteção Inteligente:</strong> Ao colar a mensagem, o sistema extrai automaticamente o <strong>Nome</strong>, <strong>Função</strong>, <strong>Telemóvel</strong> e <strong>Região</strong>.
+              </span>
+            </div>
+
+            <div className="space-y-4 text-xs sm:text-sm">
+              <div>
+                <label className="block font-bold text-[#1e2420] mb-1.5">
+                  1. Cole aqui o texto da mensagem do WhatsApp:
+                </label>
+                <textarea
+                  rows={4}
+                  placeholder={`Exemplo de mensagem:\nOlá! Acabei de submeter o meu cadastro na EquiFlow como Tratador / Groom.\n👤 Nome: João Silva\n📱 Telemóvel: +351 912 345 678\n📍 Região: Lisboa & Tejo\n✉️ Email: joao@exemplo.pt`}
+                  value={whatsAppRawText}
+                  onChange={(e) => handleParseWhatsAppText(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9] focus:outline-none focus:border-emerald-600 font-mono text-xs"
+                />
+              </div>
+
+              <div className="p-4 bg-[#f9f7f2] rounded-2xl border border-[#e5dfd3] space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[#1e2420] text-xs uppercase tracking-wider">
+                    2. Dados Detetados (pode ajustar antes de guardar):
+                  </span>
+                  {parsedName && (
+                    <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                      ✓ Pronto a Adicionar
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-[#5c645e] mb-1 text-xs">
+                      Nome Completo *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Nome do utilizador"
+                      value={parsedName}
+                      onChange={(e) => setParsedName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white focus:outline-none focus:border-emerald-600 font-medium text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[#5c645e] mb-1 text-xs">
+                      Função / Perfil *
+                    </label>
+                    <select
+                      value={parsedRole}
+                      onChange={(e) => setParsedRole(e.target.value as any)}
+                      className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white focus:outline-none focus:border-emerald-600 font-medium text-xs cursor-pointer"
+                    >
+                      <option value="Groom">Groom / Tratador</option>
+                      <option value="Cavaleiro">Cavaleiro / Proprietário</option>
+                      <option value="Ferrador">Ferrador</option>
+                      <option value="Veterinário">Veterinário</option>
+                      <option value="Centro Hípico">Centro Hípico</option>
+                      <option value="Transportador">Transportador</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-[#5c645e] mb-1 text-xs">
+                      Telemóvel / WhatsApp
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="+351 912 345 678"
+                      value={parsedPhone}
+                      onChange={(e) => setParsedPhone(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white focus:outline-none focus:border-emerald-600 font-medium text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[#5c645e] mb-1 text-xs">
+                      Região
+                    </label>
+                    <select
+                      value={parsedRegion}
+                      onChange={(e) => setParsedRegion(e.target.value as Region)}
+                      className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white focus:outline-none focus:border-emerald-600 font-medium text-xs cursor-pointer"
+                    >
+                      {REGIONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#5c645e] mb-1 text-xs">
+                    Email (opcional)
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="email@exemplo.pt"
+                    value={parsedEmail}
+                    onChange={(e) => setParsedEmail(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white focus:outline-none focus:border-emerald-600 font-medium text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-[#e5dfd3]">
+                <button
+                  type="button"
+                  onClick={() => setShowImportWhatsAppModal(false)}
+                  className="px-4 py-2.5 rounded-xl border border-[#e5dfd3] text-[#5c645e] hover:bg-[#f9f7f2] font-semibold text-xs cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleConfirmImportWhatsApp(false)}
+                  className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer shadow-xs"
+                >
+                  ⏳ Guardar como Pendente
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleConfirmImportWhatsApp(true)}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer shadow-md inline-flex items-center justify-center gap-1.5"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>✅ Guardar & APROVAR Acesso</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

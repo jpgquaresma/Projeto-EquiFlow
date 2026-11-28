@@ -8,7 +8,8 @@
     "city": "Lisboa",
     "region": "Lisboa & Tejo",
     "accessStatus": "aprovado",
-    "registeredAt": "Agora mesmo"
+    "registeredAt": "Agora mesmo",
+    "createdAtIso": "2026-11-15T12:00:00.000Z"
   },
   {
     "id": "usr-pending-1",
@@ -26,6 +27,7 @@
     "experienceVerified": true,
     "isVip": false,
     "registeredAt": "Hoje (Há 10 min)",
+    "createdAtIso": "2026-11-14T10:00:00.000Z",
     "accessStatus": "aprovado",
     "notes": "Tratadora com experiência em concurso. Disponível sex, sáb e dom.",
     "availableDays": [
@@ -51,6 +53,7 @@
     "experienceVerified": false,
     "isVip": true,
     "registeredAt": "Há 1 dia",
+    "createdAtIso": "2026-11-12T10:00:00.000Z",
     "accessStatus": "aprovado",
     "notes": "Inscrição Fundador VIP • 3 cavalos registados"
   },
@@ -70,6 +73,7 @@
     "experienceVerified": true,
     "isVip": true,
     "registeredAt": "Há 3 dias",
+    "createdAtIso": "2026-11-05T10:00:00.000Z",
     "accessStatus": "aprovado",
     "notes": "Membro da Ordem dos Médicos Veterinários verificado"
   }

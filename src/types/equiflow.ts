@@ -107,6 +107,8 @@ export interface RegisteredUser {
   experienceVerified: boolean;
   isVip: boolean;
   registeredAt: string;
+  createdAtIso?: string;
+  updatedAtIso?: string;
   horsesCount?: number;
   accessStatus: UserAccessStatus;
   notes?: string;

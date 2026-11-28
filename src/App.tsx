@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useCallback } from 'react';
+import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import {
   Search,
   LayoutGrid,
@@ -71,9 +71,13 @@ import { AccessGateView } from './components/AccessGateView';
 import { GroomJobBoardView } from './components/GroomJobBoardView';
 import { RegistrationModal } from './components/RegistrationModal';
 import {
+  batchUpdateRegistrationStatusInCloud,
   fetchRegistrationsFromCloud,
+  flushPendingSyncQueue,
   saveRegistrationToCloud,
   updateRegistrationStatusInCloud,
+  type CloudFetchResult,
+  type CloudSyncResult,
 } from './services/cloudRegistrations';
 import { LoginModal } from './components/LoginModal';
 import { InstagramBioPageView } from './components/InstagramBioPageView';
@@ -225,38 +229,6 @@ export function App() {
     }
   }, [registeredUsers]);
 
-  // Synchronize registrations with Global Cloud Vault
-  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
-  const refreshCloudUsers = useCallback(async () => {
-    setIsSyncingCloud(true);
-    try {
-      const users = await fetchRegistrationsFromCloud(INITIAL_REGISTERED_USERS);
-      if (users && users.length > 0) {
-        setRegisteredUsers(users);
-      }
-    } catch (err) {
-      console.warn('[EquiFlow App] Erro ao sincronizar registos na cloud:', err);
-    } finally {
-      setIsSyncingCloud(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refreshCloudUsers();
-    // Refresh when user returns to window (throttled)
-    let lastSync = Date.now();
-    const handleFocus = () => {
-      if (Date.now() - lastSync > 60000) {
-        lastSync = Date.now();
-        refreshCloudUsers();
-      }
-    };
-    window.addEventListener('focus', handleFocus);
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, [refreshCloudUsers]);
-
   const [pendingUser, setPendingUser] = useState<RegisteredUser | null>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('equiflow_pending_user');
@@ -280,6 +252,10 @@ export function App() {
   }, [pendingUser]);
 
   const [showRegistrationSuccessModal, setShowRegistrationSuccessModal] = useState(false);
+  const [registrationSyncState, setRegistrationSyncState] = useState<{
+    status: 'synced' | 'queued' | 'error';
+    error?: string;
+  } | null>(null);
 
   const initialTab: ActiveTab =
     typeof window !== 'undefined' && (window.location.search.includes('instagram') || window.location.search.includes('bio'))
@@ -288,6 +264,105 @@ export function App() {
       ? 'admin'
       : 'discover';
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
+
+  const pendingUserRef = useRef<RegisteredUser | null>(null);
+  const userSessionRef = useRef<UserSession | null>(null);
+  const showSuccessModalRef = useRef<boolean>(false);
+  useEffect(() => {
+    pendingUserRef.current = pendingUser;
+  }, [pendingUser]);
+  useEffect(() => {
+    userSessionRef.current = userSession;
+  }, [userSession]);
+  useEffect(() => {
+    showSuccessModalRef.current = showRegistrationSuccessModal;
+  }, [showRegistrationSuccessModal]);
+
+  // Synchronize registrations with Global Cloud API
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const refreshCloudUsers = useCallback(async (): Promise<CloudFetchResult> => {
+    setIsSyncingCloud(true);
+    try {
+      const result = await fetchRegistrationsFromCloud(INITIAL_REGISTERED_USERS);
+      if (result.ok || result.users.length > 0) {
+        setRegisteredUsers(result.users);
+      }
+
+      const currentPending = pendingUserRef.current;
+      if (currentPending && currentPending.accessStatus === 'pendente' && result.users.length > 0) {
+        const emailNorm = currentPending.email?.trim().toLowerCase() || '';
+        const refreshed = result.users.find(
+          (u) =>
+            u.id === currentPending.id ||
+            (emailNorm !== '' && u.email?.trim().toLowerCase() === emailNorm)
+        );
+        if (
+          refreshed?.accessStatus === 'aprovado' &&
+          userSessionRef.current?.role === 'visitante' &&
+          !showSuccessModalRef.current
+        ) {
+          const nextSession: UserSession = {
+            id: refreshed.id,
+            name: refreshed.name,
+            role: refreshed.role === 'Cavaleiro' ? 'cavaleiro' : 'tratador',
+            category:
+              refreshed.role === 'Groom'
+                ? 'Groom / Tratador'
+                : refreshed.role === 'Ferrador'
+                ? 'Ferrador'
+                : refreshed.role === 'Veterinário'
+                ? 'Veterinário / Emergência'
+                : undefined,
+            email: refreshed.email,
+            isVip: refreshed.isVip,
+            accessStatus: 'aprovado',
+          };
+          setUserSession(nextSession);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
+          }
+          setActiveTab(nextSession.role === 'tratador' ? 'groom-jobs' : 'discover');
+          setPendingUser(null);
+        } else if (refreshed?.accessStatus === 'bloqueado') {
+          setPendingUser(refreshed);
+        }
+      }
+
+      return result;
+    } catch (err) {
+      console.warn('[EquiFlow App] Erro ao sincronizar registos na cloud:', err);
+      return {
+        ok: false,
+        users: [],
+        error: err instanceof Error ? err.message : 'Erro ao sincronizar',
+      };
+    } finally {
+      setIsSyncingCloud(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    flushPendingSyncQueue().then(() => refreshCloudUsers());
+
+    let lastSync = Date.now();
+    const handleFocus = () => {
+      if (Date.now() - lastSync > 60000) {
+        lastSync = Date.now();
+        refreshCloudUsers();
+      }
+    };
+    const handleOnline = async () => {
+      await flushPendingSyncQueue();
+      await refreshCloudUsers();
+    };
+
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [refreshCloudUsers]);
   const [professionals, setProfessionals] = useState<Professional[]>(PROFESSIONALS);
   const [competitions, setCompetitions] = useState<Competition[]>(COMPETITIONS);
   const [requests, setRequests] = useState<OpenRequest[]>(INITIAL_REQUESTS);
@@ -599,7 +674,7 @@ export function App() {
     showToast('Perfil profissional atualizado com sucesso.');
   };
 
-  const handleRegisterRider = (rider: RiderProfile) => {
+  const handleRegisterRider = async (rider: RiderProfile) => {
     const newUser: RegisteredUser = {
       id: `usr-rider-${Date.now()}`,
       name: rider.name,
@@ -616,20 +691,36 @@ export function App() {
       experienceVerified: false,
       isVip: false,
       registeredAt: 'Hoje (Recém-registado)',
+      createdAtIso: new Date().toISOString(),
       horsesCount: rider.horsesCount,
       accessStatus: 'pendente',
       notes: 'Novo registo de cavaleiro a aguardar aprovação',
     };
 
-    setRegisteredUsers((prev) => [newUser, ...prev]);
-    saveRegistrationToCloud(newUser);
-    setPendingUser(newUser);
+    const syncRes = await saveRegistrationToCloud(newUser);
+    if (!syncRes.ok && !syncRes.queued) {
+      setRegistrationSyncState({ status: 'error', error: syncRes.error });
+      showToast(`Erro ao submeter registo na cloud: ${syncRes.error || 'Verifica os dados e tenta novamente.'}`);
+      return;
+    }
+    const savedUser = syncRes.data || newUser;
+    setRegisteredUsers((prev) => [savedUser, ...prev.filter((u) => u.id !== savedUser.id)]);
+    setRegistrationSyncState(
+      syncRes.ok
+        ? { status: 'synced' }
+        : { status: 'queued', error: syncRes.error }
+    );
+    setPendingUser(savedUser);
     setShowRegisterModal(false);
     setShowRegistrationSuccessModal(true);
-    showToast(`Registo submetido com sucesso! O teu acesso aguarda validação do Gestor.`);
+    if (syncRes.ok) {
+      showToast(`Registo submetido com sucesso! O teu acesso aguarda validação do Gestor.`);
+    } else {
+      showToast(`Registo guardado localmente — será sincronizado automaticamente assim que houver ligação.`);
+    }
   };
 
-  const handleRegisterPro = (pro: Professional) => {
+  const handleRegisterPro = async (pro: Professional) => {
     const groomAvail =
       pro.availabilityDays
         ?.filter((d) => d.available)
@@ -657,6 +748,7 @@ export function App() {
       experienceVerified: false,
       isVip: false,
       registeredAt: 'Hoje (Recém-registado)',
+      createdAtIso: new Date().toISOString(),
       accessStatus: 'pendente',
       notes:
         pro.category === 'Groom / Tratador'
@@ -664,13 +756,28 @@ export function App() {
           : `Novo registo de ${pro.category} a aguardar aprovação`,
     };
 
+    const syncRes = await saveRegistrationToCloud(newUser);
+    if (!syncRes.ok && !syncRes.queued) {
+      setRegistrationSyncState({ status: 'error', error: syncRes.error });
+      showToast(`Erro ao submeter registo na cloud: ${syncRes.error || 'Verifica os dados e tenta novamente.'}`);
+      return;
+    }
+    const savedUser = syncRes.data || newUser;
     setProfessionals((prev) => [pro, ...prev]);
-    setRegisteredUsers((prev) => [newUser, ...prev]);
-    saveRegistrationToCloud(newUser);
-    setPendingUser(newUser);
+    setRegisteredUsers((prev) => [savedUser, ...prev.filter((u) => u.id !== savedUser.id)]);
+    setRegistrationSyncState(
+      syncRes.ok
+        ? { status: 'synced' }
+        : { status: 'queued', error: syncRes.error }
+    );
+    setPendingUser(savedUser);
     setShowRegisterModal(false);
     setShowRegistrationSuccessModal(true);
-    showToast(`Registo submetido com sucesso! O teu perfil de ${pro.category} aguarda validação do Gestor.`);
+    if (syncRes.ok) {
+      showToast(`Registo submetido com sucesso! O teu perfil de ${pro.category} aguarda validação do Gestor.`);
+    } else {
+      showToast(`Registo guardado localmente — será sincronizado automaticamente assim que houver ligação.`);
+    }
   };
 
   const handleLogin = (session: UserSession) => {
@@ -688,26 +795,105 @@ export function App() {
     showToast(`Sessão iniciada como ${session.name}!`);
   };
 
-  const handleApproveUser = (userId: string) => {
+  useEffect(() => {
+    if (activeTab !== 'admin' && pendingUser?.accessStatus !== 'pendente') return;
+    const intervalId = window.setInterval(() => {
+      refreshCloudUsers();
+    }, 15000);
+    return () => window.clearInterval(intervalId);
+  }, [activeTab, pendingUser?.accessStatus, refreshCloudUsers]);
+
+  const handleApproveUser = async (userId: string): Promise<CloudSyncResult<RegisteredUser[]>> => {
+    const res = await updateRegistrationStatusInCloud(userId, 'aprovado');
+    if (!res.ok && !res.queued) {
+      showToast(`Erro ao aprovar utilizador na cloud: ${res.error || 'Verifica o PIN do Gestor.'}`);
+      return res;
+    }
     setRegisteredUsers((prev) =>
       prev.map((u) => (u.id === userId ? { ...u, accessStatus: 'aprovado' } : u))
     );
-    updateRegistrationStatusInCloud(userId, 'aprovado');
     if (pendingUser && pendingUser.id === userId) {
       setPendingUser((prev) => (prev ? { ...prev, accessStatus: 'aprovado' } : null));
     }
-    showToast('Utilizador aprovado com sucesso! Já tem acesso libertado à plataforma.');
+    if (res.queued) {
+      showToast('Aprovação guardada localmente para sincronização automática.');
+    } else {
+      showToast('Utilizador aprovado com sucesso! Já tem acesso libertado à plataforma.');
+    }
+    return res;
   };
 
-  const handleRejectUser = (userId: string) => {
+  const handleRejectUser = async (userId: string): Promise<CloudSyncResult<RegisteredUser[]>> => {
+    const res = await updateRegistrationStatusInCloud(userId, 'bloqueado');
+    if (!res.ok && !res.queued) {
+      showToast(`Erro ao atualizar utilizador na cloud: ${res.error || 'Verifica o PIN do Gestor.'}`);
+      return res;
+    }
     setRegisteredUsers((prev) =>
       prev.map((u) => (u.id === userId ? { ...u, accessStatus: 'bloqueado' } : u))
     );
-    updateRegistrationStatusInCloud(userId, 'bloqueado');
-    showToast('Acesso do utilizador recusado ou bloqueado.');
+    if (res.queued) {
+      showToast('Recusa guardada localmente para sincronização automática.');
+    } else {
+      showToast('Acesso do utilizador recusado ou bloqueado.');
+    }
+    return res;
   };
 
-  const handleDirectRegisterLead = (lead: {
+  const handleApproveAllPending = async (userIds: string[]): Promise<CloudSyncResult<RegisteredUser[]>> => {
+    const res = await batchUpdateRegistrationStatusInCloud(userIds, 'aprovado');
+    if (!res.ok && !res.queued) {
+      showToast(`Erro ao aprovar todos na cloud: ${res.error || 'Verifica o PIN do Gestor.'}`);
+      return res;
+    }
+    const idSet = new Set(userIds);
+    setRegisteredUsers((prev) =>
+      prev.map((u) => (idSet.has(u.id) ? { ...u, accessStatus: 'aprovado' } : u))
+    );
+    if (pendingUser && idSet.has(pendingUser.id)) {
+      setPendingUser((prev) => (prev ? { ...prev, accessStatus: 'aprovado' } : null));
+    }
+    if (res.queued) {
+      showToast('Aprovação em lote guardada localmente para sincronização automática.');
+    } else {
+      showToast('Todos os novos cadastros foram aprovados com sucesso!');
+    }
+    return res;
+  };
+
+  const handleAddUserFromAdmin = async (newUser: RegisteredUser): Promise<CloudSyncResult<RegisteredUser>> => {
+    const emailNorm = newUser.email?.trim().toLowerCase() || '';
+    const userWithIso: RegisteredUser = {
+      ...newUser,
+      createdAtIso: newUser.createdAtIso || new Date().toISOString(),
+    };
+    const adminPin =
+      typeof window !== 'undefined'
+        ? sessionStorage.getItem('equiflow_admin_pin') || undefined
+        : undefined;
+    const res = await saveRegistrationToCloud(userWithIso, adminPin);
+    if (!res.ok && !res.queued) {
+      showToast(`Erro ao adicionar utilizador na cloud: ${res.error || 'Verifica os dados ou o PIN do Gestor.'}`);
+      return res;
+    }
+    const savedUser = res.data || userWithIso;
+    setRegisteredUsers((prev) => {
+      const filtered = prev.filter(
+        (u) =>
+          u.id !== savedUser.id &&
+          !(emailNorm !== '' && u.email?.trim().toLowerCase() === emailNorm)
+      );
+      return [savedUser, ...filtered];
+    });
+    if (res.ok) {
+      showToast(`Utilizador ${savedUser.name} adicionado e sincronizado com a cloud!`);
+    } else {
+      showToast(`Utilizador ${savedUser.name} guardado localmente para sincronização automática.`);
+    }
+    return res;
+  };
+
+  const handleDirectRegisterLead = async (lead: {
     name: string;
     phone: string;
     email: string;
@@ -715,7 +901,7 @@ export function App() {
     region: string;
     city: string;
     notes?: string;
-  }) => {
+  }): Promise<CloudSyncResult<RegisteredUser>> => {
     const newUser: RegisteredUser = {
       id: `usr-insta-${Date.now()}`,
       name: lead.name,
@@ -732,13 +918,24 @@ export function App() {
       experienceVerified: false,
       isVip: false,
       registeredAt: 'Hoje (via Instagram)',
+      createdAtIso: new Date().toISOString(),
       accessStatus: 'pendente',
       notes: lead.notes || 'Inscrição efetuada na Bio do Instagram',
     };
 
-    setRegisteredUsers((prev) => [newUser, ...prev]);
-    saveRegistrationToCloud(newUser);
-    showToast(`Novo registo de ${lead.name} recebido via Instagram!`);
+    const syncRes = await saveRegistrationToCloud(newUser);
+    if (!syncRes.ok && !syncRes.queued) {
+      showToast(`Erro ao sincronizar registo de ${lead.name}: ${syncRes.error || 'Dados inválidos'}`);
+      return syncRes;
+    }
+    const savedUser = syncRes.data || newUser;
+    setRegisteredUsers((prev) => [savedUser, ...prev.filter((u) => u.id !== savedUser.id)]);
+    if (syncRes.ok) {
+      showToast(`Novo registo de ${lead.name} recebido via Instagram!`);
+    } else {
+      showToast(`Registo de ${lead.name} guardado localmente para sincronização automática.`);
+    }
+    return syncRes;
   };
 
   // EquiFlow Team Handlers
@@ -1091,22 +1288,46 @@ export function App() {
             onOpenRegister={() => setShowRegisterModal(true)}
             onOpenLogin={() => setShowLoginModal(true)}
             pendingUser={pendingUser}
-            onCheckPendingStatus={() => {
+            onCheckPendingStatus={async () => {
               if (pendingUser) {
-                const refreshed = registeredUsers.find((u) => u.id === pendingUser.id);
+                const cloudRes = await refreshCloudUsers();
+                const sourceUsers = cloudRes.users.length > 0 || cloudRes.ok ? cloudRes.users : registeredUsers;
+                const emailNorm = pendingUser.email?.trim().toLowerCase() || '';
+                const refreshed = sourceUsers.find(
+                  (u) => u.id === pendingUser.id || (emailNorm !== '' && u.email?.trim().toLowerCase() === emailNorm)
+                );
+                if (!cloudRes.ok && !refreshed) {
+                  showToast('Não foi possível contactar o servidor de registos. Tenta novamente em instantes.');
+                  return;
+                }
                 if (refreshed?.accessStatus === 'aprovado') {
-                  handleLogin({
-                    id: refreshed.id,
-                    name: refreshed.name,
-                    role: refreshed.role === 'Cavaleiro' ? 'cavaleiro' : 'tratador',
-                    category: refreshed.role === 'Groom' ? 'Groom / Tratador' : refreshed.role === 'Ferrador' ? 'Ferrador' : refreshed.role === 'Veterinário' ? 'Veterinário / Emergência' : undefined,
-                    email: refreshed.email,
-                    isVip: refreshed.isVip,
-                    accessStatus: 'aprovado',
-                  });
+                  if (userSessionRef.current?.role === 'visitante') {
+                    const nextSession: UserSession = {
+                      id: refreshed.id,
+                      name: refreshed.name,
+                      role: refreshed.role === 'Cavaleiro' ? 'cavaleiro' : 'tratador',
+                      category:
+                        refreshed.role === 'Groom'
+                          ? 'Groom / Tratador'
+                          : refreshed.role === 'Ferrador'
+                          ? 'Ferrador'
+                          : refreshed.role === 'Veterinário'
+                          ? 'Veterinário / Emergência'
+                          : undefined,
+                      email: refreshed.email,
+                      isVip: refreshed.isVip,
+                      accessStatus: 'aprovado',
+                    };
+                    setUserSession(nextSession);
+                    if (typeof window !== 'undefined') {
+                      localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
+                    }
+                    setActiveTab(nextSession.role === 'tratador' ? 'groom-jobs' : 'discover');
+                  }
                   setPendingUser(null);
                   showToast(`Parabéns ${refreshed.name}! O teu acesso foi aprovado pelo Gestor.`);
                 } else if (refreshed?.accessStatus === 'bloqueado') {
+                  setPendingUser(refreshed);
                   showToast('O acesso a este registo foi recusado pela administração.');
                 } else {
                   showToast('O teu cadastro continua em análise pelo Gestor da EquiFlow. Aguarda aprovação.');
@@ -1229,6 +1450,8 @@ export function App() {
             isSyncingCloud={isSyncingCloud}
             onApproveUser={handleApproveUser}
             onRejectUser={handleRejectUser}
+            onAddUser={handleAddUserFromAdmin}
+            onApproveAllPending={handleApproveAllPending}
             onCreateCompetition={handleCreateCompetition}
             onUpdateCompetition={handleUpdateCompetition}
             onDeleteCompetition={handleDeleteCompetition}
@@ -1695,9 +1918,19 @@ export function App() {
               </div>
             </div>
 
-            <p className="text-xs text-[#5c645e]">
-              Enviámos uma notificação automática para o Gestor. Podes também <strong>comprovar o registo de imediato via WhatsApp</strong> para validação prioritária.
-            </p>
+            {registrationSyncState?.status === 'queued' ? (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                ⏳ Guardado localmente em fila de sincronização automática (sem ligação ao servidor). Envia também o comprovativo via WhatsApp para validação prioritária.
+              </p>
+            ) : registrationSyncState?.status === 'error' ? (
+              <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                ⚠️ Não foi possível confirmar na cloud ({registrationSyncState.error || 'erro de rede'}). Envia o comprovativo via WhatsApp para garantir o teu registo.
+              </p>
+            ) : (
+              <p className="text-xs text-[#5c645e]">
+                Registo guardado na cloud e notificação enviada para o Gestor. Podes também <strong>comprovar o registo de imediato via WhatsApp</strong> para validação prioritária.
+              </p>
+            )}
 
             <div className="space-y-2 pt-1">
               <a

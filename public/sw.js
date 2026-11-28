@@ -1,4 +1,4 @@
-const CACHE_NAME = 'equiflow-pwa-v1';
+const CACHE_NAME = 'equiflow-pwa-v2';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -26,6 +26,7 @@ self.addEventListener('activate', (event) => {
           if (key !== CACHE_NAME) {
             return caches.delete(key);
           }
+          return undefined;
         })
       );
     })
@@ -39,11 +40,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const url = new URL(event.request.url);
+  // Never cache cross-origin URLs or any /api/* routes
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+    return;
+  }
+
   // Handle SPA navigation requests
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(() => {
-        return caches.match('/index.html') || caches.match('/');
+        return caches.match('/index.html').then((r) => r || caches.match('/'));
       })
     );
     return;

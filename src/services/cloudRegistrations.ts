@@ -1,127 +1,661 @@
 import type { RegisteredUser, UserAccessStatus } from '../types/equiflow';
 
 const LOCAL_STORAGE_KEY = 'equiflow_registered_users';
+const PENDING_SYNC_KEY = 'equiflow_pending_sync';
+const CLOUD_INITIALIZED_KEY = 'equiflow_cloud_initialized';
+const ADMIN_PIN_STORAGE_KEY = 'equiflow_admin_pin';
+const API_BASE = '/api/registrations';
+
+export interface CloudSyncResult<T = unknown> {
+  ok: boolean;
+  synced: boolean;
+  queued?: boolean;
+  status?: number;
+  data?: T;
+  error?: string;
+}
+
+export interface CloudFetchResult {
+  ok: boolean;
+  users: RegisteredUser[];
+  initialized?: boolean;
+  error?: string;
+}
+
+interface PendingSyncItem {
+  id: string;
+  op: 'upsert' | 'status' | 'batch_status' | 'delete';
+  payload: unknown;
+  createdAtIso: string;
+  nonce?: string;
+}
+
+function getPendingItemKey(item: PendingSyncItem): string {
+  return `${item.op}::${item.id}::${item.createdAtIso}::${item.nonce || ''}`;
+}
+
+function normalizeEmail(email?: string): string {
+  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+}
+
+function sortUsersNewestFirst(users: RegisteredUser[]): RegisteredUser[] {
+  return [...users].sort((a, b) => {
+    const timeA = Date.parse(a.createdAtIso || '') || 0;
+    const timeB = Date.parse(b.createdAtIso || '') || 0;
+    return timeB - timeA;
+  });
+}
+
+function upsertInList(list: RegisteredUser[], user: RegisteredUser): RegisteredUser[] {
+  const emailNorm = normalizeEmail(user.email);
+  const filtered = list.filter(
+    (u) => u.id !== user.id && !(emailNorm !== '' && normalizeEmail(u.email) === emailNorm)
+  );
+  return sortUsersNewestFirst([user, ...filtered]);
+}
+
+function readLocalUsers(): RegisteredUser[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (!saved) return [];
+    const parsed = JSON.parse(saved);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalUsers(users: RegisteredUser[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(sortUsersNewestFirst(users)));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function readPendingQueue(): PendingSyncItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const saved = localStorage.getItem(PENDING_SYNC_KEY);
+    if (!saved) return [];
+    const parsed = JSON.parse(saved);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingQueue(items: PendingSyncItem[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (items.length === 0) {
+      localStorage.removeItem(PENDING_SYNC_KEY);
+    } else {
+      localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(items));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function enqueuePendingItem(item: PendingSyncItem): void {
+  const itemWithNonce: PendingSyncItem = {
+    ...item,
+    nonce: item.nonce || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  };
+  const queue = readPendingQueue();
+  const filtered =
+    itemWithNonce.op === 'upsert' || itemWithNonce.op === 'delete'
+      ? queue.filter((q) => !(q.op === itemWithNonce.op && q.id === itemWithNonce.id))
+      : queue;
+  writePendingQueue([...filtered, itemWithNonce]);
+}
+
+function getAdminPinHeader(explicitPin?: string): string {
+  if (typeof explicitPin === 'string' && explicitPin.trim()) {
+    return explicitPin.trim();
+  }
+  if (typeof window !== 'undefined') {
+    return sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || '';
+  }
+  return '';
+}
+
+async function parseErrorMessage(res: Response): Promise<string> {
+  try {
+    const data = await res.json();
+    if (data && typeof data.error === 'string' && data.error) {
+      return data.error;
+    }
+  } catch {
+    // ignore parse failure
+  }
+  return `Erro HTTP ${res.status}`;
+}
+
+function applyPendingQueueOverlay(baseUsers: RegisteredUser[]): RegisteredUser[] {
+  const queue = readPendingQueue();
+  if (queue.length === 0) return sortUsersNewestFirst(baseUsers);
+
+  let current = [...baseUsers];
+  for (const item of queue) {
+    if (item.op === 'upsert') {
+      current = upsertInList(current, item.payload as RegisteredUser);
+    } else if (item.op === 'status') {
+      const { userId, accessStatus } = item.payload as {
+        userId: string;
+        accessStatus: UserAccessStatus;
+      };
+      current = current.map((u) => (u.id === userId ? { ...u, accessStatus } : u));
+    } else if (item.op === 'batch_status') {
+      const { userIds, accessStatus } = item.payload as {
+        userIds: string[];
+        accessStatus: UserAccessStatus;
+      };
+      const idSet = new Set(userIds);
+      current = current.map((u) => (idSet.has(u.id) ? { ...u, accessStatus } : u));
+    } else if (item.op === 'delete') {
+      current = current.filter((u) => u.id !== item.id);
+    }
+  }
+  return sortUsersNewestFirst(current);
+}
+
+let inFlightFlushPromise: Promise<{ flushed: number; remaining: number; error?: string }> | null =
+  null;
 
 /**
- * Fetch registrations from the live backend server or cloud vault
- * so the Administrator immediately sees all registrations.
+ * Flush queued offline registration mutations sequentially with single-flight lock
+ * and live-queue reconciliation.
  */
-export async function fetchRegistrationsFromCloud(initialFallback: RegisteredUser[] = []): Promise<RegisteredUser[]> {
-  let serverUsers: RegisteredUser[] | null = null;
+export async function flushPendingSyncQueue(
+  adminPin?: string
+): Promise<{ flushed: number; remaining: number; error?: string }> {
+  if (inFlightFlushPromise) {
+    const currentResult = await inFlightFlushPromise;
+    const explicitPin = typeof adminPin === 'string' && adminPin.trim() ? adminPin.trim() : '';
+    if (!explicitPin || readPendingQueue().length === 0) {
+      return currentResult;
+    }
+  }
 
-  // 1. Try Live Server API (/api/registrations)
+  const runFlush = async (): Promise<{ flushed: number; remaining: number; error?: string }> => {
+    const snapshot = readPendingQueue();
+    if (snapshot.length === 0) {
+      return { flushed: 0, remaining: 0 };
+    }
+
+    let flushed = 0;
+    let lastError: string | undefined;
+    const settledKeys = new Set<string>();
+
+    try {
+      for (let i = 0; i < snapshot.length; i += 1) {
+        const item = snapshot[i];
+        const pin = getAdminPinHeader(adminPin);
+
+        if (item.op !== 'upsert' && !pin) {
+          lastError =
+            lastError || 'PIN de administrador necessário para sincronizar ações pendentes';
+          continue;
+        }
+
+        try {
+          let res: Response;
+          if (item.op === 'upsert') {
+            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+            if (pin) headers['x-admin-pin'] = pin;
+            res = await fetch(API_BASE, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(item.payload),
+            });
+          } else if (item.op === 'status' || item.op === 'batch_status') {
+            res = await fetch(API_BASE, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-admin-pin': pin,
+              },
+              body: JSON.stringify(item.payload),
+            });
+          } else {
+            res = await fetch(`${API_BASE}?id=${encodeURIComponent(item.id)}`, {
+              method: 'DELETE',
+              headers: {
+                'x-admin-pin': pin,
+              },
+            });
+          }
+
+          if (res.ok) {
+            flushed += 1;
+            settledKeys.add(getPendingItemKey(item));
+            if (typeof window !== 'undefined') {
+              localStorage.setItem(CLOUD_INITIALIZED_KEY, 'true');
+            }
+            continue;
+          }
+
+          lastError = await parseErrorMessage(res);
+          if (res.status === 401 || res.status === 403) {
+            // Preserve auth-gated admin ops in queue until valid PIN is provided
+            continue;
+          }
+          if (res.status >= 400 && res.status < 500) {
+            // Drop permanent non-auth validation/not-found errors rather than retrying forever
+            settledKeys.add(getPendingItemKey(item));
+            continue;
+          }
+
+          break;
+        } catch (err) {
+          lastError = err instanceof Error ? err.message : 'Sem ligação ao servidor';
+          break;
+        }
+      }
+    } finally {
+      const liveQueue = readPendingQueue();
+      const reconciled = liveQueue.filter((q) => !settledKeys.has(getPendingItemKey(q)));
+      writePendingQueue(reconciled);
+    }
+
+    return { flushed, remaining: readPendingQueue().length, error: lastError };
+  };
+
+  const promise = runFlush();
+  inFlightFlushPromise = promise;
+  try {
+    return await promise;
+  } finally {
+    if (inFlightFlushPromise === promise) {
+      inFlightFlushPromise = null;
+    }
+  }
+}
+
+/**
+ * Authoritative fetch from /api/registrations.
+ */
+export async function fetchRegistrationsFromCloud(
+  initialFallback: RegisteredUser[] = []
+): Promise<CloudFetchResult> {
+  if (readPendingQueue().length > 0) {
+    await flushPendingSyncQueue();
+  }
+
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3000);
-    const res = await fetch('/api/registrations', { signal: controller.signal });
-    clearTimeout(timeout);
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        serverUsers = data;
-      }
-    }
-  } catch {
-    // server API not available or running in static-only mode
-  }
-
-  // 2. Read local cache
-  let localUsers: RegisteredUser[] = [];
-  if (typeof window !== 'undefined') {
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (saved) {
-      try {
-        localUsers = JSON.parse(saved);
-      } catch {}
-    }
-  }
-
-  // 3. Merge: server users + local users + initial fallback
-  const userMap = new Map<string, RegisteredUser>();
-
-  // Fallback
-  initialFallback.forEach((u) => userMap.set(u.id, u));
-  // Local cache
-  localUsers.forEach((u) => userMap.set(u.id, u));
-  // Server / Cloud entries (most authoritative)
-  if (serverUsers && serverUsers.length > 0) {
-    serverUsers.forEach((u) => userMap.set(u.id, u));
-  }
-
-  const merged = Array.from(userMap.values());
-
-  // Save back to local storage
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-  }
-
-  return merged;
-}
-
-/**
- * Save a new user registration to the live backend server and local storage
- * so it instantly appears in the Admin Dashboard.
- */
-export async function saveRegistrationToCloud(newUser: RegisteredUser): Promise<boolean> {
-  // 1. Instantly persist locally
-  if (typeof window !== 'undefined') {
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-    let current: RegisteredUser[] = [];
-    if (saved) {
-      try {
-        current = JSON.parse(saved);
-      } catch {}
-    }
-    const filtered = current.filter((u) => u.id !== newUser.id && u.email?.toLowerCase() !== newUser.email?.toLowerCase());
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([newUser, ...filtered]));
-  }
-
-  // 2. Dispatch to Live Server API (/api/registrations)
-  try {
-    const res = await fetch('/api/registrations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newUser),
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(API_BASE, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: {
+        'Cache-Control': 'no-cache',
+      },
+      signal: controller.signal,
     });
-    if (res.ok) {
-      return true;
-    }
-  } catch {
-    // server not reachable, local storage will handle it
-  }
+    clearTimeout(timeout);
 
-  return true;
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      throw new Error(await parseErrorMessage(res));
+    }
+
+    const data = await res.json();
+    if (!Array.isArray(data)) {
+      throw new Error('Resposta inválida do servidor de registos');
+    }
+
+    const initializedHeader = res.headers.get('x-equiflow-store-initialized');
+    const serverInitialized = initializedHeader === 'true' || data.length > 0;
+    const localInitialized =
+      typeof window !== 'undefined' && localStorage.getItem(CLOUD_INITIALIZED_KEY) === 'true';
+
+    if (serverInitialized && typeof window !== 'undefined') {
+      localStorage.setItem(CLOUD_INITIALIZED_KEY, 'true');
+    }
+
+    const shouldSeedMocks =
+      data.length === 0 && !serverInitialized && !localInitialized && initialFallback.length > 0;
+    const baseUsers: RegisteredUser[] = shouldSeedMocks ? initialFallback : data;
+    const merged = applyPendingQueueOverlay(baseUsers);
+
+    writeLocalUsers(merged);
+
+    return {
+      ok: true,
+      users: merged,
+      initialized: serverInitialized || localInitialized,
+    };
+  } catch (err) {
+    const localUsers = readLocalUsers();
+    const localInitialized =
+      typeof window !== 'undefined' && localStorage.getItem(CLOUD_INITIALIZED_KEY) === 'true';
+    const base =
+      localUsers.length > 0 || localInitialized ? localUsers : initialFallback;
+    const merged = applyPendingQueueOverlay(base);
+
+    return {
+      ok: false,
+      users: merged,
+      initialized: localInitialized,
+      error: err instanceof Error ? err.message : 'Erro ao sincronizar com a cloud',
+    };
+  }
 }
 
 /**
- * Update a user's access status (aprovado / pendente / bloqueado).
+ * Persist a registration via POST /api/registrations with strict await and offline queue fallback.
+ */
+export async function saveRegistrationToCloud(
+  newUser: RegisteredUser,
+  adminPin?: string
+): Promise<CloudSyncResult<RegisteredUser>> {
+  const userWithTimestamp: RegisteredUser = {
+    ...newUser,
+    createdAtIso: newUser.createdAtIso || new Date().toISOString(),
+  };
+
+  const pin = getAdminPinHeader(adminPin);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (pin) {
+    headers['x-admin-pin'] = pin;
+  }
+
+  try {
+    const res = await fetch(API_BASE, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(userWithTimestamp),
+    });
+
+    if (res.ok) {
+      const payload = await res.json().catch(() => null);
+      const savedUser: RegisteredUser =
+        payload && payload.user ? (payload.user as RegisteredUser) : userWithTimestamp;
+      writeLocalUsers(upsertInList(readLocalUsers(), savedUser));
+      writePendingQueue(
+        readPendingQueue().filter((q) => !(q.op === 'upsert' && q.id === savedUser.id))
+      );
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(CLOUD_INITIALIZED_KEY, 'true');
+      }
+      return {
+        ok: true,
+        synced: true,
+        status: res.status,
+        data: savedUser,
+      };
+    }
+
+    const errorMsg = await parseErrorMessage(res);
+    if (res.status >= 400 && res.status < 500) {
+      return {
+        ok: false,
+        synced: false,
+        queued: false,
+        status: res.status,
+        error: errorMsg,
+      };
+    }
+
+    writeLocalUsers(upsertInList(readLocalUsers(), userWithTimestamp));
+    enqueuePendingItem({
+      id: userWithTimestamp.id,
+      op: 'upsert',
+      payload: userWithTimestamp,
+      createdAtIso: userWithTimestamp.createdAtIso || new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      synced: false,
+      queued: true,
+      status: res.status,
+      error: errorMsg,
+    };
+  } catch (err) {
+    writeLocalUsers(upsertInList(readLocalUsers(), userWithTimestamp));
+    enqueuePendingItem({
+      id: userWithTimestamp.id,
+      op: 'upsert',
+      payload: userWithTimestamp,
+      createdAtIso: userWithTimestamp.createdAtIso || new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      synced: false,
+      queued: true,
+      error: err instanceof Error ? err.message : 'Sem ligação à cloud',
+    };
+  }
+}
+
+/**
+ * Update a single user's access status (or fields) via PUT /api/registrations with x-admin-pin.
  */
 export async function updateRegistrationStatusInCloud(
   userId: string,
-  newStatus: UserAccessStatus
-): Promise<boolean> {
-  // Update locally first
-  if (typeof window !== 'undefined') {
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (saved) {
-      try {
-        const list: RegisteredUser[] = JSON.parse(saved);
-        const updated = list.map((u) => (u.id === userId ? { ...u, accessStatus: newStatus } : u));
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-      } catch {}
+  newStatus: UserAccessStatus,
+  adminPin?: string
+): Promise<CloudSyncResult<RegisteredUser[]>> {
+  const payload = { userId, accessStatus: newStatus };
+
+  try {
+    const res = await fetch(API_BASE, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': getAdminPinHeader(adminPin),
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.ok) {
+      const body = await res.json().catch(() => null);
+      const updatedList = readLocalUsers().map((u) =>
+        u.id === userId ? { ...u, accessStatus: newStatus } : u
+      );
+      writeLocalUsers(updatedList);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(CLOUD_INITIALIZED_KEY, 'true');
+      }
+      return {
+        ok: true,
+        synced: true,
+        status: res.status,
+        data: body?.updated || [],
+      };
     }
+
+    const errorMsg = await parseErrorMessage(res);
+    if (res.status >= 400 && res.status < 500) {
+      return {
+        ok: false,
+        synced: false,
+        queued: false,
+        status: res.status,
+        error: errorMsg,
+      };
+    }
+
+    enqueuePendingItem({
+      id: userId,
+      op: 'status',
+      payload,
+      createdAtIso: new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      synced: false,
+      queued: true,
+      status: res.status,
+      error: errorMsg,
+    };
+  } catch (err) {
+    enqueuePendingItem({
+      id: userId,
+      op: 'status',
+      payload,
+      createdAtIso: new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      synced: false,
+      queued: true,
+      error: err instanceof Error ? err.message : 'Sem ligação à cloud',
+    };
+  }
+}
+
+/**
+ * Atomically update multiple users' access status via PUT /api/registrations.
+ */
+export async function batchUpdateRegistrationStatusInCloud(
+  userIds: string[],
+  newStatus: UserAccessStatus,
+  adminPin?: string
+): Promise<CloudSyncResult<RegisteredUser[]>> {
+  if (userIds.length === 0) {
+    return { ok: true, synced: true, status: 200, data: [] };
   }
 
-  // Update in live server API
+  const payload = { userIds, accessStatus: newStatus };
+
   try {
-    await fetch('/api/registrations/status', {
+    const res = await fetch(API_BASE, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, accessStatus: newStatus }),
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': getAdminPinHeader(adminPin),
+      },
+      body: JSON.stringify(payload),
     });
-    return true;
-  } catch {
-    // local update completed
+
+    if (res.ok) {
+      const body = await res.json().catch(() => null);
+      const idSet = new Set(userIds);
+      const updatedList = readLocalUsers().map((u) =>
+        idSet.has(u.id) ? { ...u, accessStatus: newStatus } : u
+      );
+      writeLocalUsers(updatedList);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(CLOUD_INITIALIZED_KEY, 'true');
+      }
+      return {
+        ok: true,
+        synced: true,
+        status: res.status,
+        data: body?.updated || [],
+      };
+    }
+
+    const errorMsg = await parseErrorMessage(res);
+    if (res.status >= 400 && res.status < 500) {
+      return {
+        ok: false,
+        synced: false,
+        queued: false,
+        status: res.status,
+        error: errorMsg,
+      };
+    }
+
+    enqueuePendingItem({
+      id: `batch-${Date.now()}`,
+      op: 'batch_status',
+      payload,
+      createdAtIso: new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      synced: false,
+      queued: true,
+      status: res.status,
+      error: errorMsg,
+    };
+  } catch (err) {
+    enqueuePendingItem({
+      id: `batch-${Date.now()}`,
+      op: 'batch_status',
+      payload,
+      createdAtIso: new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      synced: false,
+      queued: true,
+      error: err instanceof Error ? err.message : 'Sem ligação à cloud',
+    };
   }
-  return true;
+}
+
+/**
+ * Delete a registration via DELETE /api/registrations?id=<userId> with x-admin-pin.
+ */
+export async function deleteRegistrationInCloud(
+  userId: string,
+  adminPin?: string
+): Promise<CloudSyncResult<{ id: string }>> {
+  try {
+    const res = await fetch(`${API_BASE}?id=${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+      headers: {
+        'x-admin-pin': getAdminPinHeader(adminPin),
+      },
+    });
+
+    if (res.ok) {
+      writeLocalUsers(readLocalUsers().filter((u) => u.id !== userId));
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(CLOUD_INITIALIZED_KEY, 'true');
+      }
+      return {
+        ok: true,
+        synced: true,
+        status: res.status,
+        data: { id: userId },
+      };
+    }
+
+    const errorMsg = await parseErrorMessage(res);
+    if (res.status >= 400 && res.status < 500) {
+      return {
+        ok: false,
+        synced: false,
+        queued: false,
+        status: res.status,
+        error: errorMsg,
+      };
+    }
+
+    enqueuePendingItem({
+      id: userId,
+      op: 'delete',
+      payload: { id: userId },
+      createdAtIso: new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      synced: false,
+      queued: true,
+      status: res.status,
+      error: errorMsg,
+    };
+  } catch (err) {
+    enqueuePendingItem({
+      id: userId,
+      op: 'delete',
+      payload: { id: userId },
+      createdAtIso: new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      synced: false,
+      queued: true,
+      error: err instanceof Error ? err.message : 'Sem ligação à cloud',
+    };
+  }
 }

@@ -16,8 +16,8 @@ import {
   Mail,
   User,
 } from 'lucide-react';
-import type { AppLanguage, Region } from '../types/equiflow';
-import { saveRegistrationToCloud } from '../services/cloudRegistrations';
+import type { AppLanguage } from '../types/equiflow';
+import type { CloudSyncResult } from '../services/cloudRegistrations';
 
 interface InstagramBioPageViewProps {
   onGoToDiscover: () => void;
@@ -34,7 +34,7 @@ interface InstagramBioPageViewProps {
     region: string;
     city: string;
     notes?: string;
-  }) => void;
+  }) => Promise<CloudSyncResult | void> | void;
 }
 
 export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
@@ -48,6 +48,11 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
 }) => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [syncResult, setSyncResult] = useState<{
+    status: 'synced' | 'queued' | 'error';
+    error?: string;
+  } | null>(null);
 
   // High Conversion Registration Form State
   const [name, setName] = useState('');
@@ -72,12 +77,18 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
 
     if (!name.trim() || !phone.trim() || !email.trim()) {
       setFormError('Por favor preenche Nome, Telemóvel e Email.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setFormError('Por favor introduz um endereço de email válido.');
       return;
     }
 
@@ -92,40 +103,34 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
       [interestNote.trim(), groomDetails].filter(Boolean).join(' • ') ||
       `Registo efetuado através da página de Instagram (@equiflow.pt)`;
 
-    if (onDirectRegisterLead) {
-      onDirectRegisterLead({
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
-        role,
-        region,
-        city: city.trim() || region,
-        notes: combinedNotes,
-      });
+    setIsSubmitting(true);
+    try {
+      if (onDirectRegisterLead) {
+        const res = await onDirectRegisterLead({
+          name: name.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+          role,
+          region,
+          city: city.trim() || region,
+          notes: combinedNotes,
+        });
+
+        if (res && !res.ok) {
+          setSyncResult({
+            status: res.queued ? 'queued' : 'error',
+            error: res.error,
+          });
+        } else {
+          setSyncResult({ status: 'synced' });
+        }
+      } else {
+        setSyncResult({ status: 'synced' });
+      }
+      setFormSubmitted(true);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    // Direct cloud save backup
-    saveRegistrationToCloud({
-      id: `usr-insta-${Date.now()}`,
-      name: name.trim(),
-      role,
-      subTitle: `${role} • 📸 Inscrito via Instagram`,
-      email: email.trim(),
-      phone: phone.trim(),
-      city: city.trim() || region,
-      region: region as Region,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-      paymentMethod: '📱 MB WAY / WhatsApp Confirmado',
-      paymentVerified: false,
-      identityVerified: false,
-      experienceVerified: false,
-      isVip: false,
-      registeredAt: 'Hoje (via Instagram)',
-      accessStatus: 'pendente',
-      notes: combinedNotes,
-    });
-
-    setFormSubmitted(true);
   };
 
   const generateWhatsAppMessage = () => {
@@ -348,6 +353,16 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                 <p className="text-xs text-emerald-800 mt-1 max-w-xs mx-auto leading-relaxed">
                   Obrigado, <strong>{name}</strong>! O teu cadastro como <strong>{role}</strong> foi recebido e está agora na lista de validação do Gestor da EquiFlow.
                 </p>
+                {syncResult?.status === 'queued' && (
+                  <p className="text-[11px] text-amber-800 bg-amber-100 border border-amber-300 rounded-lg px-2.5 py-1.5 mt-2">
+                    Guardado localmente em fila de sincronização automática — será enviado ao painel assim que houver ligação.
+                  </p>
+                )}
+                {syncResult?.status === 'error' && (
+                  <p className="text-[11px] text-rose-800 bg-rose-100 border border-rose-300 rounded-lg px-2.5 py-1.5 mt-2">
+                    Não foi possível sincronizar automaticamente com o servidor ({syncResult.error || 'erro de rede'}). Envia o comprovativo por WhatsApp abaixo.
+                  </p>
+                )}
               </div>
 
               {/* Direct WhatsApp Confirmation Link */}
@@ -602,10 +617,11 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
 
               <button
                 type="submit"
-                className="w-full py-3.5 px-4 bg-gradient-to-r from-[#1c3a2d] to-[#274839] hover:from-[#142a20] hover:to-[#1e3b2e] text-white text-sm font-bold rounded-2xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 hover:scale-[1.01]"
+                disabled={isSubmitting}
+                className="w-full py-3.5 px-4 bg-gradient-to-r from-[#1c3a2d] to-[#274839] hover:from-[#142a20] hover:to-[#1e3b2e] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold rounded-2xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 hover:scale-[1.01]"
               >
                 <UserCheck className="w-5 h-5 text-[#d4af37]" />
-                <span>Submeter Cadastro Oficial (Gratuito)</span>
+                <span>{isSubmitting ? 'A submeter cadastro...' : 'Submeter Cadastro Oficial (Gratuito)'}</span>
               </button>
 
               <p className="text-[11px] text-[#5c645e] text-center pt-1">
