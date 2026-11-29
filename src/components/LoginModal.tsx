@@ -25,69 +25,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Quick preset logins for easy testing
-  const handleQuickLogin = (role: 'admin' | 'cavaleiro' | 'tratador' | 'vet') => {
-    setError(null);
-    if (role === 'admin') {
-      onLogin({
-        id: 'admin-owner',
-        name: 'Administração EquiFlow',
-        role: 'admin',
-        email: 'admin@equiflow.pt',
-        isOwner: true,
-      });
-      onClose();
-      return;
-    }
-
-    if (role === 'cavaleiro') {
-      onLogin({
-        id: 'user-cavaleiro',
-        name: 'Rodrigo Almeida',
-        role: 'cavaleiro',
-        email: 'rodrigo.almeida@equiflow.pt',
-        vipSubscription: {
-          active: true,
-          planName: 'EquiFlow Team VIP (Ilimitado)',
-          monthlyPrice: 29,
-          status: 'Ativa',
-          subscribedAt: '2026-11-01',
-          nextRenewalDate: '2026-12-01',
-          paymentMethod: 'MB WAY',
-          mbWayPhone: '918 765 432',
-          invitesCount: 4,
-        },
-      });
-      onClose();
-      return;
-    }
-
-    if (role === 'tratador') {
-      onLogin({
-        id: 'user-pro-1',
-        name: 'Inês Magalhães',
-        role: 'tratador',
-        category: 'Groom / Tratador',
-        email: 'ines.groom@equiflow.pt',
-        teamCodeJoined: 'EF-TEAM-94',
-      });
-      onClose();
-      return;
-    }
-
-    if (role === 'vet') {
-      onLogin({
-        id: 'user-pro-3',
-        name: 'Dra. Sofia Albergaria',
-        role: 'tratador',
-        category: 'Veterinário / Emergência',
-        email: 'sofia.vet@equiflow.pt',
-      });
-      onClose();
-      return;
-    }
-  };
-
   const handleCustomLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -175,40 +112,15 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           </div>
         )}
 
-        {/* Other Profiles Quick Access */}
-        <div className="space-y-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#5c645e] block">
-            Ou entrar com perfil de teste:
-          </span>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => handleQuickLogin('cavaleiro')}
-              className="p-2.5 rounded-lg border border-[#e5dfd3] hover:border-[#1c3a2d] hover:bg-[#f9f7f2] text-left text-xs font-semibold text-[#1e2420] flex items-center gap-2 cursor-pointer transition-all"
-            >
-              <span>🏇</span>
-              <span>Cavaleiro</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickLogin('tratador')}
-              className="p-2.5 rounded-lg border border-[#e5dfd3] hover:border-[#1c3a2d] hover:bg-[#f9f7f2] text-left text-xs font-semibold text-[#1e2420] flex items-center gap-2 cursor-pointer transition-all"
-            >
-              <span>🧰</span>
-              <span>Tratador / Groom</span>
-            </button>
-          </div>
-        </div>
-
         {/* Regular Login Form */}
-        <form onSubmit={handleCustomLogin} className="space-y-3 pt-2 border-t border-[#f1ede4]">
+        <form onSubmit={handleCustomLogin} className="space-y-3 pt-2">
           <div>
             <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-              Email
+              Email *
             </label>
             <input
               type="email"
+              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="teu.email@exemplo.pt"
@@ -218,10 +130,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-              Palavra-passe
+              Palavra-passe *
             </label>
             <input
               type="password"
+              required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"

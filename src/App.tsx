@@ -14,9 +14,6 @@ import {
   INITIAL_BOOKINGS,
   INITIAL_REQUESTS,
   PROFESSIONALS,
-  INITIAL_HORSES,
-  INITIAL_DAILY_LOGS,
-  INITIAL_TEAM_MEMBERS,
   INITIAL_COMPETITION_HUB_EVENTS,
   INITIAL_SOCIAL_POSTS,
   INITIAL_SOCIAL_REELS,
@@ -167,39 +164,22 @@ export function App() {
   const t = TRANSLATIONS[lang];
   const [userSession, setUserSession] = useState<UserSession>(() => {
     if (typeof window !== 'undefined') {
-      // Direct 1-click preview as verified rider via URL query param (?cavaleiro or ?demo)
-      if (
-        window.location.search.includes('cavaleiro') ||
-        window.location.search.includes('demo') ||
-        window.location.search.includes('rider')
-      ) {
-        const demoUser: UserSession = {
-          id: 'usr-2',
-          name: 'Rodrigo Almeida',
-          role: 'cavaleiro',
-          email: 'rodrigo.almeida@equiflow.pt',
-          isVip: true,
-          accessStatus: 'aprovado',
-          vipSubscription: {
-            active: true,
-            planName: 'EquiFlow Team VIP (Ilimitado)',
-            monthlyPrice: 29,
-            status: 'Ativa',
-            subscribedAt: '2026-11-01',
-            nextRenewalDate: '2026-12-01',
-            paymentMethod: 'MB WAY',
-            mbWayPhone: '918 765 432',
-            invitesCount: 4,
-          },
-        };
-        localStorage.setItem('equiflow_session', JSON.stringify(demoUser));
-        return demoUser;
-      }
-
       const saved = localStorage.getItem('equiflow_session');
       if (saved) {
         try {
-          return JSON.parse(saved);
+          const parsed = JSON.parse(saved);
+          // Purge legacy demo profiles so nobody is automatically locked into Rodrigo or Ines
+          if (
+            parsed?.id === 'usr-2' ||
+            parsed?.id === 'user-cavaleiro' ||
+            parsed?.id === 'user-pro-1' ||
+            parsed?.name === 'Rodrigo Almeida' ||
+            parsed?.name === 'Inês Magalhães'
+          ) {
+            localStorage.removeItem('equiflow_session');
+          } else {
+            return parsed;
+          }
         } catch {}
       }
     }
@@ -369,9 +349,60 @@ export function App() {
   const [bookings, setBookings] = useState<Booking[]>(INITIAL_BOOKINGS);
 
   // EquiFlow Team State
-  const [horses, setHorses] = useState<Horse[]>(INITIAL_HORSES);
-  const [dailyLogs, setDailyLogs] = useState<DailyLogEntry[]>(INITIAL_DAILY_LOGS);
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(INITIAL_TEAM_MEMBERS);
+  const [horses, setHorses] = useState<Horse[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_horses');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_horses', JSON.stringify(horses));
+    }
+  }, [horses]);
+
+  const [dailyLogs, setDailyLogs] = useState<DailyLogEntry[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_daily_logs');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_daily_logs', JSON.stringify(dailyLogs));
+    }
+  }, [dailyLogs]);
+
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_team_members');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_team_members', JSON.stringify(teamMembers));
+    }
+  }, [teamMembers]);
+
   const [competitionEvents, setCompetitionEvents] = useState<CompetitionHubEvent[]>(INITIAL_COMPETITION_HUB_EVENTS);
 
   // EquiFlow Social & Community Reviews State
@@ -525,6 +556,60 @@ export function App() {
     () => professionals.filter((p) => compareIds.includes(p.id)),
     [professionals, compareIds]
   );
+
+  const currentPro = useMemo<Professional | null>(() => {
+    if (userSession.role === 'tratador' || userSession.role === 'admin') {
+      const match = professionals.find(
+        (p) =>
+          p.id === userSession.id ||
+          (userSession.email && p.email?.toLowerCase() === userSession.email.toLowerCase()) ||
+          p.name.toLowerCase() === userSession.name.toLowerCase()
+      );
+      if (match) return match;
+
+      if (userSession.role === 'tratador') {
+        const fallback: Professional = {
+          id: userSession.id,
+          name: userSession.name,
+          email: userSession.email,
+          phone: (userSession as any).phone || '+351 939 210 794',
+          category: (userSession.category as ServiceCategory) || 'Groom / Tratador',
+          headline: 'Profissional EquiFlow',
+          region: 'Lisboa & Tejo',
+          city: 'Lisboa',
+          coordinates: { x: 38.7, y: -9.1 },
+          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+          dailyRate: 60,
+          rateUnit: 'cavalo',
+          experienceYears: 1,
+          verifiedIdentity: true,
+          verifiedExperience: true,
+          acceptingNewClients: true,
+          availableNow: true,
+          rating: 5.0,
+          reviewCount: 0,
+          completedJobs: 0,
+          responseTime: '< 1 hora',
+          disciplines: ['Saltos de Obstáculos', 'Ensino'],
+          specialties: ['Maneio Geral', 'Preparação de Concurso'],
+          bio: 'Perfil profissional criado na EquiFlow.',
+          languages: ['Português'],
+          availabilityDays: [
+            { day: 'seg', label: 'Seg', available: true },
+            { day: 'ter', label: 'Ter', available: true },
+            { day: 'qua', label: 'Qua', available: true },
+            { day: 'qui', label: 'Qui', available: true },
+            { day: 'sex', label: 'Sex', available: true },
+            { day: 'sab', label: 'Sáb', available: true },
+            { day: 'dom', label: 'Dom', available: false },
+          ],
+          reviews: [],
+        };
+        return fallback;
+      }
+    }
+    return null;
+  }, [userSession, professionals]);
 
   const handleToggleCompare = (id: string) => {
     setCompareIds((prev) => {
@@ -1784,17 +1869,45 @@ export function App() {
 
         {/* Professional Area (Dashboard for Pro) */}
         {activeTab === 'pro-area' && (
-          <ProfessionalAreaView
-            professional={professionals[0]}
-            bookings={bookings.filter((b) => b.professionalId === professionals[0].id)}
-            onToggleAvailability={handleToggleProAvailability}
-            onUpdateProfile={handleUpdateProProfile}
-            onUpdateBookingStatus={handleUpdateBookingStatus}
-            onOpenVipModal={() => {
-              setVipDefaultTarget('professional');
-              setShowVipModal(true);
-            }}
-          />
+          currentPro ? (
+            <ProfessionalAreaView
+              professional={currentPro}
+              bookings={bookings.filter((b) => b.professionalId === currentPro.id)}
+              onToggleAvailability={handleToggleProAvailability}
+              onUpdateProfile={handleUpdateProProfile}
+              onUpdateBookingStatus={handleUpdateBookingStatus}
+              onOpenVipModal={() => {
+                setVipDefaultTarget('professional');
+                setShowVipModal(true);
+              }}
+            />
+          ) : (
+            <div className="bg-white rounded-2xl border border-[#e5dfd3] p-8 text-center max-w-lg mx-auto my-12 space-y-4 shadow-sm">
+              <div className="w-16 h-16 rounded-full bg-[#1c3a2d]/10 text-[#1c3a2d] flex items-center justify-center mx-auto text-3xl">
+                🧰
+              </div>
+              <h2 className="font-display text-xl font-bold text-[#1e2420]">Área Exclusiva de Profissionais</h2>
+              <p className="text-sm text-[#5c645e]">
+                A área de gestão de serviços e pedidos é reservada a prestadores de serviços registados (Grooms, Ferradores, Veterinários e Transportadores).
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLoginModal(true)}
+                  className="px-5 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  Iniciar Sessão
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowRegisterModal(true)}
+                  className="px-5 py-2.5 bg-[#f1ede4] hover:bg-[#e5dfd3] text-[#1e2420] rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  Criar Perfil Profissional
+                </button>
+              </div>
+            </div>
+          )
         )}
 
         {/* Landing Page */}

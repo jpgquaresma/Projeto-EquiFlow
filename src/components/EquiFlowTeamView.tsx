@@ -1096,12 +1096,43 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 Consulte o histórico de saúde, ferrador, alimentação, treinos e resultados de cada cavalo.
               </p>
             </div>
-            <span className="text-xs font-semibold text-[#5c645e]">
-              Total: <strong>{horses.length} cavalos registados</strong>
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-semibold text-[#5c645e]">
+                Total: <strong>{horses.length} cavalos registados</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowNewHorseModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>+ Adicionar Cavalo</span>
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {horses.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-[#e5dfd3] p-10 text-center space-y-4 max-w-lg mx-auto shadow-xs">
+              <div className="w-14 h-14 rounded-full bg-[#1c3a2d]/10 text-[#1c3a2d] flex items-center justify-center mx-auto text-2xl">
+                🐴
+              </div>
+              <h3 className="font-display font-semibold text-lg text-[#1e2420]">
+                Ainda não tens cavalos registados
+              </h3>
+              <p className="text-xs sm:text-sm text-[#5c645e]">
+                Adiciona o teu primeiro cavalo para acompanhar planos de alimentação, vacinas, ferrador e treinos da equipa.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowNewHorseModal(true)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-xs"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Adicionar Primeiro Cavalo</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {horses.map((horse) => {
               const pendingVaccine = horse.vaccines.find((v) => v.status === 'A expirar' || v.status === 'Expirada');
               return (
@@ -1207,6 +1238,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               );
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -1988,8 +2020,25 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               Membros Ativos & Níveis de Permissão ({teamMembers.length})
             </h3>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {teamMembers.map((member) => (
+            {teamMembers.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#e5dfd3] p-8 text-center space-y-3">
+                <span className="text-4xl">👥</span>
+                <h4 className="font-semibold text-sm text-[#1e2420]">Nenhum membro na equipa ainda</h4>
+                <p className="text-xs text-[#5c645e] max-w-sm mx-auto">
+                  Adiciona tratadores, cavaleiros assistentes ou veterinários para partilhar tarefas e maneio.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowNewMemberModal(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white rounded-xl text-xs font-semibold cursor-pointer transition-colors shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Adicionar Primeiro Membro</span>
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {teamMembers.map((member) => (
                 <div
                   key={member.id}
                   className="bg-white rounded-2xl border border-[#e5dfd3] p-5 shadow-xs space-y-4 flex flex-col justify-between"
@@ -2066,6 +2115,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 </div>
               ))}
             </div>
+            )}
           </div>
         </div>
       )}
