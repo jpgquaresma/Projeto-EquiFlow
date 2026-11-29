@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { isLeadsEndpointConfigured, submitLead } from '../lib/leads';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -8,7 +9,7 @@ import {
   Award,
   Crown,
   Send,
-  Download,
+  Loader2,
   ChevronDown,
   Lock,
   Zap,
@@ -46,6 +47,30 @@ interface ValidationLead {
   interestedInVip: boolean;
   notes: string;
 }
+
+/** Registo mínimo guardado no browser só para os contadores regionais (sem dados pessoais). */
+type LocalSignup = Pick<ValidationLead, 'id' | 'role' | 'region'>;
+
+const LOCAL_SIGNUPS_KEY = 'equiflow_local_signups';
+const LEGACY_LEADS_KEY = 'equiflow_validation_leads';
+
+function loadLocalSignups(): LocalSignup[] {
+  try {
+    // Versões anteriores guardavam o lead completo (nome, email, WhatsApp) no browser.
+    localStorage.removeItem(LEGACY_LEADS_KEY);
+    const saved = localStorage.getItem(LOCAL_SIGNUPS_KEY);
+    return saved ? (JSON.parse(saved) as LocalSignup[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+const SUBMIT_ERROR_MESSAGES = {
+  'not-configured':
+    'O envio de inscrições ainda não está configurado. Tenta novamente mais tarde ou contacta-nos diretamente.',
+  network: 'Não foi possível enviar a inscrição. Verifica a ligação à internet e tenta novamente.',
+  rejected: 'A inscrição não foi aceite. Confirma o nome, o email e o WhatsApp e tenta novamente.',
+} as const;
 
 const PREVIEW_DATA: Record<
   PreviewCategory,
@@ -374,14 +399,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
   const [notes, setNotes] = useState('');
   const [submittedLead, setSubmittedLead] = useState<ValidationLead | null>(null);
   const [regionNotice, setRegionNotice] = useState<string | null>(null);
-  const [leads, setLeads] = useState<ValidationLead[]>(() => {
-    try {
-      const saved = localStorage.getItem('equiflow_validation_leads');
-      return saved ? (JSON.parse(saved) as ValidationLead[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [leads, setLeads] = useState<LocalSignup[]>(loadLocalSignups);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [honeypot, setHoneypot] = useState('');
 
   const handleRoleChange = (nextRole: LeadRole) => {
     setRole(nextRole);
@@ -402,8 +423,9 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
     return Math.min(100, score);
   }, [selectedCategories.length, name, whatsapp, email]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!name.trim() || !whatsapp.trim() || !email.trim()) return;
 
     const newLead: ValidationLead = {
@@ -421,27 +443,30 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
       notes: notes.trim(),
     };
 
-    const updated = [newLead, ...leads];
+    setSubmitError(null);
+    setIsSubmitting(true);
+    const result = await submitLead({ ...newLead, website: honeypot, source: 'react' });
+    setIsSubmitting(false);
+
+    if (!result.ok) {
+      setSubmitError(SUBMIT_ERROR_MESSAGES[result.reason]);
+      return;
+    }
+
+    const updated: LocalSignup[] = [
+      { id: newLead.id, role: newLead.role, region: newLead.region },
+      ...leads,
+    ];
     setLeads(updated);
     if (REGION_HUBS[region as RegionKey]) {
       setActiveRegionHub(region as RegionKey);
     }
     try {
-      localStorage.setItem('equiflow_validation_leads', JSON.stringify(updated));
+      localStorage.setItem(LOCAL_SIGNUPS_KEY, JSON.stringify(updated));
     } catch {
       // ignore storage errors
     }
     setSubmittedLead(newLead);
-  };
-
-  const handleExportLeads = () => {
-    const blob = new Blob([JSON.stringify(leads, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'equiflow_leads_validacao.json';
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const scrollToForm = () => {
@@ -1643,20 +1668,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
                   >
                     Testar Protótipo MVP
                   </button>
-                  {leads.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleExportLeads}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-[#d6cfc2] text-[#525c56] text-sm font-semibold hover:text-[#161d19] cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" />
-                      Exportar Leads ({leads.length})
-                    </button>
-                  )}
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form onSubmit={handleSubmit} className="relative space-y-6">
                 {/* Live Form Progress Bar */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] font-semibold text-[#525c56]">
@@ -1865,14 +1880,51 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
                   />
                 </div>
 
+                {/* Honeypot anti-spam: invisível para pessoas, preenchido por bots */}
+                <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+                  <label htmlFor="lead-website">Website</label>
+                  <input
+                    id="lead-website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </div>
+
+                {submitError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-[#94522a]/40 bg-[#f9efe8] px-4 py-3 text-sm text-[#7d4320]"
+                  >
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
+                {!isLeadsEndpointConfigured && import.meta.env.DEV && (
+                  <p className="text-xs text-[#525c56]">
+                    Dev: define <code>VITE_LEADS_ENDPOINT</code> em <code>.env.local</code> para enviar as
+                    inscrições para o Google Sheets (ver <code>docs/google-sheets/README.md</code>).
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-[#94522a] hover:bg-[#7d4320] text-white font-semibold text-sm shadow-md transition-colors cursor-pointer"
+                  disabled={isSubmitting}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-[#94522a] hover:bg-[#7d4320] disabled:opacity-60 disabled:cursor-wait text-white font-semibold text-sm shadow-md transition-colors cursor-pointer"
                 >
-                  <Send className="w-4 h-4" />
-                  {role === 'cavaleiro'
-                    ? 'Garantir Acesso Prioritário como Cavaleiro'
-                    : 'Candidatar Perfil Fundador EquiFlow'}
+                  {isSubmitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                  {isSubmitting
+                    ? 'A enviar inscrição...'
+                    : role === 'cavaleiro'
+                      ? 'Garantir Acesso Prioritário como Cavaleiro'
+                      : 'Candidatar Perfil Fundador EquiFlow'}
                 </button>
               </form>
             )}
