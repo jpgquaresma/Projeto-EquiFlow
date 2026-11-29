@@ -3,6 +3,10 @@
  * (via Web App do Google Apps Script — ver docs/google-sheets/README.md).
  */
 
+/** Versão da política de privacidade (public/privacidade.html). Atualizar quando a política mudar. */
+export const PRIVACY_POLICY_VERSION = '2026-11-29';
+export const PRIVACY_POLICY_URL = '/privacidade.html';
+
 export interface LeadPayload {
   id: string;
   createdAt: string;
@@ -16,6 +20,9 @@ export interface LeadPayload {
   difficulties: string[];
   interestedInVip: boolean;
   notes: string;
+  /** Consentimento RGPD explícito (art. 6.º, n.º 1, a)). Tem de ser true. */
+  privacyConsent: true;
+  privacyPolicyVersion: string;
   /** Honeypot anti-spam: tem de ir vazio. */
   website: string;
   source: 'react' | 'standalone';

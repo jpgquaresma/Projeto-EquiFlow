@@ -56,5 +56,11 @@ de fingir que guardou a inscrição.
   - validação do nome, do email e do WhatsApp no servidor, com limite de tamanho dos campos;
   - neutralização de fórmulas (`=`, `+`, `-`, `@` no início) para evitar *CSV/formula injection* na folha.
 - Para ver se há spam, consulta a folha regularmente. Se for preciso, acrescenta um reCAPTCHA ou move o recetor para um backend próprio.
-- **RGPD:** estás a recolher nome, email e telefone. Antes de divulgares a página, acrescenta um consentimento explícito e uma política de privacidade, e limita o acesso à folha.
+- **RGPD:** o formulário obriga a um consentimento explícito (caixa desmarcada por defeito), com link para `public/privacidade.html`. O Apps Script recusa (`missing-consent`) qualquer pedido sem `privacyConsent: true`, e grava na folha o consentimento e a versão da política aceite.
+  - **Antes de publicar**, preenche `[NOME DO RESPONSÁVEL / ENTIDADE]` e `[EMAIL DE CONTACTO]` em `public/privacidade.html`.
+  - Partilha a folha só com quem precisa e ativa a autenticação de dois fatores na conta Google, como a política declara.
+  - **Pedidos de acesso ou eliminação:** procura a pessoa pelo email na folha; para eliminar, apaga a linha. Tens um mês para responder.
+  - **Prazo de conservação (24 meses):** revê a folha periodicamente e apaga as linhas antigas.
+  - Se alterares a política, atualiza a data da versão no topo de `privacidade.html`, em `PRIVACY_POLICY_VERSION` (`src/lib/leads.ts`) e na constante com o mesmo nome em `equiflow_landing.html`.
+- O `equiflow_landing.html` aponta para `public/privacidade.html` (caminho relativo à raiz do repositório). Se publicares o standalone sozinho, copia também a política e ajusta o link.
 - No browser do visitante fica só `{ id, role, region }`, para os contadores regionais. Os dados pessoais já não são guardados em `localStorage`, e a chave antiga `equiflow_validation_leads` é apagada automaticamente.

@@ -33,6 +33,7 @@ import { RequestsAndCompetitionsView } from './components/RequestsAndCompetition
 import { BookingsAndChatView } from './components/BookingsAndChatView';
 import { ProfessionalAreaView } from './components/ProfessionalAreaView';
 import { LandingPageView } from './components/LandingPageView';
+import { PRIVACY_POLICY_URL } from './lib/leads';
 
 const CATEGORIES: ('Todas' | ServiceCategory)[] = [
   'Todas',
@@ -612,7 +613,17 @@ export function App() {
           <span>
             <strong className="text-[#1e2420]">EquiFlow</strong> — Encontrar → Filtrar → Confiar → Comparar → Contactar → Reservar → Resolver
           </span>
-          <span>MVP • Setor Equestre Portugal</span>
+          <span>
+            MVP • Setor Equestre Portugal •{' '}
+            <a
+              href={PRIVACY_POLICY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-[#1e2420]"
+            >
+              Política de Privacidade
+            </a>
+          </span>
         </div>
       </footer>
     </div>

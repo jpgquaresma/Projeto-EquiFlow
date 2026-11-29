@@ -24,6 +24,8 @@ var HEADERS = [
   'VIP / Fundador',
   'Notas',
   'Origem',
+  'Consentimento RGPD',
+  'Versão política privacidade',
 ];
 
 var MAX_LEN = {
@@ -53,6 +55,11 @@ function doPost(e) {
       return json_({ ok: false, error: 'invalid-fields' });
     }
 
+    // RGPD: sem consentimento explícito não se grava nada.
+    if (data.privacyConsent !== true) {
+      return json_({ ok: false, error: 'missing-consent' });
+    }
+
     var role = data.role === 'profissional' ? 'profissional' : 'cavaleiro';
 
     var lock = LockService.getScriptLock();
@@ -74,6 +81,8 @@ function doPost(e) {
         data.interestedInVip ? 'Sim' : 'Não',
         clean_(data.notes, MAX_LEN.long),
         clean_(data.source, 40),
+        'Sim',
+        clean_(data.privacyPolicyVersion, 40),
       ]);
     } finally {
       lock.releaseLock();

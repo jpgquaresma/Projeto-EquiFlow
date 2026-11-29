@@ -1742,10 +1742,18 @@
 
           <div class="field-group">
             <label class="vip-check">
-              <input id="field-vip" type="checkbox" checked />
+              <input id="field-vip" type="checkbox" />
               <span>Quero acesso às condições de fundador do <strong>Plano VIP / Premium</strong> (destaque prioritário nas pesquisas e selo verificado).</span>
             </label>
             <textarea id="field-notes" rows="2" placeholder="Sugestões, concursos habituais ou funcionalidades que gostava de ver? (opcional)" class="control"></textarea>
+          </div>
+
+          <!-- Consentimento RGPD: obrigatório, desmarcado por defeito -->
+          <div class="field-group">
+            <label class="vip-check">
+              <input id="field-consent" type="checkbox" required />
+              <span>Autorizo o EquiFlow a tratar os dados que indiquei (nome, email, WhatsApp e respostas) para me contactar sobre o lançamento e o acesso antecipado, nos termos da <a href="public/privacidade.html" target="_blank" rel="noopener noreferrer" style="color: var(--forest); font-weight: 700;">Política de Privacidade</a>. Posso retirar o consentimento a qualquer momento. *</span>
+            </label>
           </div>
 
           <!-- Honeypot anti-spam: invisível para pessoas, preenchido por bots -->
@@ -1791,7 +1799,7 @@
   <footer>
     <div class="container footer-inner">
       <span><strong style="color: #141c17;">EquiFlow Portugal</strong> — Contratação equestre verificada</span>
-      <span>Lisboa • Golegã • Vilamoura • Porto &amp; Norte • Alentejo</span>
+      <span>Lisboa • Golegã • Vilamoura • Porto &amp; Norte • Alentejo • <a href="public/privacidade.html" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">Política de Privacidade</a></span>
     </div>
   </footer>
 
@@ -1799,6 +1807,8 @@
     // URL do Web App do Google Apps Script que grava os leads no Google Sheets.
     // Ver docs/google-sheets/README.md. Sem este valor, o formulário mostra um erro em vez de "fingir" que gravou.
     const LEADS_ENDPOINT = '';
+    // Versão da política de privacidade (public/privacidade.html). Atualizar quando a política mudar.
+    const PRIVACY_POLICY_VERSION = '2026-11-29';
 
     const PREVIEW_DATA = {
       'Grooms': [
@@ -2244,6 +2254,7 @@
     async function submitLead(e) {
       e.preventDefault();
       if (isSubmitting) return;
+      if (!document.getElementById('field-consent').checked) return;
       const lead = {
         id: 'EF-' + Date.now().toString().slice(-6),
         createdAt: new Date().toISOString(),
@@ -2269,6 +2280,8 @@
 
       const result = await sendLeadToSheets({
         ...lead,
+        privacyConsent: true,
+        privacyPolicyVersion: PRIVACY_POLICY_VERSION,
         website: document.getElementById('field-website').value,
         source: 'standalone'
       });

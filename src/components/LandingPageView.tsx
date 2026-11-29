@@ -1,5 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { isLeadsEndpointConfigured, submitLead } from '../lib/leads';
+import {
+  PRIVACY_POLICY_URL,
+  PRIVACY_POLICY_VERSION,
+  isLeadsEndpointConfigured,
+  submitLead,
+} from '../lib/leads';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -395,7 +400,9 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
   const [selectedCategories, setSelectedCategories] = useState<string[]>(['Groom / Tratador']);
   const [frequency, setFrequency] = useState(FREQUENCIES_RIDER[0]);
   const [difficulties, setDifficulties] = useState<string[]>([]);
-  const [interestedInVip, setInterestedInVip] = useState(true);
+  // Desmarcado por defeito: caixas pré-assinaladas não contam como consentimento (RGPD).
+  const [interestedInVip, setInterestedInVip] = useState(false);
+  const [privacyConsent, setPrivacyConsent] = useState(false);
   const [notes, setNotes] = useState('');
   const [submittedLead, setSubmittedLead] = useState<ValidationLead | null>(null);
   const [regionNotice, setRegionNotice] = useState<string | null>(null);
@@ -426,7 +433,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
-    if (!name.trim() || !whatsapp.trim() || !email.trim()) return;
+    if (!name.trim() || !whatsapp.trim() || !email.trim() || !privacyConsent) return;
 
     const newLead: ValidationLead = {
       id: `EF-${Date.now().toString().slice(-6)}`,
@@ -445,7 +452,13 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
 
     setSubmitError(null);
     setIsSubmitting(true);
-    const result = await submitLead({ ...newLead, website: honeypot, source: 'react' });
+    const result = await submitLead({
+      ...newLead,
+      privacyConsent: true,
+      privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+      website: honeypot,
+      source: 'react',
+    });
     setIsSubmitting(false);
 
     if (!result.ok) {
@@ -1656,6 +1669,8 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
                       setEmail('');
                       setWhatsapp('');
                       setNotes('');
+                      setInterestedInVip(false);
+                      setPrivacyConsent(false);
                     }}
                     className="px-4 py-2.5 rounded-xl bg-[#142e22] text-white text-sm font-semibold hover:bg-[#0d2017] cursor-pointer"
                   >
@@ -1879,6 +1894,30 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp }
                     className="w-full rounded-xl border border-[#d8d0c3] bg-white text-[#161d19] placeholder:text-[#8c948e] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#142e22]/25"
                   />
                 </div>
+
+                {/* Consentimento RGPD: obrigatório, desmarcado por defeito */}
+                <label className="flex items-start gap-2.5 cursor-pointer select-none rounded-xl border border-[#d8d0c3] bg-[#fbfaf7] px-3.5 py-3">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={privacyConsent}
+                    onChange={(e) => setPrivacyConsent(e.target.checked)}
+                    className="mt-0.5 rounded border-[#d8d0c3] text-[#142e22] focus:ring-[#142e22]"
+                  />
+                  <span className="text-xs text-[#4c5650] leading-relaxed">
+                    Autorizo o EquiFlow a tratar os dados que indiquei (nome, email, WhatsApp e respostas)
+                    para me contactar sobre o lançamento e o acesso antecipado, nos termos da{' '}
+                    <a
+                      href={PRIVACY_POLICY_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#142e22] underline underline-offset-2"
+                    >
+                      Política de Privacidade
+                    </a>
+                    . Posso retirar o consentimento a qualquer momento. *
+                  </span>
+                </label>
 
                 {/* Honeypot anti-spam: invisível para pessoas, preenchido por bots */}
                 <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
