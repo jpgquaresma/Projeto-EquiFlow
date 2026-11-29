@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
   LayoutGrid,
@@ -59,13 +59,17 @@ const SMART_EXAMPLES = [
   'Transporte cavalos Norte',
 ];
 
-function computeMatchScore(pro: Professional, query: string): number | undefined {
-  const q = query.trim().toLowerCase();
-  if (!q) return undefined;
+/** Palavras com significado na pesquisa (ignora "de", "em", "a", ...). */
+function tokenizeQuery(query: string): string[] {
+  return query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t.length > 2);
+}
 
-  let score = 62;
-  const tokens = q.split(/\s+/).filter((t) => t.length > 2);
-  const haystack = [
+function searchableText(pro: Professional): string {
+  return [
     pro.name,
     pro.category,
     pro.headline,
@@ -77,14 +81,16 @@ function computeMatchScore(pro: Professional, query: string): number | undefined
   ]
     .join(' ')
     .toLowerCase();
+}
 
-  let hits = 0;
-  for (const token of tokens) {
-    if (haystack.includes(token)) {
-      hits += 1;
-    }
-  }
+/** Nº de palavras da pesquisa encontradas no perfil. */
+function countTokenHits(pro: Professional, tokens: string[]): number {
+  const haystack = searchableText(pro);
+  return tokens.filter((token) => haystack.includes(token)).length;
+}
 
+function computeMatchScore(pro: Professional, tokens: string[], hits: number): number {
+  let score = 62;
   if (tokens.length > 0) {
     score += Math.round((hits / tokens.length) * 26);
   }
@@ -118,50 +124,47 @@ export function App() {
   } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const showToast = (msg: string) => {
+    // Cancela o timer anterior para um toast novo não ser apagado antes do tempo.
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), 3500);
   };
+
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    },
+    []
+  );
 
   // Filtered + Matched Professionals
   const filteredProfessionals = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const hasQuery = searchQuery.trim().length > 0;
+    const tokens = tokenizeQuery(searchQuery);
+    const list: { pro: Professional; matchScore: number | undefined }[] = [];
 
-    const list = professionals
-      .filter((pro) => {
-        if (onlyEmergency && !(pro.category === 'Veterinário / Emergência' || pro.emergencyReady)) return false;
-        if (selectedCategory !== 'Todas' && pro.category !== selectedCategory) return false;
-        if (selectedRegion !== 'Todas' && pro.region !== selectedRegion) return false;
-        if (onlyAvailableNow && !pro.availableNow) return false;
-        if (onlyVerified && !(pro.verifiedIdentity && pro.verifiedExperience)) return false;
+    for (const pro of professionals) {
+      if (onlyEmergency && !(pro.category === 'Veterinário / Emergência' || pro.emergencyReady)) continue;
+      if (selectedCategory !== 'Todas' && pro.category !== selectedCategory) continue;
+      if (selectedRegion !== 'Todas' && pro.region !== selectedRegion) continue;
+      if (onlyAvailableNow && !pro.availableNow) continue;
+      if (onlyVerified && !(pro.verifiedIdentity && pro.verifiedExperience)) continue;
 
-        if (q) {
-          const tokens = q.split(/\s+/).filter((t) => t.length > 2);
-          const haystack = [
-            pro.name,
-            pro.category,
-            pro.headline,
-            pro.region,
-            pro.city,
-            pro.bio,
-            ...pro.specialties,
-            ...pro.disciplines,
-          ]
-            .join(' ')
-            .toLowerCase();
-          // Match if at least one meaningful token matches
-          if (tokens.length > 0 && !tokens.some((t) => haystack.includes(t))) {
-            return false;
-          }
-        }
-        return true;
-      })
-      .map((pro) => ({
-        pro,
-        matchScore: computeMatchScore(pro, searchQuery),
-      }));
+      if (!hasQuery) {
+        list.push({ pro, matchScore: undefined });
+        continue;
+      }
 
-    if (searchQuery.trim()) {
+      const hits = countTokenHits(pro, tokens);
+      // Basta uma palavra com significado coincidir para o perfil aparecer.
+      if (tokens.length > 0 && hits === 0) continue;
+      list.push({ pro, matchScore: computeMatchScore(pro, tokens, hits) });
+    }
+
+    if (hasQuery) {
       list.sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
     }
     return list;
@@ -494,6 +497,7 @@ export function App() {
                         setSelectedRegion('Todas');
                         setOnlyAvailableNow(false);
                         setOnlyVerified(false);
+                        setOnlyEmergency(false);
                       }}
                       className="px-4 py-2 rounded-lg border border-[#e5dfd3] text-sm font-medium hover:bg-[#f1ede4] cursor-pointer"
                     >

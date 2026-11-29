@@ -9,7 +9,15 @@ import {
   Calendar,
   CreditCard,
 } from 'lucide-react';
-import type { Booking, Professional } from '../types/equiflow';
+import type { Booking, PaymentMethod, Professional } from '../types/equiflow';
+
+/** Data de hoje em formato YYYY-MM-DD, no fuso horário local (toISOString() usa UTC). */
+function todayIso(): string {
+  const now = new Date();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${mm}-${dd}`;
+}
 
 interface ProfileAndBookingModalProps {
   pro: Professional;
@@ -26,10 +34,10 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
 }) => {
   const [mode, setMode] = useState<'profile' | 'book'>(initialMode);
   const [eventOrLocation, setEventOrLocation] = useState('CSN Sociedade Hípica Portuguesa (Lisboa)');
-  const [startDate, setStartDate] = useState('2026-11-21');
+  const [startDate, setStartDate] = useState(todayIso);
   const [days, setDays] = useState(pro.rateUnit === 'km' ? 100 : 2);
   const [horsesCount, setHorsesCount] = useState(2);
-  const [paymentMethod, setPaymentMethod] = useState<'MB WAY' | 'Transferência'>('MB WAY');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('MB WAY');
   const [notes, setNotes] = useState('');
 
   const quantityForRate = pro.rateUnit === 'cavalo' ? horsesCount : days;
@@ -288,6 +296,7 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
                   <input
                     type="date"
                     required
+                    min={todayIso()}
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] text-sm focus:outline-none focus:border-[#1c3a2d]"

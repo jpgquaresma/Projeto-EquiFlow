@@ -90,7 +90,14 @@ export interface OpenRequest {
   responsesCount: number;
 }
 
-export type BookingStatus = 'Pedido' | 'Confirmado' | 'Pago (MB WAY)' | 'Concluído' | 'Recusado';
+export type BookingStatus = 'Pedido' | 'Confirmado' | 'Pago' | 'Concluído' | 'Recusado';
+
+export type PaymentMethod = 'MB WAY' | 'Transferência';
+
+/** Texto do estado para mostrar ao utilizador (inclui o método quando está pago). */
+export function formatBookingStatus(booking: Pick<Booking, 'status' | 'paymentMethod'>): string {
+  return booking.status === 'Pago' ? `Pago (${booking.paymentMethod})` : booking.status;
+}
 
 export interface ChatMessage {
   id: string;
@@ -114,7 +121,7 @@ export interface Booking {
   platformFee: number;
   total: number;
   status: BookingStatus;
-  paymentMethod: 'MB WAY' | 'Transferência';
+  paymentMethod: PaymentMethod;
   notes: string;
   messages: ChatMessage[];
 }
