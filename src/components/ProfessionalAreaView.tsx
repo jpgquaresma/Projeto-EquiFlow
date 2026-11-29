@@ -20,6 +20,7 @@ import type {
   Region,
   ServiceCategory,
 } from '../types/equiflow';
+import { formatBookingStatus } from '../types/equiflow';
 
 interface ProfessionalAreaViewProps {
   professional: Professional;
@@ -506,7 +507,7 @@ export const ProfessionalAreaView: React.FC<ProfessionalAreaViewProps> = ({
                     {bk.eventOrLocation}
                   </span>
                   <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#e5dfd3] text-[#1c3a2d]">
-                    {bk.status}
+                    {formatBookingStatus(bk)}
                   </span>
                 </div>
                 <p className="text-xs text-[#5c645e] mt-1">

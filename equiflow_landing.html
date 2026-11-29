@@ -1669,7 +1669,6 @@
           <div id="conf-details" class="conf-card"></div>
           <div style="display: flex; flex-wrap: wrap; gap: 10px;">
             <button type="button" onclick="resetForm()" class="btn btn-sm btn-primary">Submeter outra resposta</button>
-            <button type="button" onclick="exportLeads()" class="btn btn-sm btn-outline">Exportar Leads (JSON)</button>
           </div>
         </div>
 
@@ -1743,11 +1742,27 @@
 
           <div class="field-group">
             <label class="vip-check">
-              <input id="field-vip" type="checkbox" checked />
+              <input id="field-vip" type="checkbox" />
               <span>Quero acesso às condições de fundador do <strong>Plano VIP / Premium</strong> (destaque prioritário nas pesquisas e selo verificado).</span>
             </label>
             <textarea id="field-notes" rows="2" placeholder="Sugestões, concursos habituais ou funcionalidades que gostava de ver? (opcional)" class="control"></textarea>
           </div>
+
+          <!-- Consentimento RGPD: obrigatório, desmarcado por defeito -->
+          <div class="field-group">
+            <label class="vip-check">
+              <input id="field-consent" type="checkbox" required />
+              <span>Autorizo o EquiFlow a tratar os dados que indiquei (nome, email, WhatsApp e respostas) para me contactar sobre o lançamento e o acesso antecipado, nos termos da <a href="public/privacidade.html" target="_blank" rel="noopener noreferrer" style="color: var(--forest); font-weight: 700;">Política de Privacidade</a>. Posso retirar o consentimento a qualquer momento. *</span>
+            </label>
+          </div>
+
+          <!-- Honeypot anti-spam: invisível para pessoas, preenchido por bots -->
+          <div aria-hidden="true" style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;">
+            <label for="field-website">Website</label>
+            <input id="field-website" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <div id="submit-error" role="alert" class="hidden" style="margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(148, 82, 42, 0.4); background: #f9efe8; color: #7d4320; font-size: 13.5px;"></div>
 
           <button type="submit" id="submit-cta-btn" class="btn btn-saddle">Garantir Acesso Prioritário como Cavaleiro →</button>
         </form>
@@ -1784,11 +1799,17 @@
   <footer>
     <div class="container footer-inner">
       <span><strong style="color: #141c17;">EquiFlow Portugal</strong> — Contratação equestre verificada</span>
-      <span>Lisboa • Golegã • Vilamoura • Porto &amp; Norte • Alentejo</span>
+      <span>Lisboa • Golegã • Vilamoura • Porto &amp; Norte • Alentejo • <a href="public/privacidade.html" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">Política de Privacidade</a></span>
     </div>
   </footer>
 
   <script>
+    // URL do Web App do Google Apps Script que grava os leads no Google Sheets.
+    // Ver docs/google-sheets/README.md. Sem este valor, o formulário mostra um erro em vez de "fingir" que gravou.
+    const LEADS_ENDPOINT = '';
+    // Versão da política de privacidade (public/privacidade.html). Atualizar quando a política mudar.
+    const PRIVACY_POLICY_VERSION = '2026-11-29';
+
     const PREVIEW_DATA = {
       'Grooms': [
         { initials: 'MC', name: 'Marta Cardoso', role: 'Groom de Concursos CSN / CSI', region: 'Ribatejo • Golegã & Lisboa', badge: 'Identidade & Referências Verificadas', rate: '€95 / dia', resp: '< 10 min', vip: true, urgentReady: true },
@@ -1861,9 +1882,14 @@
       0
     );
 
+    // No browser fica só { id, role, region } para os contadores regionais — sem dados pessoais.
+    const LOCAL_SIGNUPS_KEY = 'equiflow_local_signups';
+
     function safeGetLeads() {
       try {
-        const raw = window.localStorage.getItem('equiflow_validation_leads');
+        // Versões anteriores guardavam o lead completo (nome, email, WhatsApp) no browser.
+        window.localStorage.removeItem('equiflow_validation_leads');
+        const raw = window.localStorage.getItem(LOCAL_SIGNUPS_KEY);
         return raw ? JSON.parse(raw) : [];
       } catch (e) {
         return [];
@@ -1872,9 +1898,39 @@
 
     function safeSaveLeads(leads) {
       try {
-        window.localStorage.setItem('equiflow_validation_leads', JSON.stringify(leads));
+        window.localStorage.setItem(LOCAL_SIGNUPS_KEY, JSON.stringify(leads));
       } catch (e) {
         // Sandboxed preview iframe may block storage access; keep state in memory
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[c]);
+    }
+
+    const SUBMIT_ERROR_MESSAGES = {
+      'not-configured': 'O envio de inscrições ainda não está configurado. Tenta novamente mais tarde ou contacta-nos diretamente.',
+      network: 'Não foi possível enviar a inscrição. Verifica a ligação à internet e tenta novamente.',
+      rejected: 'A inscrição não foi aceite. Confirma o nome, o email e o WhatsApp e tenta novamente.'
+    };
+
+    async function sendLeadToSheets(payload) {
+      if (!LEADS_ENDPOINT) return { ok: false, reason: 'not-configured' };
+      try {
+        // text/plain = "simple request": não há preflight CORS, que o Apps Script não suporta.
+        const res = await fetch(LEADS_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+          redirect: 'follow'
+        });
+        if (!res.ok) return { ok: false, reason: 'rejected' };
+        const data = await res.json().catch(() => null);
+        return data && data.ok ? { ok: true } : { ok: false, reason: 'rejected' };
+      } catch (e) {
+        return { ok: false, reason: 'network' };
       }
     }
 
@@ -2193,8 +2249,12 @@
       renderChips();
     }
 
-    function submitLead(e) {
+    let isSubmitting = false;
+
+    async function submitLead(e) {
       e.preventDefault();
+      if (isSubmitting) return;
+      if (!document.getElementById('field-consent').checked) return;
       const lead = {
         id: 'EF-' + Date.now().toString().slice(-6),
         createdAt: new Date().toISOString(),
@@ -2209,7 +2269,34 @@
         interestedInVip: document.getElementById('field-vip').checked,
         notes: document.getElementById('field-notes').value.trim()
       };
-      state.leads.unshift(lead);
+
+      const btn = document.getElementById('submit-cta-btn');
+      const errorBox = document.getElementById('submit-error');
+      const originalLabel = btn.textContent;
+      isSubmitting = true;
+      btn.disabled = true;
+      btn.textContent = 'A enviar inscrição...';
+      errorBox.classList.add('hidden');
+
+      const result = await sendLeadToSheets({
+        ...lead,
+        privacyConsent: true,
+        privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+        website: document.getElementById('field-website').value,
+        source: 'standalone'
+      });
+
+      isSubmitting = false;
+      btn.disabled = false;
+      btn.textContent = originalLabel;
+
+      if (!result.ok) {
+        errorBox.textContent = SUBMIT_ERROR_MESSAGES[result.reason];
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      state.leads.unshift({ id: lead.id, role: lead.role, region: lead.region });
       safeSaveLeads(state.leads);
       if (REGION_HUBS[lead.region]) {
         state.activeHub = lead.region;
@@ -2218,11 +2305,11 @@
       renderRegions();
 
       document.getElementById('conf-title').textContent = `Lugar garantido (${lead.id})`;
-      document.getElementById('conf-desc').innerHTML = `Obrigado, <strong>${lead.name}</strong>. Registámos o teu perfil de <strong>${lead.role === 'cavaleiro' ? 'Cavaleiro / Proprietário' : 'Profissional Equestre'}</strong> em <strong>${lead.region}</strong>.`;
+      document.getElementById('conf-desc').innerHTML = `Obrigado, <strong>${escapeHtml(lead.name)}</strong>. Registámos o teu perfil de <strong>${lead.role === 'cavaleiro' ? 'Cavaleiro / Proprietário' : 'Profissional Equestre'}</strong> em <strong>${escapeHtml(lead.region)}</strong>.`;
       document.getElementById('conf-details').innerHTML = `
-        <div><strong>Especialidades:</strong> ${lead.categories.join(', ')}</div>
-        <div><strong>Frequência:</strong> ${lead.frequency}</div>
-        <div><strong>Contacto:</strong> ${lead.whatsapp} • ${lead.email}</div>
+        <div><strong>Especialidades:</strong> ${escapeHtml(lead.categories.join(', '))}</div>
+        <div><strong>Frequência:</strong> ${escapeHtml(lead.frequency)}</div>
+        <div><strong>Contacto:</strong> ${escapeHtml(lead.whatsapp)} • ${escapeHtml(lead.email)}</div>
         ${lead.interestedInVip ? '<div style="color: #94522a; font-weight: 700;">★ Acesso VIP / Fundador assinalado</div>' : ''}
       `;
       document.getElementById('lead-form').classList.add('hidden');
@@ -2233,17 +2320,8 @@
       document.getElementById('lead-form').reset();
       document.getElementById('lead-form').classList.remove('hidden');
       document.getElementById('confirmation-box').classList.add('hidden');
+      document.getElementById('submit-error').classList.add('hidden');
       updateProgress();
-    }
-
-    function exportLeads() {
-      const blob = new Blob([JSON.stringify(state.leads, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'equiflow_leads_validacao.json';
-      a.click();
-      URL.revokeObjectURL(url);
     }
 
     renderPreview();

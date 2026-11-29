@@ -7,7 +7,7 @@ import {
   MapPin,
   MessageSquare,
 } from 'lucide-react';
-import type { Booking, BookingStatus } from '../types/equiflow';
+import { formatBookingStatus, type Booking, type BookingStatus } from '../types/equiflow';
 
 interface BookingsAndChatViewProps {
   bookings: Booking[];
@@ -19,7 +19,7 @@ interface BookingsAndChatViewProps {
 const STATUS_BADGE: Record<BookingStatus, string> = {
   Pedido: 'bg-[#b98b48]/15 text-[#9a5b32]',
   Confirmado: 'bg-[#1c3a2d]/12 text-[#1c3a2d]',
-  'Pago (MB WAY)': 'bg-[#1c3a2d] text-white',
+  Pago: 'bg-[#1c3a2d] text-white',
   Concluído: 'bg-[#f1ede4] text-[#5c645e]',
   Recusado: 'bg-red-100 text-red-700',
 };
@@ -45,7 +45,7 @@ export const BookingsAndChatView: React.FC<BookingsAndChatViewProps> = ({
           Ainda não tens reservas ativas
         </h2>
         <p className="text-sm text-[#5c645e] mt-2">
-          Quando enviares um pedido de reserva a um profissional, poderás acompanhar aqui o estado, pagar por MB WAY e conversar por chat.
+          Quando enviares um pedido de reserva a um profissional, poderás acompanhar aqui o estado, pagar por MB WAY ou transferência e conversar por chat.
         </p>
         <button
           type="button"
@@ -107,7 +107,7 @@ export const BookingsAndChatView: React.FC<BookingsAndChatViewProps> = ({
                       STATUS_BADGE[bk.status]
                     }`}
                   >
-                    {bk.status}
+                    {formatBookingStatus(bk)}
                   </span>
                 </div>
 
@@ -149,14 +149,16 @@ export const BookingsAndChatView: React.FC<BookingsAndChatViewProps> = ({
               {activeBooking.status === 'Confirmado' && (
                 <button
                   type="button"
-                  onClick={() => onUpdateStatus(activeBooking.id, 'Pago (MB WAY)')}
+                  onClick={() => onUpdateStatus(activeBooking.id, 'Pago')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1c3a2d] text-[#f9f7f2] text-xs font-semibold hover:bg-[#142a20] cursor-pointer"
                 >
                   <CreditCard className="w-3.5 h-3.5" />
-                  Pagar com MB WAY ({activeBooking.total} €)
+                  {activeBooking.paymentMethod === 'MB WAY'
+                    ? `Pagar com MB WAY (${activeBooking.total} €)`
+                    : `Confirmar transferência (${activeBooking.total} €)`}
                 </button>
               )}
-              {activeBooking.status === 'Pago (MB WAY)' && (
+              {activeBooking.status === 'Pago' && (
                 <button
                   type="button"
                   onClick={() => onUpdateStatus(activeBooking.id, 'Concluído')}
