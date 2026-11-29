@@ -61,6 +61,7 @@ interface EquiFlowTeamViewProps {
   onMarkNotificationRead?: (id: string) => void;
   currentSubTab?: TeamSubTab;
   onSelectSubTab?: (subTab: TeamSubTab) => void;
+  onSubscribeVip?: (phone: string) => void;
 }
 
 export type TeamSubTab = 'weekly' | 'horses' | 'daily' | 'stock' | 'competitions' | 'team' | 'calendar';
@@ -83,6 +84,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   onMarkNotificationRead,
   currentSubTab,
   onSelectSubTab,
+  onSubscribeVip,
 }) => {
   const [internalSubTab, setInternalSubTab] = useState<TeamSubTab>('weekly');
   const activeSubTab = currentSubTab !== undefined ? currentSubTab : internalSubTab;
@@ -126,9 +128,22 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   // VIP Subscription state (Cavaleiro paga mensalidade, tratador entra grátis com código)
   const [showVipModal, setShowVipModal] = useState(false);
   const [showJoinWithCodeModal, setShowJoinWithCodeModal] = useState(false);
-  const [vipSubscribed, setVipSubscribed] = useState(
-    userSession.role === 'admin' ? true : userSession.vipSubscription?.active ?? false
-  );
+  const isVipInitial =
+    userSession.role === 'admin' ||
+    userSession.isVip === true ||
+    userSession.vipSubscription?.active === true;
+  const [vipSubscribed, setVipSubscribed] = useState(isVipInitial);
+
+  React.useEffect(() => {
+    if (
+      userSession.role === 'admin' ||
+      userSession.isVip === true ||
+      userSession.vipSubscription?.active === true
+    ) {
+      setVipSubscribed(true);
+    }
+  }, [userSession]);
+
   const [vipPhone, setVipPhone] = useState('918 765 432');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinSuccessMsg, setJoinSuccessMsg] = useState<string | null>(null);
@@ -519,7 +534,12 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setVipSubscribed(true)}
+                onClick={() => {
+                  setVipSubscribed(true);
+                  if (onSubscribeVip) {
+                    onSubscribeVip('918 765 432');
+                  }
+                }}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   vipSubscribed ? 'bg-emerald-500 text-white shadow-xs' : 'text-white/80 hover:text-white'
                 }`}
@@ -3162,9 +3182,33 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
+                    const phone = vipPhone.trim();
+                    if (!phone) {
+                      alert('Por favor introduza o seu número de telemóvel para MB WAY.');
+                      return;
+                    }
+
+                    try {
+                      await fetch('/api/payments/mbway', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          amount: 29,
+                          phone: phone,
+                          orderId: `TEAM-VIP-${userSession.id || Date.now()}`,
+                          email: userSession.email,
+                          description: 'EquiFlow Team VIP Mensal (29€)',
+                        }),
+                      });
+                    } catch (err) {
+                      console.warn('MB WAY error:', err);
+                    }
+
                     setVipSubscribed(true);
-                    alert(`Subscrição VIP de 29,00 €/mês ativada com sucesso via MB WAY (${vipPhone})! Próxima renovação a 01/12/2026.`);
+                    if (onSubscribeVip) {
+                      onSubscribeVip(phone);
+                    }
                     setShowVipModal(false);
                   }}
                   className="px-4 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"

@@ -1265,8 +1265,8 @@ export function App() {
         )
       );
     }
-    setUserSession((prev) => ({
-      ...prev,
+    const nextSession: UserSession = {
+      ...userSession,
       isVip: true,
       vipSubscription: {
         active: true,
@@ -1275,13 +1275,59 @@ export function App() {
         status: 'Ativa',
         subscribedAt: new Date().toLocaleDateString('pt-PT'),
         nextRenewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('pt-PT'),
-        paymentMethod: data.mbWayPhone ? 'MB WAY' : 'Cartão / Multibanco',
+        paymentMethod: (data.mbWayPhone ? 'MB WAY' : 'Cartão / Multibanco') as 'MB WAY' | 'Cartão / Multibanco',
         mbWayPhone: data.mbWayPhone,
         invitesCount: 5,
       },
-    }));
+    };
+    setUserSession(nextSession);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
+    }
+    setRegisteredUsers((prev) =>
+      prev.map((u) => (u.id === userSession.id ? { ...u, isVip: true } : u))
+    );
+    const matchingReg = registeredUsers.find((u) => u.id === userSession.id);
+    if (matchingReg) {
+      saveRegistrationToCloud({ ...matchingReg, isVip: true }).catch(console.warn);
+    }
     setShowVipModal(false);
     showToast('👑 Subscrição VIP de 25€/mês ativada! Perfil e vagas em destaque no topo das pesquisas.');
+  };
+
+  const handleSubscribeTeamVip = async (mbWayPhone?: string) => {
+    const updatedVip = {
+      active: true,
+      planName: 'EquiFlow Team VIP (Ilimitado)',
+      monthlyPrice: 29,
+      status: 'Ativa' as const,
+      subscribedAt: new Date().toLocaleDateString('pt-PT'),
+      nextRenewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('pt-PT'),
+      paymentMethod: (mbWayPhone ? 'MB WAY' : 'Cartão / Multibanco') as 'MB WAY' | 'Cartão / Multibanco',
+      mbWayPhone: mbWayPhone || '918 765 432',
+      invitesCount: 10,
+    };
+
+    const nextSession: UserSession = {
+      ...userSession,
+      isVip: true,
+      vipSubscription: updatedVip,
+    };
+
+    setUserSession(nextSession);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
+    }
+
+    setRegisteredUsers((prev) =>
+      prev.map((u) => (u.id === userSession.id ? { ...u, isVip: true } : u))
+    );
+    const matchingReg = registeredUsers.find((u) => u.id === userSession.id);
+    if (matchingReg) {
+      saveRegistrationToCloud({ ...matchingReg, isVip: true }).catch(console.warn);
+    }
+
+    showToast('👑 Subscrição EquiFlow Team VIP ativada com sucesso! Todas as ferramentas de equipa estão desbloqueadas.');
   };
 
   const handleBookTransportRide = (rideId: string, horseName: string, notes: string) => {
@@ -1446,6 +1492,7 @@ export function App() {
               onMarkNotificationRead={handleMarkNotificationRead}
               currentSubTab={teamSubTab}
               onSelectSubTab={setTeamSubTab}
+              onSubscribeVip={handleSubscribeTeamVip}
             />
           ) : (
             <div className="bg-white rounded-2xl border border-[#e5dfd3] p-12 text-center space-y-4 max-w-lg mx-auto shadow-xs">

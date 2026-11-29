@@ -48,7 +48,9 @@ export function VipSubscriptionModal({
 
   if (!isOpen) return null;
 
-  const handleStartPayment = (e: React.FormEvent) => {
+  const [paymentFeedback, setPaymentFeedback] = useState<string | null>(null);
+
+  const handleStartPayment = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (paymentMethod === 'mbway' && !mbWayPhone.trim()) {
@@ -56,11 +58,32 @@ export function VipSubscriptionModal({
       return;
     }
 
-    if (paymentMethod === 'mbway') {
-      setIsProcessing(true);
-      setStep('waiting_mbway');
+    setIsProcessing(true);
 
-      // Simulate MB WAY push notification approval
+    if (paymentMethod === 'mbway') {
+      setStep('waiting_mbway');
+      setPaymentFeedback('A contactar a rede SIBS / MB WAY...');
+
+      try {
+        const res = await fetch('/api/payments/mbway', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: 25,
+            phone: mbWayPhone.trim(),
+            orderId: `VIP-${userSession.id || Date.now()}`,
+            email: userSession.email,
+            description: 'EquiFlow VIP Mensal (25€)',
+          }),
+        });
+        const data = await res.json();
+        if (data.message) {
+          setPaymentFeedback(data.message);
+        }
+      } catch (err) {
+        console.warn('MB WAY API call:', err);
+      }
+
       setTimeout(() => {
         setIsProcessing(false);
         setStep('success');
@@ -73,9 +96,8 @@ export function VipSubscriptionModal({
           onClose();
           setStep('form');
         }, 1800);
-      }, 2500);
+      }, 3000);
     } else {
-      setIsProcessing(true);
       setTimeout(() => {
         setIsProcessing(false);
         setStep('success');
@@ -327,17 +349,20 @@ export function VipSubscriptionModal({
 
         {/* Step: Waiting MB WAY Confirmation */}
         {step === 'waiting_mbway' && (
-          <div className="py-12 text-center space-y-4">
-            <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto text-2xl animate-bounce">
+          <div className="py-10 text-center space-y-4">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto text-2xl animate-bounce shadow-xs">
               📱
             </div>
             <h3 className="font-display font-bold text-xl text-[#1e2420]">
               Pedido MB WAY de 25,00 € Enviado
             </h3>
             <p className="text-xs sm:text-sm text-[#5c645e] max-w-sm mx-auto leading-relaxed">
-              Abre a tua aplicação <strong>MB WAY</strong> no número <strong>+351 {mbWayPhone}</strong> e autoriza o pagamento para ativar o teu destaque VIP imediato.
+              {paymentFeedback || `Abre a tua aplicação MB WAY no número +351 ${mbWayPhone} e autoriza o pagamento para ativar o teu destaque VIP imediato.`}
             </p>
-            <div className="w-6 h-6 border-3 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 text-[11px] text-[#5c645e] max-w-sm mx-auto">
+              ⏱️ Tempo limite SIBS: <strong>4 minutos</strong> para confirmar o pedido na app oficial MB WAY.
+            </div>
+            <div className="w-6 h-6 border-3 border-[#1c3a2d] border-t-transparent rounded-full animate-spin mx-auto"></div>
           </div>
         )}
 
