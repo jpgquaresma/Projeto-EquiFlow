@@ -434,6 +434,83 @@ export async function saveRegistrationToCloud(
 }
 
 /**
+ * Update specific fields (e.g. isVip, identityVerified, paymentVerified) of a single user via PUT /api/registrations.
+ */
+export async function updateRegistrationFieldsInCloud(
+  userId: string,
+  fields: Partial<Pick<RegisteredUser, 'isVip' | 'identityVerified' | 'experienceVerified' | 'paymentVerified' | 'accessStatus'>>,
+  adminPin?: string
+): Promise<CloudSyncResult<RegisteredUser[]>> {
+  const payload = { userId, ...fields };
+
+  try {
+    const res = await fetch(API_BASE, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': getAdminPinHeader(adminPin),
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.ok) {
+      const body = await res.json().catch(() => null);
+      const updatedList = readLocalUsers().map((u) =>
+        u.id === userId ? { ...u, ...fields } : u
+      );
+      writeLocalUsers(updatedList);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(CLOUD_INITIALIZED_KEY, 'true');
+      }
+      return {
+        ok: true,
+        synced: true,
+        status: res.status,
+        data: body?.updated || [],
+      };
+    }
+
+    const errorMsg = await parseErrorMessage(res);
+    if (res.status >= 400 && res.status < 500) {
+      return {
+        ok: false,
+        synced: false,
+        queued: false,
+        status: res.status,
+        error: errorMsg,
+      };
+    }
+
+    enqueuePendingItem({
+      id: userId,
+      op: 'status',
+      payload,
+      createdAtIso: new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      synced: false,
+      queued: true,
+      status: res.status,
+      error: errorMsg,
+    };
+  } catch (err) {
+    enqueuePendingItem({
+      id: userId,
+      op: 'status',
+      payload,
+      createdAtIso: new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      synced: false,
+      queued: true,
+      error: err instanceof Error ? err.message : 'Sem ligação ao servidor',
+    };
+  }
+}
+
+/**
  * Update a single user's access status (or fields) via PUT /api/registrations with x-admin-pin.
  */
 export async function updateRegistrationStatusInCloud(
@@ -631,6 +708,7 @@ export async function deleteRegistrationInCloud(
       };
     }
 
+    writeLocalUsers(readLocalUsers().filter((u) => u.id !== userId));
     enqueuePendingItem({
       id: userId,
       op: 'delete',
@@ -645,6 +723,7 @@ export async function deleteRegistrationInCloud(
       error: errorMsg,
     };
   } catch (err) {
+    writeLocalUsers(readLocalUsers().filter((u) => u.id !== userId));
     enqueuePendingItem({
       id: userId,
       op: 'delete',

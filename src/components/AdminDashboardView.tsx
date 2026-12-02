@@ -55,6 +55,10 @@ export interface AdminDashboardViewProps {
   onApproveUser?: (userId: string) => Promise<CloudSyncResult | void> | void;
   onRejectUser?: (userId: string) => Promise<CloudSyncResult | void> | void;
   onDeleteUser?: (userId: string) => Promise<CloudSyncResult | void> | void;
+  onUpdateUserFields?: (
+    userId: string,
+    fields: Partial<Pick<RegisteredUser, 'isVip' | 'identityVerified' | 'experienceVerified' | 'paymentVerified'>>
+  ) => Promise<CloudSyncResult | void> | void;
   onAddUser?: (user: RegisteredUser) => Promise<CloudSyncResult | void> | void;
   onApproveAllPending?: (userIds: string[]) => Promise<CloudSyncResult | void> | void;
   onCreateCompetition: (comp: Competition) => void;
@@ -114,6 +118,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   onApproveUser,
   onRejectUser,
   onDeleteUser,
+  onUpdateUserFields,
   onAddUser,
   onApproveAllPending,
   onCreateCompetition,
@@ -611,25 +616,39 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
-  const handleToggleUserVerification = (userId: string, type: 'identity' | 'vip') => {
+  const handleToggleUserVerification = async (userId: string, type: 'identity' | 'vip') => {
+    const targetUser = registeredUsers.find((u) => u.id === userId);
+    if (!targetUser) return;
+
+    const fields =
+      type === 'identity'
+        ? {
+            identityVerified: !targetUser.identityVerified,
+            paymentVerified: !targetUser.identityVerified,
+          }
+        : { isVip: !targetUser.isVip };
+
     onToggleVerification(userId, type === 'identity' ? 'identity' : 'experience');
+
+    if (onUpdateUserFields) {
+      const res = await onUpdateUserFields(userId, fields);
+      if (res && !res.ok && !res.queued) {
+        showNotification(`Erro ao guardar alteração na cloud para ${targetUser.name}: ${res.error || 'Verifica o PIN do Gestor.'}`);
+        return;
+      }
+    }
+
     setRegisteredUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === userId) {
-          if (type === 'identity') {
-            const next = !u.identityVerified;
-            showNotification(`Verificação de identidade de ${u.name} alterada para: ${next ? 'Validado ✅' : 'Pendente'}`);
-            return { ...u, identityVerified: next, paymentVerified: next };
-          }
-          if (type === 'vip') {
-            const next = !u.isVip;
-            showNotification(`Estatuto VIP de ${u.name}: ${next ? 'Ativado 👑' : 'Desativado'}`);
-            return { ...u, isVip: next };
-          }
-        }
-        return u;
-      })
+      prev.map((u) => (u.id === userId ? { ...u, ...fields } : u))
     );
+
+    if (type === 'identity') {
+      const next = !targetUser.identityVerified;
+      showNotification(`Verificação de identidade de ${targetUser.name} alterada para: ${next ? 'Validado ✅' : 'Pendente'}`);
+    } else {
+      const next = !targetUser.isVip;
+      showNotification(`Estatuto VIP de ${targetUser.name}: ${next ? 'Ativado 👑' : 'Removido ❌'}`);
+    }
   };
 
   const handleApproveUserAccess = async (userId: string) => {

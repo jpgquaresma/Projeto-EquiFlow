@@ -136,13 +136,11 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   const [vipSubscribed, setVipSubscribed] = useState(isVipInitial);
 
   React.useEffect(() => {
-    if (
+    const isNowVip =
       userSession.role === 'admin' ||
       userSession.isVip === true ||
-      userSession.vipSubscription?.active === true
-    ) {
-      setVipSubscribed(true);
-    }
+      userSession.vipSubscription?.active === true;
+    setVipSubscribed(isNowVip);
   }, [userSession]);
 
   const [vipPhone, setVipPhone] = useState('918 765 432');

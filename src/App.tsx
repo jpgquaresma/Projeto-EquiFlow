@@ -62,6 +62,7 @@ import {
   fetchRegistrationsFromCloud,
   flushPendingSyncQueue,
   saveRegistrationToCloud,
+  updateRegistrationFieldsInCloud,
   updateRegistrationStatusInCloud,
   type CloudFetchResult,
   type CloudSyncResult,
@@ -333,6 +334,60 @@ export function App() {
       const realUsers = result.users.filter((u) => !MOCK_USER_IDS.has(u.id));
       if (result.ok) {
         setRegisteredUsers(realUsers);
+
+        // Enforce real-time deletion, blocking, and VIP removal on active user session
+        const activeSession = userSessionRef.current;
+        if (
+          activeSession &&
+          (activeSession.role === 'cavaleiro' || activeSession.role === 'tratador') &&
+          activeSession.id !== 'guest'
+        ) {
+          const sessionEmail = activeSession.email?.trim().toLowerCase() || '';
+          const matchedCloudUser = realUsers.find(
+            (u) =>
+              u.id === activeSession.id ||
+              (sessionEmail !== '' && u.email?.trim().toLowerCase() === sessionEmail)
+          );
+
+          if (!matchedCloudUser || matchedCloudUser.accessStatus === 'bloqueado') {
+            const guestSession: UserSession = {
+              id: 'guest',
+              name: 'Visitante',
+              role: 'visitante',
+              accessStatus: 'pendente',
+            };
+            setUserSession(guestSession);
+            if (typeof window !== 'undefined') {
+              localStorage.removeItem('equiflow_session');
+            }
+            setActiveTab('discover');
+          } else {
+            const cloudIsVip = Boolean(matchedCloudUser.isVip);
+            const sessionIsVip = Boolean(activeSession.isVip || activeSession.vipSubscription?.active);
+            if (cloudIsVip !== sessionIsVip) {
+              const syncedSession: UserSession = {
+                ...activeSession,
+                isVip: cloudIsVip,
+                vipSubscription: cloudIsVip
+                  ? activeSession.vipSubscription || {
+                      active: true,
+                      planName: activeSession.role === 'cavaleiro' ? 'EquiFlow Team VIP (Ilimitado)' : 'Destaque VIP EquiFlow',
+                      monthlyPrice: activeSession.role === 'cavaleiro' ? 29 : 25,
+                      status: 'Ativa',
+                      subscribedAt: new Date().toLocaleDateString('pt-PT'),
+                      nextRenewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('pt-PT'),
+                      paymentMethod: 'Cartão / Multibanco',
+                      invitesCount: 5,
+                    }
+                  : undefined,
+              };
+              setUserSession(syncedSession);
+              if (typeof window !== 'undefined') {
+                localStorage.setItem('equiflow_session', JSON.stringify(syncedSession));
+              }
+            }
+          }
+        }
       } else if (realUsers.length > 0) {
         setRegisteredUsers(realUsers);
       }
@@ -1197,7 +1252,7 @@ export function App() {
     if (activeTab !== 'admin' && pendingUser?.accessStatus !== 'pendente') return;
     const intervalId = window.setInterval(() => {
       refreshCloudUsers();
-    }, 15000);
+    }, 120000);
     return () => window.clearInterval(intervalId);
   }, [activeTab, pendingUser?.accessStatus, refreshCloudUsers]);
 
@@ -1678,11 +1733,60 @@ export function App() {
     showToast('🗑️ Pedido de transporte eliminado.');
   };
 
+  const handleUpdateUserFieldsFromAdmin = async (
+    userId: string,
+    fields: Partial<Pick<RegisteredUser, 'isVip' | 'identityVerified' | 'experienceVerified' | 'paymentVerified'>>
+  ): Promise<CloudSyncResult<RegisteredUser[]>> => {
+    const adminPin =
+      typeof window !== 'undefined'
+        ? sessionStorage.getItem('equiflow_admin_pin') || undefined
+        : undefined;
+    const res = await updateRegistrationFieldsInCloud(userId, fields, adminPin);
+    if (!res.ok && !res.queued) {
+      showToast(`Erro ao atualizar utilizador na cloud: ${res.error || 'Verifica o PIN do Gestor.'}`);
+      return res;
+    }
+
+    setRegisteredUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, ...fields } : u))
+    );
+
+    if (typeof fields.isVip === 'boolean') {
+      const targetIsVip = fields.isVip;
+      setCustomProfessionals((prev) =>
+        prev.map((p) =>
+          p.id === userId
+            ? { ...p, isVip: targetIsVip, vipBadgeText: targetIsVip ? '👑 VIP Destaque' : undefined }
+            : p
+        )
+      );
+
+      // Immediately update active session if it belongs to this user
+      const targetUser = registeredUsers.find((u) => u.id === userId);
+      const targetEmail = targetUser?.email?.trim().toLowerCase() || '';
+      const activeEmail = userSession.email?.trim().toLowerCase() || '';
+      if (userSession.id === userId || (targetEmail !== '' && targetEmail === activeEmail)) {
+        const nextSession: UserSession = {
+          ...userSession,
+          isVip: targetIsVip,
+          vipSubscription: targetIsVip ? userSession.vipSubscription : undefined,
+        };
+        setUserSession(nextSession);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
+        }
+      }
+    }
+
+    return res;
+  };
+
   const handleDeleteUserFromAdmin = async (userId: string): Promise<CloudSyncResult<{ id: string }>> => {
     const adminPin =
       typeof window !== 'undefined'
         ? sessionStorage.getItem('equiflow_admin_pin') || undefined
         : undefined;
+    const targetUser = registeredUsers.find((u) => u.id === userId);
     const res = await deleteRegistrationInCloud(userId, adminPin);
     if (!res.ok && !res.queued) {
       showToast(`Erro ao eliminar utilizador na cloud: ${res.error || 'Verifica o PIN do Gestor.'}`);
@@ -1693,6 +1797,23 @@ export function App() {
     if (pendingUser?.id === userId) {
       setPendingUser(null);
     }
+
+    // Immediately terminate active session if the deleted account is currently logged in
+    const targetEmail = targetUser?.email?.trim().toLowerCase() || '';
+    const activeEmail = userSession.email?.trim().toLowerCase() || '';
+    if (userSession.id === userId || (targetEmail !== '' && targetEmail === activeEmail)) {
+      const guestSession: UserSession = {
+        id: 'guest',
+        name: 'Visitante',
+        role: 'visitante',
+        accessStatus: 'pendente',
+      };
+      setUserSession(guestSession);
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('equiflow_session');
+      }
+    }
+
     showToast('Utilizador eliminado permanentemente da EquiFlow.');
     return res;
   };
@@ -1927,6 +2048,7 @@ export function App() {
             onApproveUser={handleApproveUser}
             onRejectUser={handleRejectUser}
             onDeleteUser={handleDeleteUserFromAdmin}
+            onUpdateUserFields={handleUpdateUserFieldsFromAdmin}
             onAddUser={handleAddUserFromAdmin}
             onApproveAllPending={handleApproveAllPending}
             onCreateCompetition={handleCreateCompetition}
