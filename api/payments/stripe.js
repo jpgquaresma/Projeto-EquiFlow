@@ -118,7 +118,7 @@ export default async function handler(req, res) {
 
         if (Array.isArray(explicitMethods) && explicitMethods.length > 0) {
           explicitMethods.forEach((m, idx) => {
-            params.append(`payment_method_types[${idx}]`, m);
+            params.append(`allowed_payment_method_types[${idx}]`, m);
           });
         }
 
