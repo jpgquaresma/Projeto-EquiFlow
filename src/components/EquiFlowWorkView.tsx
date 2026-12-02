@@ -210,9 +210,9 @@ export function EquiFlowWorkView({
   const handleSubmitApplication = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedJobForApply) return;
-    const cleanName = applicantName.trim() || 'Marta Antunes';
-    const cleanPhone = applicantPhone.trim() || '+351 939 210 794';
-    const cleanEmail = applicantEmail.trim() || 'marta.groom@equiflow.pt';
+    const cleanName = applicantName.trim() || userSession.name || 'Candidato EquiFlow';
+    const cleanPhone = applicantPhone.trim() || '';
+    const cleanEmail = applicantEmail.trim() || userSession.email || '';
 
     onApplyJob({
       jobId: selectedJobForApply.id,

@@ -165,13 +165,7 @@ export const EquiFlowSocialView: React.FC<EquiFlowSocialViewProps> = ({
   const [newReelHorse, setNewReelHorse] = useState('');
   const [newReelLocation, setNewReelLocation] = useState('');
   const [newReelAuthorName, setNewReelAuthorName] = useState(
-    userSession.role === 'admin'
-      ? 'Dona da App (EquiFlow)'
-      : userSession.role === 'tratador'
-      ? 'Inês Magalhães'
-      : userSession.role === 'cavaleiro'
-      ? 'Rodrigo Almeida'
-      : 'Cavaleiro / Membro'
+    userSession.name || 'Membro EquiFlow'
   );
   const [newReelAuthorRole, setNewReelAuthorRole] = useState<'Cavaleiro' | 'Tratador' | 'Veterinário' | 'Ferrador' | 'Proprietário'>(
     userSession.role === 'tratador' ? 'Tratador' : 'Cavaleiro'
@@ -187,13 +181,7 @@ export const EquiFlowSocialView: React.FC<EquiFlowSocialViewProps> = ({
   const [newPostLocation, setNewPostLocation] = useState('');
   const [newPostImageUrl, setNewPostImageUrl] = useState('');
   const [newPostAuthorName, setNewPostAuthorName] = useState(
-    userSession.role === 'admin'
-      ? 'Dona da App (EquiFlow)'
-      : userSession.role === 'tratador'
-      ? 'Inês Magalhães'
-      : userSession.role === 'cavaleiro'
-      ? 'Rodrigo Almeida'
-      : 'Membro da Comunidade'
+    userSession.name || 'Membro EquiFlow'
   );
   const [newPostAuthorRole, setNewPostAuthorRole] = useState<'Cavaleiro' | 'Tratador' | 'Veterinário' | 'Ferrador' | 'Proprietário'>(
     userSession.role === 'tratador' ? 'Tratador' : userSession.role === 'cavaleiro' ? 'Cavaleiro' : 'Proprietário'
@@ -209,7 +197,7 @@ export const EquiFlowSocialView: React.FC<EquiFlowSocialViewProps> = ({
   const [reviewContext, setReviewContext] = useState('');
   const [reviewComment, setReviewComment] = useState('');
   const [reviewAuthorName, setReviewAuthorName] = useState(
-    userSession.name || (userSession.role === 'cavaleiro' ? 'Rodrigo Almeida' : 'Quinta Equestre')
+    userSession.name || 'Membro EquiFlow'
   );
   const [reviewAuthorRole, setReviewAuthorRole] = useState(
     userSession.role === 'cavaleiro' ? 'Cavaleiro' : 'Proprietário de Cavalos'
@@ -272,14 +260,7 @@ export const EquiFlowSocialView: React.FC<EquiFlowSocialViewProps> = ({
     e.preventDefault();
     if (!reelCommentInput.trim() || !currentReel) return;
 
-    const authorName =
-      userSession.role === 'admin'
-        ? 'Dona da App'
-        : userSession.role === 'tratador'
-        ? 'Inês Magalhães'
-        : userSession.role === 'cavaleiro'
-        ? 'Rodrigo Almeida'
-        : 'Membro';
+    const authorName = userSession.name || 'Membro EquiFlow';
 
     const authorRole =
       userSession.role === 'tratador'
@@ -392,14 +373,7 @@ export const EquiFlowSocialView: React.FC<EquiFlowSocialViewProps> = ({
     const text = commentInputs[postId]?.trim();
     if (!text) return;
 
-    const authorName =
-      userSession.role === 'admin'
-        ? 'Dona da App'
-        : userSession.role === 'tratador'
-        ? 'Inês Magalhães'
-        : userSession.role === 'cavaleiro'
-        ? 'Rodrigo Almeida'
-        : 'Utilizador';
+    const authorName = userSession.name || 'Membro EquiFlow';
 
     const authorRole =
       userSession.role === 'tratador'

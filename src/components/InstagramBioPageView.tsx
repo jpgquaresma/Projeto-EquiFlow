@@ -702,19 +702,16 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
           </a>
         </div>
 
-        {/* Testimonials */}
+        {/* Official Community Highlight */}
         <div className="pt-2 text-center space-y-2">
           <div className="flex items-center justify-center gap-1 text-amber-400">
             {[...Array(5)].map((_, i) => (
               <Star key={i} className="w-3.5 h-3.5 fill-current" />
             ))}
           </div>
-          <p className="text-xs text-white/80 italic max-w-xs mx-auto">
-            "Excelente plataforma para encontrar tratadores de confiança para os concursos. Recomendo a todos os cavaleiros em Portugal."
+          <p className="text-xs text-white/80 max-w-xs mx-auto">
+            Rede equestre verificada em Portugal e Espanha — apenas profissionais, cavaleiros e transportadores reais validados pela EquiFlow.
           </p>
-          <span className="text-[10px] uppercase font-bold text-white/60 block">
-            — Rodrigo Almeida, Cavaleiro Internacional CSI 3*
-          </span>
         </div>
 
         {/* Footer */}

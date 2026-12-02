@@ -520,35 +520,6 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
             <span className="text-xs text-white/60">
               Sessão: <strong>{userSession.name}</strong> ({userSession.role === 'cavaleiro' ? 'Cavaleiro' : userSession.role === 'tratador' ? 'Tratador' : 'Administrador'})
             </span>
-
-            {/* Quick Demo Preview vs VIP Active toggle for testing & user */}
-            <div className="flex items-center gap-1 bg-black/30 backdrop-blur-md p-1 rounded-xl border border-white/20 sm:ml-auto">
-              <button
-                type="button"
-                onClick={() => setVipSubscribed(false)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  !vipSubscribed ? 'bg-amber-400 text-[#142a20] shadow-xs' : 'text-white/80 hover:text-white'
-                }`}
-              >
-                <Film className="w-3.5 h-3.5" />
-                <span>🔒 Vídeo & Exemplo Demo</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setVipSubscribed(true);
-                  if (onSubscribeVip) {
-                    onSubscribeVip('918 765 432');
-                  }
-                }}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  vipSubscribed ? 'bg-emerald-500 text-white shadow-xs' : 'text-white/80 hover:text-white'
-                }`}
-              >
-                <Crown className="w-3.5 h-3.5 text-amber-300" />
-                <span>🔓 VIP Desbloqueado</span>
-              </button>
-            </div>
           </div>
         </div>
       </div>
@@ -587,7 +558,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 className="w-full py-2.5 px-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Crown className="w-4 h-4" />
-                <span>Subscrever VIP com MB WAY</span>
+                <span>Subscrever VIP (Stripe / MB WAY)</span>
               </button>
             </div>
           </div>

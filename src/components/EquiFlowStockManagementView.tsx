@@ -17,7 +17,6 @@ import {
   Info,
 } from 'lucide-react';
 import type { StockItem, StockCategory, Horse } from '../types/equiflow';
-import { INITIAL_STOCK_ITEMS } from '../data/mockData';
 
 interface EquiFlowStockManagementViewProps {
   horsesCount: number;
@@ -77,11 +76,15 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
       const saved = localStorage.getItem('equiflow_team_stock');
       if (saved) {
         try {
-          return JSON.parse(saved);
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            // Purge legacy demo stock IDs
+            return parsed.filter((s: StockItem) => s && !String(s.id).startsWith('stk-'));
+          }
         } catch {}
       }
     }
-    return INITIAL_STOCK_ITEMS;
+    return [];
   });
 
   useEffect(() => {

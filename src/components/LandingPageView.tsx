@@ -20,9 +20,12 @@ import {
   Play,
 } from 'lucide-react';
 
+import type { Professional } from '../types/equiflow';
+
 interface LandingPageViewProps {
   onExploreMvp: () => void;
   onOpenRegister?: () => void;
+  professionals?: Professional[];
 }
 
 type LeadRole = 'cavaleiro' | 'profissional';
@@ -49,118 +52,6 @@ interface ValidationLead {
   notes: string;
 }
 
-const PREVIEW_DATA: Record<
-  PreviewCategory,
-  {
-    initials: string;
-    name: string;
-    title: string;
-    region: string;
-    badge: string;
-    rate: string;
-    response: string;
-    urgentReady: boolean;
-    isVip: boolean;
-  }[]
-> = {
-  Grooms: [
-    {
-      initials: 'MC',
-      name: 'Marta Cardoso',
-      title: 'Groom de Concursos CSN / CSI',
-      region: 'Ribatejo • Golegã & Lisboa',
-      badge: 'Identidade & Referências Verificadas',
-      rate: '€95 / dia',
-      response: '< 10 min',
-      urgentReady: true,
-      isVip: true,
-    },
-    {
-      initials: 'TP',
-      name: 'Tiago Pereira',
-      title: 'Tratador de Estábulo & Preparação',
-      region: 'Algarve • Vilamoura',
-      badge: 'Identidade Verificada',
-      rate: '€80 / dia',
-      response: '< 30 min',
-      urgentReady: false,
-      isVip: false,
-    },
-  ],
-  Ferradores: [
-    {
-      initials: 'DS',
-      name: 'Diogo Sousa',
-      title: 'Ferrador Ortopédico & Desportivo',
-      region: 'Lisboa & Tejo • Cascais',
-      badge: 'Certificação & Seguro Validados',
-      rate: '€90 / serviço',
-      response: '< 20 min',
-      urgentReady: false,
-      isVip: true,
-    },
-    {
-      initials: 'RA',
-      name: 'Rui Almeida',
-      title: 'Ferração Desportiva & Rotina',
-      region: 'Porto & Norte',
-      badge: 'Identidade Verificada',
-      rate: '€75 / serviço',
-      response: '< 45 min',
-      urgentReady: false,
-      isVip: false,
-    },
-  ],
-  Veterinários: [
-    {
-      initials: 'AF',
-      name: 'Dra. Ana Ferreira',
-      title: 'Médica Veterinária Equina (Urgência 24h)',
-      region: 'Algarve • Vilamoura & Alentejo',
-      badge: 'Cédula OMV Verificada',
-      rate: '€120 / chamada',
-      response: '< 8 min',
-      urgentReady: true,
-      isVip: true,
-    },
-    {
-      initials: 'JM',
-      name: 'Dr. João Mendes',
-      title: 'Clínica Equina & Reprodução',
-      region: 'Ribatejo / Golegã',
-      badge: 'Cédula OMV Verificada',
-      rate: '€100 / consulta',
-      response: '< 25 min',
-      urgentReady: false,
-      isVip: false,
-    },
-  ],
-  Transporte: [
-    {
-      initials: 'LT',
-      name: 'LusoTrans Equus',
-      title: 'Camião 6 Cavalos & Reboque Climatizado',
-      region: 'Portugal Continental & Espanha',
-      badge: 'Licença DGAV Verificada',
-      rate: '€1,25 / km',
-      response: '< 15 min',
-      urgentReady: true,
-      isVip: true,
-    },
-    {
-      initials: 'HC',
-      name: 'Henrique Costa',
-      title: 'Transporte Individual Urgente (2 Cavalos)',
-      region: 'Lisboa • Santarém • Porto',
-      badge: 'Licença DGAV Verificada',
-      rate: '€1,10 / km',
-      response: '< 35 min',
-      urgentReady: false,
-      isVip: false,
-    },
-  ],
-};
-
 const REGION_HUBS: Record<
   RegionKey,
   {
@@ -174,50 +65,47 @@ const REGION_HUBS: Record<
 > = {
   'Porto & Norte': {
     polosCount: 14,
-    baseRiders: 18,
-    basePros: 11,
+    baseRiders: 0,
+    basePros: 0,
     circuits: 'Esposende • Matosinhos • Braga • Ponte de Lima • Guimarães',
     focus: 'Saltos de Obstáculos, Centros Hípicos & Transporte Regional',
     demand: 'Alta procura por Grooms e Ferradores ao fim de semana',
   },
   'Ribatejo / Golegã': {
     polosCount: 22,
-    baseRiders: 26,
-    basePros: 18,
+    baseRiders: 0,
+    basePros: 0,
     circuits: 'Golegã • Santarém • Abrantes • Coruche • Azambuja',
     focus: 'Dressage, Cavalo Lusitano, Feira da Golegã & Coudelarias',
     demand: 'Procura intensa de Tratadores, Ferradores e Clínica Equina',
   },
   'Lisboa & Tejo': {
     polosCount: 19,
-    baseRiders: 24,
-    basePros: 13,
+    baseRiders: 0,
+    basePros: 0,
     circuits: 'Cascais • Beloura • Sociedade Hípica Portuguesa • Oeiras • Mafra',
     focus: 'CSN/CSI, Estabulagem Premium & Apoio Diário',
     demand: 'Urgência em prova e substituição rápida de Grooms',
   },
   Alentejo: {
     polosCount: 16,
-    baseRiders: 11,
-    basePros: 7,
+    baseRiders: 0,
+    basePros: 0,
     circuits: 'Évora • Alter do Chão • Elvas • Comporta • Reguengos',
     focus: 'Coudelarias, Criação, Endurance & Transporte Longo Curso',
     demand: 'Necessidade contínua de Veterinários, Ferradores e Transporte DGAV',
   },
   'Algarve / Vilamoura': {
     polosCount: 11,
-    baseRiders: 14,
-    basePros: 7,
+    baseRiders: 0,
+    basePros: 0,
     circuits: 'Vilamoura Atlantic Tour • Vale do Lobo • Quarteira • Portimão',
     focus: 'Circuitos Internacionais CSI & Temporadas de Inverno',
     demand: 'Equipas internacionais a contratar Grooms e Apoio 24h',
   },
 };
 
-const BASE_TOTAL_LEADS = Object.values(REGION_HUBS).reduce(
-  (sum, hub) => sum + hub.baseRiders + hub.basePros,
-  0
-);
+const BASE_TOTAL_LEADS = 0;
 
 const VERIFICATION_SPECS: Record<
   PreviewCategory,
@@ -357,7 +245,11 @@ const FAQS = [
   },
 ];
 
-export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp, onOpenRegister }) => {
+export const LandingPageView: React.FC<LandingPageViewProps> = ({
+  onExploreMvp,
+  onOpenRegister,
+  professionals = [],
+}) => {
   const [previewCategory, setPreviewCategory] = useState<PreviewCategory>('Grooms');
   const [urgentPreview, setUrgentPreview] = useState(false);
   const [activeRegionHub, setActiveRegionHub] = useState<RegionKey>('Ribatejo / Golegã');
@@ -480,11 +372,38 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp, 
 
   const activeRegionMetrics = regionMetricsMap[activeRegionHub];
   const totalWaitlistCount = BASE_TOTAL_LEADS + leads.length;
-  const activeRegionSharePct = Math.round(
-    (activeRegionMetrics.totalInscritos / totalWaitlistCount) * 100
-  );
+  const activeRegionSharePct =
+    totalWaitlistCount > 0
+      ? Math.round((activeRegionMetrics.totalInscritos / totalWaitlistCount) * 100)
+      : 0;
 
-  const rawPreviewItems = PREVIEW_DATA[previewCategory];
+  const categoryMatches = (pro: Professional, cat: PreviewCategory) => {
+    if (cat === 'Grooms') return pro.category === 'Groom / Tratador';
+    if (cat === 'Ferradores') return pro.category === 'Ferrador';
+    if (cat === 'Veterinários') return pro.category === 'Veterinário / Emergência';
+    return pro.category === 'Transporte';
+  };
+
+  const rawPreviewItems = professionals
+    .filter((pro) => categoryMatches(pro, previewCategory))
+    .slice(0, 3)
+    .map((pro) => ({
+      initials: pro.name
+        .split(' ')
+        .map((n) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase(),
+      name: pro.name,
+      title: pro.headline || pro.category,
+      region: `${pro.region}${pro.city ? ` • ${pro.city}` : ''}`,
+      badge: pro.verifiedIdentity ? 'Identidade Verificada' : 'Membro Aprovado EquiFlow',
+      rate: `€${pro.dailyRate} / ${pro.rateUnit}`,
+      response: pro.responseTime || '< 1h',
+      urgentReady: Boolean(pro.emergencyReady || pro.availableNow),
+      isVip: Boolean(pro.isVip),
+    }));
+
   const previewItems = urgentPreview
     ? rawPreviewItems.filter((item) => item.urgentReady)
     : rawPreviewItems;
@@ -631,62 +550,86 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({ onExploreMvp, 
                   </div>
                 )}
 
-                {previewItems.map((item) => (
-                  <div
-                    key={item.name}
-                    className={`rounded-2xl bg-white border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
-                      urgentPreview && item.urgentReady
-                        ? 'border-[#d8a482] shadow-xs'
-                        : 'border-[#e6e0d5] hover:border-[#c8bfae]'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3.5">
-                      <div
-                        className={`w-11 h-11 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${
-                          item.isVip
-                            ? 'bg-[#142e22] text-[#e8d5b5]'
-                            : 'bg-[#efeae0] text-[#161d19]'
-                        }`}
+                {previewItems.length === 0 ? (
+                  <div className="rounded-2xl bg-white border border-dashed border-[#c8bfae] p-6 text-center space-y-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-[#142e22]/10 text-[#142e22] flex items-center justify-center mx-auto">
+                      <ShieldCheck className="w-5 h-5" />
+                    </div>
+                    <div className="font-bold text-sm text-[#161d19]">
+                      Vagas abertas para {previewCategory} Verificados
+                    </div>
+                    <p className="text-xs text-[#5c6660] max-w-sm mx-auto leading-relaxed">
+                      Apenas publicamos perfis reais e validados pela equipa EquiFlow. Registe-se para aparecer aqui em destaque!
+                    </p>
+                    {onOpenRegister && (
+                      <button
+                        type="button"
+                        onClick={onOpenRegister}
+                        className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#142e22] hover:bg-[#0f241a] text-white text-xs font-bold cursor-pointer transition-colors"
                       >
-                        {item.initials}
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-sm text-[#161d19]">{item.name}</span>
-                          {item.isVip && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#fbf5e9] border border-[#e6d3ad] text-[10px] font-bold uppercase tracking-wider text-[#94522a]">
-                              <Crown className="w-2.5 h-2.5" />
-                              VIP
-                            </span>
-                          )}
-                          {item.urgentReady && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#edf3f0] text-[10px] font-bold text-[#142e22]">
-                              Resposta Rápida 24h
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs font-medium text-[#4c5650]">{item.title}</div>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6d7670]">
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3 h-3" />
-                            {item.region}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-[#142e22] font-medium">
-                            <ShieldCheck className="w-3 h-3" />
-                            {item.badge}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="sm:text-right flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-3 sm:pt-0 border-[#f0ece3]">
-                      <div className="font-bold text-sm text-[#161d19] tabular-nums">{item.rate}</div>
-                      <div className="text-[11px] text-[#142e22] font-semibold">
-                        Resposta {item.response}
-                      </div>
-                    </div>
+                        <span>Criar Perfil Verificado</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
-                ))}
+                ) : (
+                  previewItems.map((item) => (
+                    <div
+                      key={item.name}
+                      className={`rounded-2xl bg-white border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
+                        urgentPreview && item.urgentReady
+                          ? 'border-[#d8a482] shadow-xs'
+                          : 'border-[#e6e0d5] hover:border-[#c8bfae]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <div
+                          className={`w-11 h-11 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${
+                            item.isVip
+                              ? 'bg-[#142e22] text-[#e8d5b5]'
+                              : 'bg-[#efeae0] text-[#161d19]'
+                          }`}
+                        >
+                          {item.initials}
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-sm text-[#161d19]">{item.name}</span>
+                            {item.isVip && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#fbf5e9] border border-[#e6d3ad] text-[10px] font-bold uppercase tracking-wider text-[#94522a]">
+                                <Crown className="w-2.5 h-2.5" />
+                                VIP
+                              </span>
+                            )}
+                            {item.urgentReady && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#edf3f0] text-[10px] font-bold text-[#142e22]">
+                                Resposta Rápida 24h
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs font-medium text-[#4c5650]">{item.title}</div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6d7670]">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="w-3 h-3" />
+                              {item.region}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[#142e22] font-medium">
+                              <ShieldCheck className="w-3 h-3" />
+                              {item.badge}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="sm:text-right flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-3 sm:pt-0 border-[#f0ece3]">
+                        <div className="font-bold text-sm text-[#161d19] tabular-nums">{item.rate}</div>
+                        <div className="text-[11px] text-[#142e22] font-semibold">
+                          Resposta {item.response}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
 
                 <div className="pt-2 flex items-center justify-between text-xs text-[#5c6660]">
                   <span className="inline-flex items-center gap-1.5">

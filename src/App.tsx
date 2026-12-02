@@ -466,7 +466,10 @@ export function App() {
       const saved = localStorage.getItem('equiflow_professionals');
       if (saved) {
         try {
-          return JSON.parse(saved);
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            return parsed.filter((p: Professional) => p && !/^pro-\d{1,2}$/.test(String(p.id)));
+          }
         } catch {}
       }
     }
@@ -1739,8 +1742,8 @@ export function App() {
       )}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* If user is an unauthenticated guest / visitor, display the Access Gate (except if on Admin or Instagram Bio view) */}
-        {userSession.role === 'visitante' && activeTab !== 'admin' && activeTab !== 'instagram' ? (
+        {/* If user is an unauthenticated guest / visitor, display the Access Gate (except on Admin, Instagram Bio or Project Landing view) */}
+        {userSession.role === 'visitante' && activeTab !== 'admin' && activeTab !== 'instagram' && activeTab !== 'landing' ? (
           <AccessGateView
             onOpenRegister={() => setShowRegisterModal(true)}
             onOpenLogin={() => setShowLoginModal(true)}
@@ -2313,6 +2316,7 @@ export function App() {
           <LandingPageView
             onExploreMvp={() => setActiveTab('discover')}
             onOpenRegister={() => setShowRegisterModal(true)}
+            professionals={professionals}
           />
         )}
 
