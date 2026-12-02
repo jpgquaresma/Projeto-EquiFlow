@@ -446,69 +446,95 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    flushPendingSyncQueue().then(() => refreshCloudUsers());
+    const runStartupAndStripeSync = async () => {
+      // 1. Detect return from Stripe Checkout (?payment=success or ?payment=cancelled) BEFORE cloud refresh!
+      if (typeof window !== 'undefined' && window.location.search) {
+        const searchParams = new URLSearchParams(window.location.search);
+        if (searchParams.get('payment') === 'success') {
+          const plan = searchParams.get('plan') || 'vip';
+          const sessionId = searchParams.get('session_id') || '';
 
-    // Detect return from Stripe Checkout (?payment=success or ?payment=cancelled)
-    if (typeof window !== 'undefined' && window.location.search) {
-      const searchParams = new URLSearchParams(window.location.search);
-      if (searchParams.get('payment') === 'success') {
-        const plan = searchParams.get('plan') || 'vip';
-
-        if (plan === 'service_fee') {
-          setBookings((prev) =>
-            prev.map((b, idx) => (idx === 0 ? { ...b, status: 'Confirmado' } : b))
-          );
-          setActiveTab('bookings');
-          showToast('✅ Taxa de serviço EquiFlow (3,50 €) paga via Stripe! A sua reserva está confirmada.');
-        } else if (plan === 'transport_fee') {
-          setActiveTab('transport');
-          showToast('✅ Taxa de serviço de transporte (3,50 €) paga via Stripe! A sua vaga está confirmada.');
-        } else {
-          const isTeamPlan = plan === 'team_vip' || userSessionRef.current?.role === 'cavaleiro';
-          const planName = isTeamPlan ? 'EquiFlow Team VIP (Ilimitado)' : 'Destaque VIP EquiFlow';
-          const price = isTeamPlan ? 29 : 25;
-
-          setUserSession((prev) => {
-            const nextSession: UserSession = {
-              ...prev,
-              isVip: true,
-              vipSubscription: {
-                active: true,
-                planName,
-                monthlyPrice: price,
-                status: 'Ativa',
-                subscribedAt: new Date().toLocaleDateString('pt-PT'),
-                nextRenewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('pt-PT'),
-                paymentMethod: 'Cartão / Multibanco',
-                invitesCount: isTeamPlan ? 10 : 5,
-              },
-            };
-            localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
-            return nextSession;
-          });
-
-          const currentUid = userSessionRef.current?.id;
-          if (currentUid && currentUid !== 'guest') {
-            setRegisteredUsers((prev) =>
-              prev.map((u) => (u.id === currentUid ? { ...u, isVip: true } : u))
+          if (plan === 'service_fee') {
+            setBookings((prev) =>
+              prev.map((b, idx) => (idx === 0 ? { ...b, status: 'Confirmado' } : b))
             );
-            const matchingReg = registeredUsers.find((u) => u.id === currentUid);
-            if (matchingReg) {
-              saveRegistrationToCloud({ ...matchingReg, isVip: true }).catch(console.warn);
+            setActiveTab('bookings');
+            showToast('✅ Taxa de serviço EquiFlow (3,50 €) paga via Stripe! A sua reserva está confirmada.');
+          } else if (plan === 'transport_fee') {
+            setActiveTab('transport');
+            showToast('✅ Taxa de serviço de transporte (3,50 €) paga via Stripe! A sua vaga está confirmada.');
+          } else {
+            const activeSess = userSessionRef.current;
+            const isTeamPlan = plan === 'team_vip' || activeSess?.role === 'cavaleiro';
+            const planName = isTeamPlan ? 'EquiFlow Team VIP (Ilimitado)' : 'Destaque VIP EquiFlow';
+            const price = isTeamPlan ? 29 : 25;
+
+            // Verify payment directly with Stripe server & persist isVip=true into Upstash Redis FIRST
+            if (sessionId) {
+              try {
+                await fetch('/api/payments/stripe', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'verify_session',
+                    sessionId,
+                    userId: activeSess?.id || '',
+                    email: activeSess?.email || '',
+                    plan,
+                  }),
+                });
+              } catch (verifyErr) {
+                console.warn('Stripe verify_session error:', verifyErr);
+              }
             }
+
+            setUserSession((prev) => {
+              const nextSession: UserSession = {
+                ...prev,
+                isVip: true,
+                vipSubscription: {
+                  active: true,
+                  planName,
+                  monthlyPrice: price,
+                  status: 'Ativa',
+                  subscribedAt: new Date().toLocaleDateString('pt-PT'),
+                  nextRenewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('pt-PT'),
+                  paymentMethod: 'Cartão / Multibanco',
+                  invitesCount: isTeamPlan ? 10 : 5,
+                },
+              };
+              localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
+              userSessionRef.current = nextSession;
+              return nextSession;
+            });
+
+            if (activeSess?.id && activeSess.id !== 'guest') {
+              setRegisteredUsers((prev) =>
+                prev.map((u) => (u.id === activeSess.id ? { ...u, isVip: true } : u))
+              );
+            }
+
+            if (isTeamPlan) {
+              setActiveTab('team');
+            }
+            showToast(`👑 Pagamento Stripe confirmado com sucesso! Subscrição ${planName} ativada.`);
           }
 
-          showToast(`👑 Pagamento Stripe confirmado com sucesso! Subscrição ${planName} ativada.`);
+          const cleanUrl = window.location.origin + window.location.pathname;
+          window.history.replaceState({}, document.title, cleanUrl);
+        } else if (searchParams.get('payment') === 'cancelled') {
+          showToast('Processo de pagamento Stripe cancelado.');
+          const cleanUrl = window.location.origin + window.location.pathname;
+          window.history.replaceState({}, document.title, cleanUrl);
         }
-
-        const cleanUrl = window.location.origin + window.location.pathname;
-        window.history.replaceState({}, document.title, cleanUrl);
-      } else if (searchParams.get('payment') === 'cancelled') {
-        showToast('Processo de pagamento Stripe cancelado.');
-        const cleanUrl = window.location.origin + window.location.pathname;
-        window.history.replaceState({}, document.title, cleanUrl);
       }
-    }
+
+      // 2. Now safely flush pending queue & sync cloud (Upstash Redis already has isVip: true!)
+      await flushPendingSyncQueue();
+      await refreshCloudUsers();
+    };
+
+    runStartupAndStripeSync();
 
     let lastSync = Date.now();
     const handleFocus = () => {
@@ -1655,10 +1681,6 @@ export function App() {
     setRegisteredUsers((prev) =>
       prev.map((u) => (u.id === userSession.id ? { ...u, isVip: true } : u))
     );
-    const matchingReg = registeredUsers.find((u) => u.id === userSession.id);
-    if (matchingReg) {
-      saveRegistrationToCloud({ ...matchingReg, isVip: true }).catch(console.warn);
-    }
     setShowVipModal(false);
     showToast('👑 Subscrição VIP de 25€/mês ativada! Perfil e vagas em destaque no topo das pesquisas.');
   };
@@ -1690,10 +1712,6 @@ export function App() {
     setRegisteredUsers((prev) =>
       prev.map((u) => (u.id === userSession.id ? { ...u, isVip: true } : u))
     );
-    const matchingReg = registeredUsers.find((u) => u.id === userSession.id);
-    if (matchingReg) {
-      saveRegistrationToCloud({ ...matchingReg, isVip: true }).catch(console.warn);
-    }
 
     showToast('👑 Subscrição EquiFlow Team VIP ativada com sucesso! Todas as ferramentas de equipa estão desbloqueadas.');
   };

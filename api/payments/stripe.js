@@ -49,6 +49,120 @@ export default async function handler(req, res) {
       }
     }
 
+    // 0. VERIFICAÇÃO OFICIAL DE PAGAMENTO STRIPE -> ATIVAÇÃO VIP NA UPSTASH REDIS
+    if (body?.action === 'verify_session' && body?.sessionId) {
+      const sessionId = String(body.sessionId).trim();
+      const reqUserId = String(body.userId || '').trim();
+      const reqEmail = String(body.email || '').trim().toLowerCase();
+      const reqPlan = String(body.plan || 'vip').trim();
+
+      let paymentConfirmed = false;
+      let stripeSession = null;
+
+      if (stripeKey && !sessionId.startsWith('cs_simulated_')) {
+        const verifyRes = await fetch(
+          `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
+          {
+            method: 'GET',
+            headers: {
+              'Authorization': `Bearer ${stripeKey}`
+            }
+          }
+        );
+        stripeSession = await verifyRes.json();
+        if (
+          verifyRes.ok &&
+          stripeSession &&
+          !stripeSession.error &&
+          (stripeSession.payment_status === 'paid' || stripeSession.status === 'complete')
+        ) {
+          paymentConfirmed = true;
+        }
+      } else if (!stripeKey) {
+        paymentConfirmed = true;
+      }
+
+      if (!paymentConfirmed) {
+        return res.status(402).json({
+          success: false,
+          verified: false,
+          error: 'Pagamento ainda não confirmado pela Stripe.',
+          paymentStatus: stripeSession?.payment_status || 'unknown'
+        });
+      }
+
+      const isVipPlan = reqPlan !== 'service_fee' && reqPlan !== 'transport_fee';
+      let updatedUser = null;
+
+      // Persistir isVip: true diretamente na Upstash Redis (sem precisar de PIN de admin porque a Stripe validou!)
+      const kvUrl = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').trim();
+      const kvToken = (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+
+      if (isVipPlan && kvUrl && kvToken) {
+        try {
+          const HASH_KEY = 'equiflow:registrations:v1';
+          const upstashCmd = async (command) => {
+            const r = await fetch(kvUrl, {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${kvToken}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(command)
+            });
+            return r.json();
+          };
+
+          const allRes = await upstashCmd(['HVALS', HASH_KEY]);
+          const rawList = Array.isArray(allRes?.result) ? allRes.result : [];
+          const users = rawList
+            .map((raw) => {
+              try {
+                return typeof raw === 'string' ? JSON.parse(raw) : raw;
+              } catch {
+                return null;
+              }
+            })
+            .filter(Boolean);
+
+          const metaUserId = stripeSession?.metadata?.userId || stripeSession?.client_reference_id || '';
+          const metaEmail = (
+            stripeSession?.customer_email ||
+            stripeSession?.customer_details?.email ||
+            ''
+          ).trim().toLowerCase();
+
+          const target = users.find(
+            (u) =>
+              (reqUserId && u.id === reqUserId) ||
+              (metaUserId && u.id === metaUserId) ||
+              (reqEmail && u.email?.trim().toLowerCase() === reqEmail) ||
+              (metaEmail && u.email?.trim().toLowerCase() === metaEmail)
+          );
+
+          if (target) {
+            updatedUser = {
+              ...target,
+              isVip: true,
+              paymentVerified: true,
+              updatedAtIso: new Date().toISOString()
+            };
+            await upstashCmd(['HSET', HASH_KEY, target.id, JSON.stringify(updatedUser)]);
+          }
+        } catch (redisErr) {
+          console.error('Upstash VIP activation error:', redisErr);
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        verified: true,
+        isVip: isVipPlan,
+        plan: reqPlan,
+        user: updatedUser
+      });
+    }
+
     const {
       amount = 29,
       plan = 'team_vip',

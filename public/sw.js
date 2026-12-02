@@ -1,4 +1,4 @@
-const CACHE_NAME = 'equiflow-pwa-v6';
+const CACHE_NAME = 'equiflow-pwa-v7';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
