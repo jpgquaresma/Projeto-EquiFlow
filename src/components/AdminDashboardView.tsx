@@ -26,9 +26,19 @@ import {
   Lock,
   Delete,
   Clock,
+  Truck,
 } from 'lucide-react';
-import type { Competition, Professional, Region, Booking, BookingStatus, RegisteredUser } from '../types/equiflow';
-import { INITIAL_REGISTERED_USERS } from '../data/mockData';
+import type {
+  Competition,
+  Professional,
+  Region,
+  Booking,
+  BookingStatus,
+  RegisteredUser,
+  TransportRide,
+  TransportRequest,
+  TransportVehicleType,
+} from '../types/equiflow';
 import { flushPendingSyncQueue, type CloudSyncResult } from '../services/cloudRegistrations';
 
 export interface AdminDashboardViewProps {
@@ -38,15 +48,21 @@ export interface AdminDashboardViewProps {
   bookingsCount: number;
   bookings?: Booking[];
   registeredUsers?: RegisteredUser[];
+  transportRides?: TransportRide[];
+  transportRequests?: TransportRequest[];
   onRefreshCloudUsers?: () => Promise<unknown>;
   isSyncingCloud?: boolean;
   onApproveUser?: (userId: string) => Promise<CloudSyncResult | void> | void;
   onRejectUser?: (userId: string) => Promise<CloudSyncResult | void> | void;
+  onDeleteUser?: (userId: string) => Promise<CloudSyncResult | void> | void;
   onAddUser?: (user: RegisteredUser) => Promise<CloudSyncResult | void> | void;
   onApproveAllPending?: (userIds: string[]) => Promise<CloudSyncResult | void> | void;
   onCreateCompetition: (comp: Competition) => void;
   onUpdateCompetition: (id: string, comp: Partial<Competition>) => void;
   onDeleteCompetition: (id: string) => void;
+  onAddTransportRide?: (ride: TransportRide) => void;
+  onDeleteTransportRide?: (rideId: string) => void;
+  onDeleteTransportRequest?: (reqId: string) => void;
   onToggleVerification: (proId: string, type: 'identity' | 'experience') => void;
   onUpdateBookingStatus?: (bookingId: string, status: BookingStatus) => void;
   onGoToApp?: () => void;
@@ -86,20 +102,26 @@ const DISCIPLINES = [
 
 export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   competitions,
-  professionals,
+  professionals: _professionals,
   requestsCount: _requestsCount,
   bookingsCount: _bookingsCount,
   bookings = [],
   registeredUsers: initialPropUsers,
+  transportRides = [],
+  transportRequests = [],
   onRefreshCloudUsers,
   isSyncingCloud = false,
   onApproveUser,
   onRejectUser,
+  onDeleteUser,
   onAddUser,
   onApproveAllPending,
   onCreateCompetition,
   onUpdateCompetition,
   onDeleteCompetition,
+  onAddTransportRide,
+  onDeleteTransportRide,
+  onDeleteTransportRequest,
   onToggleVerification,
   onUpdateBookingStatus,
   onGoToApp,
@@ -176,7 +198,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   }, [isPinUnlocked, pinDigits]);
 
   // Navigation Subtabs (Default to 'users' to immediately see registrations)
-  const [activeSubTab, setActiveSubTab] = useState<'finances' | 'users' | 'bookings' | 'competitions'>('users');
+  const [activeSubTab, setActiveSubTab] = useState<'finances' | 'users' | 'bookings' | 'competitions' | 'transport'>('users');
+
+  // Transport Management Modal State
+  const [showAddTransportModal, setShowAddTransportModal] = useState(false);
+  const [trDriverName, setTrDriverName] = useState('');
+  const [trPhone, setTrPhone] = useState('');
+  const [trOriginCity, setTrOriginCity] = useState('');
+  const [trOriginRegion, setTrOriginRegion] = useState<Region>('Lisboa & Tejo');
+  const [trDestCity, setTrDestCity] = useState('');
+  const [trDestRegion, setTrDestRegion] = useState<Region>('Algarve / Vilamoura');
+  const [trDate, setTrDate] = useState('');
+  const [trVehicleType, setTrVehicleType] = useState<TransportVehicleType>('Camião Médio (3 a 4 Cavalos)');
+  const [trVehicleModel, setTrVehicleModel] = useState('');
+  const [trSpots, setTrSpots] = useState(3);
+  const [trPrice, setTrPrice] = useState(120);
+  const [trLicense, setTrLicense] = useState(true);
+  const [trNotes, setTrNotes] = useState('');
 
   // Competitions State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -199,9 +237,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [featured, setFeatured] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Registered Users State
+  // Registered Users State (100% real data, zero fake mock people)
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>(
-    initialPropUsers ?? INITIAL_REGISTERED_USERS
+    initialPropUsers ?? []
   );
 
   useEffect(() => {
@@ -244,14 +282,90 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   };
 
   // ---------------------------------------------------------------------------
-  // Financial Computations
+  // Financial Computations (100% Real Data)
   // ---------------------------------------------------------------------------
-  const totalBookingsValue = bookings.reduce((sum, b) => sum + (b.total || 0), 0) + 1229; // base + bookings
-  const totalPlatformFees = bookings.reduce((sum, b) => sum + (b.platformFee || 15), 0) + 172; // Grooms & Vets fee
-  const transportFees = 48.5; // 5% fee on transport
-  const vipSubscriptionsRevenue = 116.0; // 4 VIP subscribers @ 29€/month
+  const totalBookingsValue = bookings.reduce((sum, b) => sum + (b.total || 0), 0);
+  const totalPlatformFees = bookings.reduce((sum, b) => sum + (b.platformFee || 0), 0);
+  const transportFees = transportRides.reduce(
+    (sum, r) => sum + Math.round((r.bookingsCount || 0) * (r.pricePerHorse || 0) * 0.05 * 100) / 100,
+    0
+  );
+  const vipSubscriptionsRevenue = registeredUsers
+    .filter((u) => u.isVip)
+    .reduce((sum, u) => sum + (u.role === 'Cavaleiro' ? 29 : 25), 0);
   const totalNetProfit = totalPlatformFees + transportFees + vipSubscriptionsRevenue;
-  const activeEscrowAmount = 1690.0; // funds safely held awaiting completion of competitions
+  const activeEscrowAmount = bookings
+    .filter((b) => b.status !== 'Concluído' && b.status !== 'Recusado')
+    .reduce((sum, b) => sum + (b.total || 0), 0);
+
+  // ---------------------------------------------------------------------------
+  // Transport Handlers
+  // ---------------------------------------------------------------------------
+  const handleSubmitTransportRide = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trDriverName.trim() || !trOriginCity.trim() || !trDestCity.trim() || !trDate.trim()) {
+      alert('Por favor preenche o nome do transportador, origem, destino e data.');
+      return;
+    }
+
+    const newRide: TransportRide = {
+      id: `ride-admin-${Date.now()}`,
+      transporterName: trDriverName.trim(),
+      transporterAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80',
+      transporterPhone: trPhone.trim() || '+351 939 210 794',
+      transporterBadge: 'Transportador Verificado EquiFlow',
+      verifiedLicenseDGAV: trLicense,
+      vehicleType: trVehicleType,
+      vehicleModel: trVehicleModel.trim() || 'Camião Equestre Profissional',
+      vehiclePhoto: '/images/hero.jpg',
+      originCity: trOriginCity.trim(),
+      originRegion: trOriginRegion,
+      destinationCity: trDestCity.trim(),
+      destinationRegion: trDestRegion,
+      departureDate: trDate.trim(),
+      totalSpots: Math.max(1, Number(trSpots) || 2),
+      availableSpots: Math.max(1, Number(trSpots) || 2),
+      pricePerHorse: Math.max(1, Number(trPrice) || 100),
+      currency: '€',
+      amenities: ['Câmaras de Vigilância', 'Ventilação / Clima', 'Seguro Transporte Equino'],
+      description: trNotes.trim() || 'Transporte equestre profissional com motorista experiente.',
+      paymentMethodAccepted: 'Todos',
+      isVip: false,
+      bookingsCount: 0,
+    };
+
+    if (onAddTransportRide) {
+      onAddTransportRide(newRide);
+    }
+
+    setTrDriverName('');
+    setTrPhone('');
+    setTrOriginCity('');
+    setTrDestCity('');
+    setTrDate('');
+    setTrVehicleModel('');
+    setTrNotes('');
+    setShowAddTransportModal(false);
+    showNotification(`Transporte "${newRide.transporterName}" (${newRide.originCity} → ${newRide.destinationCity}) adicionado com sucesso! 🚛`);
+  };
+
+  const handleDeleteTransportRideClick = (ride: TransportRide) => {
+    if (window.confirm(`Tens a certeza que queres eliminar o transporte "${ride.transporterName}" (${ride.originCity} → ${ride.destinationCity})?`)) {
+      if (onDeleteTransportRide) {
+        onDeleteTransportRide(ride.id);
+      }
+      showNotification(`Transporte "${ride.transporterName}" eliminado com sucesso.`);
+    }
+  };
+
+  const handleDeleteTransportRequestClick = (req: TransportRequest) => {
+    if (window.confirm(`Tens a certeza que queres eliminar o pedido de transporte de "${req.authorName}"?`)) {
+      if (onDeleteTransportRequest) {
+        onDeleteTransportRequest(req.id);
+      }
+      showNotification(`Pedido de transporte de "${req.authorName}" eliminado.`);
+    }
+  };
 
   // ---------------------------------------------------------------------------
   // Competition Handlers
@@ -556,6 +670,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
+  const handleDeleteUserAccount = async (user: RegisteredUser) => {
+    if (!window.confirm(`Tens a certeza que queres eliminar permanentemente "${user.name}" (${user.role})?`)) {
+      return;
+    }
+    const res = onDeleteUser ? await onDeleteUser(user.id) : undefined;
+    if (res && !res.ok && !res.queued) {
+      showNotification(`Erro ao eliminar ${user.name} na cloud: ${res.error || 'Verifica o PIN do Gestor.'}`);
+      return;
+    }
+    setRegisteredUsers((prev) => prev.filter((u) => u.id !== user.id));
+    showNotification(`"${user.name}" foi eliminado permanentemente da plataforma. 🗑️`);
+  };
+
   const handleApproveAllPending = async () => {
     const pendingIds = registeredUsers
       .filter((u) => u.accessStatus === 'pendente')
@@ -636,64 +763,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     return true;
   });
 
-  // Mocked Bookings combined with passed bookings
-  const allDisplayBookings = [
-    ...bookings,
-    {
-      id: 'bk-101',
-      professionalId: 'pro-1',
-      professionalName: 'Inês Magalhães',
-      professionalAvatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80',
-      professionalCategory: 'Groom / Tratador' as const,
-      eventOrLocation: 'CSN Sociedade Hípica Portuguesa (Lisboa)',
-      startDate: '2026-11-21',
-      days: 3,
-      horsesCount: 2,
-      dailyRate: 85,
-      platformFee: 17,
-      total: 257,
-      status: 'Confirmado' as BookingStatus,
-      paymentMethod: 'MB WAY' as const,
-      notes: '2 cavalos de 1.30m. Entrada às 07h30.',
-      messages: [],
-    },
-    {
-      id: 'bk-102',
-      professionalId: 'pro-2',
-      professionalName: 'Diogo Vasconcelos',
-      professionalAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=150&q=80',
-      professionalCategory: 'Ferrador' as const,
-      eventOrLocation: 'Coudelaria Vale Verde (Golegã)',
-      startDate: '2026-11-25',
-      days: 1,
-      horsesCount: 2,
-      dailyRate: 90,
-      platformFee: 15,
-      total: 195,
-      status: 'Concluído' as BookingStatus,
-      paymentMethod: 'MB WAY' as const,
-      notes: 'Ferração urgente antes do campeonato regional.',
-      messages: [],
-    },
-    {
-      id: 'bk-103',
-      professionalId: 'pro-3',
-      professionalName: 'Alejandro Morales',
-      professionalAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80',
-      professionalCategory: 'Groom / Tratador' as const,
-      eventOrLocation: 'Sunshine Tour Vejer (Cádiz, Espanha)',
-      startDate: '2026-12-02',
-      days: 6,
-      horsesCount: 3,
-      dailyRate: 100,
-      platformFee: 30,
-      total: 630,
-      status: 'Confirmado' as BookingStatus,
-      paymentMethod: 'MB WAY' as const,
-      notes: 'Apoio completo para CSI 3* durante uma semana.',
-      messages: [],
-    },
-  ].filter((b) => {
+  // Real Bookings filtered by status (Zero fake mock bookings)
+  const allDisplayBookings = bookings.filter((b) => {
     if (bookingStatusFilter === 'Todos') return true;
     return b.status === bookingStatusFilter;
   });
@@ -900,9 +971,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               Inscritos na Plataforma
             </span>
             <span className="font-display text-xl sm:text-2xl font-bold text-white mt-1 block">
-              {registeredUsers.length + professionals.length} Pessoas
+              {registeredUsers.length} Pessoas
             </span>
-            <span className="text-[10px] text-emerald-300">Cavaleiros, Grooms & Vets → Ver</span>
+            <span className="text-[10px] text-emerald-300">Cavaleiros, Grooms &amp; Vets → Ver</span>
           </button>
 
           <div className="bg-white/10 rounded-xl p-3.5 border border-white/10">
@@ -912,17 +983,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             <span className="font-display text-xl sm:text-2xl font-bold text-white mt-1 block">
               {allDisplayBookings.length} Reservas
             </span>
-            <span className="text-[10px] text-white/60">Com MB WAY e cartão</span>
+            <span className="text-[10px] text-white/60">Com Stripe, MB WAY e cartão</span>
           </div>
 
           <div className="bg-white/10 rounded-xl p-3.5 border border-white/10">
             <span className="text-[11px] font-semibold text-white/70 uppercase tracking-wider block">
-              Concursos Oficiais
+              Concursos &amp; Transporte
             </span>
             <span className="font-display text-xl sm:text-2xl font-bold text-[#f1ddba] mt-1 block">
-              {competitions.length} Provas
+              {competitions.length} Provas • {transportRides.length} Camiões
             </span>
-            <span className="text-[10px] text-white/60">FEP, RFHE e FEI</span>
+            <span className="text-[10px] text-white/60">FEP, RFHE, FEI &amp; Logística</span>
           </div>
         </div>
       </section>
@@ -939,7 +1010,20 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           }`}
         >
           <Users className="w-4 h-4 text-[#1c3a2d]" />
-          <span>👥 Pessoas Inscritas ({registeredUsers.length + professionals.length})</span>
+          <span>👥 Pessoas Inscritas ({registeredUsers.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('transport')}
+          className={`flex items-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-all whitespace-nowrap ${
+            activeSubTab === 'transport'
+              ? 'bg-[#1c3a2d] text-white shadow-xs'
+              : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f9f7f2]'
+          }`}
+        >
+          <Truck className="w-4 h-4 text-emerald-600" />
+          <span>🚛 Gerir Transporte ({transportRides.length + transportRequests.length})</span>
         </button>
 
         <button
@@ -952,7 +1036,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           }`}
         >
           <CreditCard className="w-4 h-4 text-[#c5a880]" />
-          <span>💰 Números & Lucros ({totalNetProfit.toFixed(2)} €)</span>
+          <span>💰 Números &amp; Lucros ({totalNetProfit.toFixed(2)} €)</span>
         </button>
 
         <button
@@ -1273,7 +1357,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#e5dfd3]">
-                  {filteredUsers.map((user) => (
+                  {filteredUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 px-4 text-center text-[#5c645e]">
+                        <div className="space-y-2 max-w-md mx-auto">
+                          <span className="text-3xl block">👥</span>
+                          <p className="font-bold text-sm text-[#1e2420]">
+                            Nenhuma pessoa registada de momento
+                          </p>
+                          <p className="text-xs">
+                            A plataforma está limpa e pronta para lançamento (zero contas fictícias). Novos cadastros aparecerão aqui automaticamente ou podes adicionar manualmente acima.
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : filteredUsers.map((user) => (
                     <tr key={user.id} className="hover:bg-[#fdfcf9] transition-colors">
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
@@ -1437,6 +1535,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               )}
                             </>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteUserAccount(user)}
+                            className="p-1.5 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Eliminar conta permanentemente"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1764,6 +1870,358 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             ))}
           </div>
         </section>
+      )}
+
+      {/* ===================================================================== */}
+      {/* ABA 5: GERIR TRANSPORTE (ADICIONAR E ELIMINAR VIAGENS & PEDIDOS)      */}
+      {/* ===================================================================== */}
+      {activeSubTab === 'transport' && (
+        <section className="space-y-6">
+          {/* Header & Add Button */}
+          <div className="bg-white p-5 rounded-2xl border border-[#e5dfd3] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+            <div>
+              <h3 className="font-display font-bold text-lg text-[#1e2420] flex items-center gap-2">
+                <Truck className="w-5 h-5 text-emerald-700" />
+                <span>Gestão de Transporte Equestre</span>
+              </h3>
+              <p className="text-xs text-[#5c645e] mt-0.5">
+                Adicione novos camiões/rotas oficiais ou elimine viagens e pedidos de transporte publicados na plataforma.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAddTransportModal(true)}
+              className="px-4 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>+ Adicionar Transporte / Camião</span>
+            </button>
+          </div>
+
+          {/* 1. Viagens / Camiões Ativos */}
+          <div className="space-y-3">
+            <h4 className="font-display font-bold text-sm text-[#1e2420] uppercase tracking-wider">
+              🚛 Viagens &amp; Camiões Disponíveis ({transportRides.length})
+            </h4>
+
+            {transportRides.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#e5dfd3] p-10 text-center space-y-3">
+                <span className="text-4xl block">🚛</span>
+                <p className="font-bold text-sm text-[#1e2420]">Ainda não existem transportes publicados</p>
+                <p className="text-xs text-[#5c645e] max-w-md mx-auto">
+                  A lista está limpa sem motoristas de teste. Clique no botão acima para adicionar o primeiro camião/viagem real.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {transportRides.map((ride) => (
+                  <div
+                    key={ride.id}
+                    className="bg-white rounded-2xl border border-[#e5dfd3] p-5 shadow-xs flex flex-col justify-between space-y-3 hover:border-[#1c3a2d]/40 transition-all"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-display font-bold text-base text-[#1e2420]">
+                            {ride.transporterName}
+                          </span>
+                          {ride.verifiedLicenseDGAV && (
+                            <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                              ✓ Licença DGAV
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-semibold text-[#1c3a2d]">
+                          📍 {ride.originCity} → {ride.destinationCity}
+                        </p>
+                        <p className="text-xs text-[#5c645e]">
+                          📅 {ride.departureDate} • {ride.vehicleType} ({ride.vehicleModel})
+                        </p>
+                        <p className="text-xs text-[#5c645e]">
+                          📞 {ride.transporterPhone} • 🐴 {ride.availableSpots}/{ride.totalSpots} vagas • <strong>{ride.pricePerHorse} €/cavalo</strong>
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTransportRideClick(ride)}
+                        className="p-2 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer shrink-0"
+                        title="Eliminar este transporte"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {ride.description && (
+                      <p className="text-xs text-[#5c645e] pt-2 border-t border-[#f1ede4]">
+                        {ride.description}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 2. Pedidos de Transporte de Cavaleiros */}
+          <div className="space-y-3 pt-2">
+            <h4 className="font-display font-bold text-sm text-[#1e2420] uppercase tracking-wider">
+              📋 Pedidos de Transporte de Cavaleiros ({transportRequests.length})
+            </h4>
+
+            {transportRequests.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#e5dfd3] p-6 text-center text-xs text-[#5c645e]">
+                Nenhum pedido de transporte pendente de momento.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {transportRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="bg-white rounded-2xl border border-[#e5dfd3] p-4 shadow-xs flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-[#1e2420]">{req.authorName}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                          {req.urgency}
+                        </span>
+                      </div>
+                      <p className="text-xs font-semibold text-[#1c3a2d]">
+                        📍 {req.origin} → {req.destination}
+                      </p>
+                      <p className="text-xs text-[#5c645e]">
+                        📅 {req.targetDate} • 🐴 {req.horsesCount} cavalo(s) • 📞 {req.authorPhone}
+                      </p>
+                      {req.notes && <p className="text-xs text-[#5c645e] italic">"{req.notes}"</p>}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTransportRequestClick(req)}
+                      className="p-2 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer shrink-0"
+                      title="Eliminar pedido de transporte"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ===================================================================== */}
+      {/* MODAL: ADICIONAR TRANSPORTE / CAMIÃO                                  */}
+      {/* ===================================================================== */}
+      {showAddTransportModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-[#e5dfd3] space-y-5 my-8">
+            <div className="flex items-center justify-between pb-4 border-b border-[#e5dfd3]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-[#1c3a2d] text-white flex items-center justify-center">
+                  <Truck className="w-5 h-5 text-emerald-300" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-xl text-[#1e2420]">
+                    Adicionar Novo Transporte
+                  </h3>
+                  <p className="text-xs text-[#5c645e]">
+                    Publicar rota / camião oficial diretamente no EquiFlow Transporte
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddTransportModal(false)}
+                className="p-2 text-[#5c645e] hover:bg-[#f1ede4] rounded-xl cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitTransportRide} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Nome do Transportador / Empresa *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Lusitano Horse Transport"
+                    value={trDriverName}
+                    onChange={(e) => setTrDriverName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Telemóvel / WhatsApp *</label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="+351 912 345 678"
+                    value={trPhone}
+                    onChange={(e) => setTrPhone(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Cidade de Origem *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Lisboa / Cascais"
+                    value={trOriginCity}
+                    onChange={(e) => setTrOriginCity(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Região de Origem</label>
+                  <select
+                    value={trOriginRegion}
+                    onChange={(e) => setTrOriginRegion(e.target.value as Region)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  >
+                    {REGIONS.map((r) => (
+                      <option key={r} value={r}>{r}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Cidade de Destino *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Vilamoura / Vejer (Espanha)"
+                    value={trDestCity}
+                    onChange={(e) => setTrDestCity(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Região de Destino</label>
+                  <select
+                    value={trDestRegion}
+                    onChange={(e) => setTrDestRegion(e.target.value as Region)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  >
+                    {REGIONS.map((r) => (
+                      <option key={r} value={r}>{r}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Data de Partida *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: 15 Dez 2026"
+                    value={trDate}
+                    onChange={(e) => setTrDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Vagas (Cavalos) *</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={trSpots}
+                    onChange={(e) => setTrSpots(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Preço / Cavalo (€) *</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={trPrice}
+                    onChange={(e) => setTrPrice(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Tipo de Viatura</label>
+                  <select
+                    value={trVehicleType}
+                    onChange={(e) => setTrVehicleType(e.target.value as TransportVehicleType)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  >
+                    <option value="Camião Grande (5 a 9 Cavalos)">Camião Grande (5 a 9 Cavalos)</option>
+                    <option value="Camião Médio (3 a 4 Cavalos)">Camião Médio (3 a 4 Cavalos)</option>
+                    <option value="Van / Carrinha de 2 Cavalos">Van / Carrinha de 2 Cavalos</option>
+                    <option value="Reboque / Trailer">Reboque / Trailer</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-[#1e2420] mb-1">Modelo / Marca</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Mercedes Actros / Krismar"
+                    value={trVehicleModel}
+                    onChange={(e) => setTrVehicleModel(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1e2420] mb-1">Observações / Paragens</label>
+                <textarea
+                  rows={2}
+                  placeholder="Ex: Passa pela Golegã e Évora. Câmaras nas boxes e ar condicionado."
+                  value={trNotes}
+                  onChange={(e) => setTrNotes(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                />
+              </div>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-emerald-200 bg-emerald-50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={trLicense}
+                  onChange={(e) => setTrLicense(e.target.checked)}
+                  className="w-4 h-4 rounded text-emerald-700 cursor-pointer"
+                />
+                <span className="font-bold text-emerald-950 text-xs">
+                  ✓ Licença DGAV &amp; Seguro de Transporte Equino Verificados
+                </span>
+              </label>
+
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#e5dfd3]">
+                <button
+                  type="button"
+                  onClick={() => setShowAddTransportModal(false)}
+                  className="px-4 py-2.5 rounded-xl border border-[#e5dfd3] text-[#5c645e] hover:bg-[#f9f7f2] font-semibold cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold cursor-pointer shadow-md"
+                >
+                  Publicar Transporte
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* ===================================================================== */}

@@ -11,18 +11,7 @@ import {
 } from 'lucide-react';
 import {
   COMPETITIONS,
-  INITIAL_BOOKINGS,
-  INITIAL_REQUESTS,
-  PROFESSIONALS,
-  INITIAL_COMPETITION_HUB_EVENTS,
-  INITIAL_SOCIAL_POSTS,
-  INITIAL_SOCIAL_REELS,
-  INITIAL_COMMUNITY_REVIEWS,
-  INITIAL_JOB_OFFERS,
-  INITIAL_TRANSPORT_RIDES,
-  INITIAL_TRANSPORT_REQUESTS,
   INITIAL_REGISTERED_USERS,
-  INITIAL_TEAM_NOTIFICATIONS,
 } from './data/mockData';
 import type {
   Booking,
@@ -69,6 +58,7 @@ import { GroomJobBoardView } from './components/GroomJobBoardView';
 import { RegistrationModal } from './components/RegistrationModal';
 import {
   batchUpdateRegistrationStatusInCloud,
+  deleteRegistrationInCloud,
   fetchRegistrationsFromCloud,
   flushPendingSyncQueue,
   saveRegistrationToCloud,
@@ -159,6 +149,79 @@ function computeMatchScore(pro: Professional, query: string): number | undefined
   return Math.min(99, score);
 }
 
+const MOCK_USER_IDS = new Set(INITIAL_REGISTERED_USERS.map((u) => u.id));
+
+function registeredUserToProfessional(u: RegisteredUser): Professional | null {
+  if (u.accessStatus !== 'aprovado') return null;
+  if (u.role === 'Cavaleiro' || u.role === 'Centro Hípico') return null;
+
+  const category: ServiceCategory =
+    u.role === 'Ferrador'
+      ? 'Ferrador'
+      : u.role === 'Veterinário'
+      ? 'Veterinário / Emergência'
+      : u.role === 'Transportador'
+      ? 'Transporte'
+      : 'Groom / Tratador';
+
+  const rateUnit =
+    category === 'Groom / Tratador'
+      ? 'cavalo'
+      : category === 'Transporte'
+      ? 'km'
+      : 'serviço';
+
+  const dailyRate =
+    category === 'Groom / Tratador'
+      ? 60
+      : category === 'Ferrador'
+      ? 90
+      : category === 'Veterinário / Emergência'
+      ? 120
+      : 1.5;
+
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    phone: u.phone,
+    category,
+    headline: u.subTitle || `${category} Verificado EquiFlow`,
+    region: u.region || 'Lisboa & Tejo',
+    city: u.city || 'Lisboa',
+    coordinates: { x: 45, y: 55 },
+    avatar: u.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+    dailyRate,
+    rateUnit,
+    experienceYears: 2,
+    verifiedIdentity: Boolean(u.identityVerified),
+    verifiedExperience: Boolean(u.experienceVerified),
+    acceptingNewClients: true,
+    availableNow: true,
+    emergencyReady: category === 'Veterinário / Emergência',
+    rating: 5.0,
+    reviewCount: 0,
+    completedJobs: 0,
+    responseTime: '< 1 hora',
+    disciplines: ['Saltos de Obstáculos', 'Ensino'],
+    specialties: [category, 'Apoio em Concursos'],
+    bio: u.notes || `${u.name} — ${category} registado e aprovado na EquiFlow.`,
+    languages: ['Português'],
+    availabilityDays: [
+      { day: 'seg', label: 'Seg', available: true },
+      { day: 'ter', label: 'Ter', available: true },
+      { day: 'qua', label: 'Qua', available: true },
+      { day: 'qui', label: 'Qui', available: true },
+      { day: 'sex', label: 'Sex', available: true },
+      { day: 'sab', label: 'Sáb', available: true },
+      { day: 'dom', label: 'Dom', available: false },
+    ],
+    reviews: [],
+    isVip: Boolean(u.isVip),
+    vipBadgeText: u.isVip ? '👑 VIP Destaque' : undefined,
+  };
+}
+
 export function App() {
   const [lang, setLang] = useState<AppLanguage>('pt');
   const t = TRANSLATIONS[lang];
@@ -196,11 +259,14 @@ export function App() {
       const saved = localStorage.getItem('equiflow_registered_users');
       if (saved) {
         try {
-          return JSON.parse(saved);
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            return parsed.filter((u: RegisteredUser) => u && !MOCK_USER_IDS.has(u.id));
+          }
         } catch {}
       }
     }
-    return INITIAL_REGISTERED_USERS;
+    return [];
   });
 
   useEffect(() => {
@@ -263,9 +329,12 @@ export function App() {
   const refreshCloudUsers = useCallback(async (): Promise<CloudFetchResult> => {
     setIsSyncingCloud(true);
     try {
-      const result = await fetchRegistrationsFromCloud(INITIAL_REGISTERED_USERS);
-      if (result.ok || result.users.length > 0) {
-        setRegisteredUsers(result.users);
+      const result = await fetchRegistrationsFromCloud([]);
+      const realUsers = result.users.filter((u) => !MOCK_USER_IDS.has(u.id));
+      if (result.ok) {
+        setRegisteredUsers(realUsers);
+      } else if (realUsers.length > 0) {
+        setRegisteredUsers(realUsers);
       }
 
       const currentPending = pendingUserRef.current;
@@ -392,10 +461,81 @@ export function App() {
       window.removeEventListener('online', handleOnline);
     };
   }, [refreshCloudUsers]);
-  const [professionals, setProfessionals] = useState<Professional[]>(PROFESSIONALS);
+  const [customProfessionals, setCustomProfessionals] = useState<Professional[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_professionals');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_professionals', JSON.stringify(customProfessionals));
+    }
+  }, [customProfessionals]);
+
+  // Merge real custom/registered professionals with approved cloud users (zero fake people)
+  const professionals = useMemo<Professional[]>(() => {
+    const byId = new Map<string, Professional>();
+    for (const u of registeredUsers) {
+      const pro = registeredUserToProfessional(u);
+      if (pro) {
+        byId.set(pro.id, pro);
+      }
+    }
+    for (const p of customProfessionals) {
+      const existing = byId.get(p.id);
+      byId.set(p.id, existing ? { ...existing, ...p } : p);
+    }
+    return Array.from(byId.values());
+  }, [registeredUsers, customProfessionals]);
+
+  const setProfessionals = (updater: React.SetStateAction<Professional[]>) => {
+    setCustomProfessionals((prev) => {
+      const base = prev.length > 0 ? prev : professionals;
+      return typeof updater === 'function' ? updater(base) : updater;
+    });
+  };
+
   const [competitions, setCompetitions] = useState<Competition[]>(COMPETITIONS);
-  const [requests, setRequests] = useState<OpenRequest[]>(INITIAL_REQUESTS);
-  const [bookings, setBookings] = useState<Booking[]>(INITIAL_BOOKINGS);
+  const [requests, setRequests] = useState<OpenRequest[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_requests');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_requests', JSON.stringify(requests));
+    }
+  }, [requests]);
+
+  const [bookings, setBookings] = useState<Booking[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_bookings');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_bookings', JSON.stringify(bookings));
+    }
+  }, [bookings]);
 
   // EquiFlow Team State
   const [horses, setHorses] = useState<Horse[]>(() => {
@@ -452,19 +592,127 @@ export function App() {
     }
   }, [teamMembers]);
 
-  const [competitionEvents, setCompetitionEvents] = useState<CompetitionHubEvent[]>(INITIAL_COMPETITION_HUB_EVENTS);
+  const [competitionEvents, setCompetitionEvents] = useState<CompetitionHubEvent[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_competition_events');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_competition_events', JSON.stringify(competitionEvents));
+    }
+  }, [competitionEvents]);
 
-  // EquiFlow Social & Community Reviews State
-  const [socialPosts, setSocialPosts] = useState<SocialPost[]>(INITIAL_SOCIAL_POSTS);
-  const [socialReels, setSocialReels] = useState<SocialReel[]>(INITIAL_SOCIAL_REELS);
-  const [communityReviews, setCommunityReviews] = useState<CommunityReview[]>(INITIAL_COMMUNITY_REVIEWS);
+  // EquiFlow Social & Community Reviews State (Zero fake posts/reviews)
+  const [socialPosts, setSocialPosts] = useState<SocialPost[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_social_posts');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_social_posts', JSON.stringify(socialPosts));
+    }
+  }, [socialPosts]);
 
-  // EquiFlow Work State (Emprego & Estágios)
-  const [jobOffers, setJobOffers] = useState<JobOffer[]>(INITIAL_JOB_OFFERS);
+  const [socialReels, setSocialReels] = useState<SocialReel[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_social_reels');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_social_reels', JSON.stringify(socialReels));
+    }
+  }, [socialReels]);
 
-  // EquiFlow Transport State (Partilha de Vagas em Camiões & Logística)
-  const [transportRides, setTransportRides] = useState<TransportRide[]>(INITIAL_TRANSPORT_RIDES);
-  const [transportRequests, setTransportRequests] = useState<TransportRequest[]>(INITIAL_TRANSPORT_REQUESTS);
+  const [communityReviews, setCommunityReviews] = useState<CommunityReview[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_community_reviews');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_community_reviews', JSON.stringify(communityReviews));
+    }
+  }, [communityReviews]);
+
+  // EquiFlow Work State (Emprego & Estágios — zero fake offers)
+  const [jobOffers, setJobOffers] = useState<JobOffer[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_job_offers');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_job_offers', JSON.stringify(jobOffers));
+    }
+  }, [jobOffers]);
+
+  // EquiFlow Transport State (Partilha de Vagas em Camiões & Logística — zero fake drivers)
+  const [transportRides, setTransportRides] = useState<TransportRide[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_transport_rides');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_transport_rides', JSON.stringify(transportRides));
+    }
+  }, [transportRides]);
+
+  const [transportRequests, setTransportRequests] = useState<TransportRequest[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_transport_requests');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {}
+      }
+    }
+    return [];
+  });
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_transport_requests', JSON.stringify(transportRequests));
+    }
+  }, [transportRequests]);
 
   // Sub-Navigation State for Team, Social, Work & Transport
   const [teamSubTab, setTeamSubTab] = useState<TeamSubTab>('weekly');
@@ -514,7 +762,7 @@ export function App() {
         } catch {}
       }
     }
-    return INITIAL_TEAM_NOTIFICATIONS;
+    return [];
   });
 
   useEffect(() => {
@@ -1399,9 +1647,38 @@ export function App() {
     showToast('🚛 Viagem e vagas no camião publicadas com sucesso!');
   };
 
+  const handleDeleteTransportRide = (rideId: string) => {
+    setTransportRides((prev) => prev.filter((r) => r.id !== rideId));
+    showToast('🗑️ Transporte eliminado com sucesso.');
+  };
+
   const handleCreateTransportRequest = (newReq: TransportRequest) => {
     setTransportRequests((prev) => [newReq, ...prev]);
     showToast('📋 Pedido de transporte publicado com sucesso para os motoristas!');
+  };
+
+  const handleDeleteTransportRequest = (reqId: string) => {
+    setTransportRequests((prev) => prev.filter((r) => r.id !== reqId));
+    showToast('🗑️ Pedido de transporte eliminado.');
+  };
+
+  const handleDeleteUserFromAdmin = async (userId: string): Promise<CloudSyncResult<{ id: string }>> => {
+    const adminPin =
+      typeof window !== 'undefined'
+        ? sessionStorage.getItem('equiflow_admin_pin') || undefined
+        : undefined;
+    const res = await deleteRegistrationInCloud(userId, adminPin);
+    if (!res.ok && !res.queued) {
+      showToast(`Erro ao eliminar utilizador na cloud: ${res.error || 'Verifica o PIN do Gestor.'}`);
+      return res;
+    }
+    setRegisteredUsers((prev) => prev.filter((u) => u.id !== userId));
+    setCustomProfessionals((prev) => prev.filter((p) => p.id !== userId));
+    if (pendingUser?.id === userId) {
+      setPendingUser(null);
+    }
+    showToast('Utilizador eliminado permanentemente da EquiFlow.');
+    return res;
   };
 
   const handleLogout = () => {
@@ -1627,15 +1904,21 @@ export function App() {
             bookingsCount={bookings.length}
             bookings={bookings}
             registeredUsers={registeredUsers}
+            transportRides={transportRides}
+            transportRequests={transportRequests}
             onRefreshCloudUsers={refreshCloudUsers}
             isSyncingCloud={isSyncingCloud}
             onApproveUser={handleApproveUser}
             onRejectUser={handleRejectUser}
+            onDeleteUser={handleDeleteUserFromAdmin}
             onAddUser={handleAddUserFromAdmin}
             onApproveAllPending={handleApproveAllPending}
             onCreateCompetition={handleCreateCompetition}
             onUpdateCompetition={handleUpdateCompetition}
             onDeleteCompetition={handleDeleteCompetition}
+            onAddTransportRide={handleCreateTransportRide}
+            onDeleteTransportRide={handleDeleteTransportRide}
+            onDeleteTransportRequest={handleDeleteTransportRequest}
             onToggleVerification={handleToggleVerification}
             onUpdateBookingStatus={handleUpdateBookingStatus}
             onGoToApp={() => setActiveTab('discover')}
@@ -1644,14 +1927,33 @@ export function App() {
 
         {/* Groom Job Board View */}
         {activeTab === 'groom-jobs' && (
-          <GroomJobBoardView
-            currentPro={professionals[0]}
-            requests={requests}
-            competitions={competitions}
-            onApplyToRequest={handleApplyToRequest}
-            onToggleAvailability={handleToggleProAvailability}
-            onOpenProArea={() => setActiveTab('pro-area')}
-          />
+          currentPro ? (
+            <GroomJobBoardView
+              currentPro={currentPro}
+              requests={requests}
+              competitions={competitions}
+              onApplyToRequest={handleApplyToRequest}
+              onToggleAvailability={handleToggleProAvailability}
+              onOpenProArea={() => setActiveTab('pro-area')}
+            />
+          ) : (
+            <div className="bg-white rounded-2xl border border-[#e5dfd3] p-8 text-center max-w-lg mx-auto my-12 space-y-4 shadow-sm">
+              <div className="w-16 h-16 rounded-full bg-[#1c3a2d]/10 text-[#1c3a2d] flex items-center justify-center mx-auto text-3xl">
+                🧰
+              </div>
+              <h2 className="font-display text-xl font-bold text-[#1e2420]">Área de Pedidos para Profissionais</h2>
+              <p className="text-sm text-[#5c645e]">
+                Inicia sessão como Groom, Ferrador ou Veterinário para ver e candidatar-te aos pedidos de cavaleiros.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowLoginModal(true)}
+                className="px-5 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+              >
+                Iniciar Sessão
+              </button>
+            </div>
+          )
         )}
 
         {/* Discover / Cavaleiro View */}
