@@ -3212,30 +3212,35 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                   type="button"
                   onClick={async () => {
                     const phone = vipPhone.trim();
-                    if (!phone) {
-                      alert('Por favor introduza o seu número de telemóvel para MB WAY.');
-                      return;
-                    }
 
                     try {
-                      await fetch('/api/payments/mbway', {
+                      const res = await fetch('/api/payments/stripe', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                           amount: 29,
-                          phone: phone,
-                          orderId: `TEAM-VIP-${userSession.id || Date.now()}`,
-                          email: userSession.email,
-                          description: 'EquiFlow Team VIP Mensal (29€)',
+                          plan: 'team_vip',
+                          planName: 'EquiFlow Team VIP — 30 Dias (MB WAY)',
+                          isSubscription: false,
+                          preferredMethod: 'mb_way',
+                          customerEmail: userSession.email,
+                          customerName: userSession.name,
+                          userId: userSession.id,
+                          returnUrl: window.location.origin,
                         }),
                       });
+                      const data = await res.json();
+                      if (data.url) {
+                        window.location.href = data.url;
+                        return;
+                      }
                     } catch (err) {
-                      console.warn('MB WAY error:', err);
+                      console.warn('Stripe MB WAY checkout error:', err);
                     }
 
                     setVipSubscribed(true);
                     if (onSubscribeVip) {
-                      onSubscribeVip(phone);
+                      onSubscribeVip(phone || 'MB WAY');
                     }
                     setShowVipModal(false);
                   }}

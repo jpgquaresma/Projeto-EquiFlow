@@ -54,6 +54,7 @@ export default async function handler(req, res) {
       plan = 'team_vip',
       planName = 'EquiFlow Team VIP (Ilimitado)',
       isSubscription = true,
+      preferredMethod = 'auto',
       bookingDetails = null,
       customerEmail = '',
       customerName = '',
@@ -65,65 +66,100 @@ export default async function handler(req, res) {
     const amountInCents = Math.round(numericAmount * 100);
     const cleanReturnUrl = (returnUrl || 'https://equiflow-pt.vercel.app').replace(/\/$/, '');
 
-    // 1. MODO PRODUÇÃO COM CHAVE STRIPE REAL
+    // MB WAY na Stripe só funciona em modo pagamento único ('payment') em EUR
+    const useSubscriptionMode = preferredMethod === 'mb_way' ? false : Boolean(isSubscription);
+
+    // 1. MODO PRODUÇÃO / TESTE COM CHAVE STRIPE
     if (stripeKey) {
-      const params = new URLSearchParams();
+      const buildParams = (explicitMethods) => {
+        const params = new URLSearchParams();
 
-      params.append('mode', isSubscription ? 'subscription' : 'payment');
-      params.append('success_url', `${cleanReturnUrl}/?payment=success&session_id={CHECKOUT_SESSION_ID}&plan=${encodeURIComponent(plan)}`);
-      params.append('cancel_url', `${cleanReturnUrl}/?payment=cancelled`);
+        params.append('mode', useSubscriptionMode ? 'subscription' : 'payment');
+        params.append('success_url', `${cleanReturnUrl}/?payment=success&session_id={CHECKOUT_SESSION_ID}&plan=${encodeURIComponent(plan)}`);
+        params.append('cancel_url', `${cleanReturnUrl}/?payment=cancelled`);
 
-      params.append('line_items[0][price_data][currency]', 'eur');
-      params.append('line_items[0][price_data][unit_amount]', String(amountInCents));
-      params.append('line_items[0][price_data][product_data][name]', planName);
-      params.append(
-        'line_items[0][price_data][product_data][description]',
-        isSubscription
-          ? `Subscrição mensal recorrente EquiFlow (${numericAmount} € / mês)`
-          : `Reserva e prestação de serviço EquiFlow`
-      );
+        params.append('line_items[0][price_data][currency]', 'eur');
+        params.append('line_items[0][price_data][unit_amount]', String(amountInCents));
+        params.append('line_items[0][price_data][product_data][name]', planName);
+        params.append(
+          'line_items[0][price_data][product_data][description]',
+          useSubscriptionMode
+            ? `Subscrição mensal recorrente EquiFlow (${numericAmount} € / mês)`
+            : preferredMethod === 'mb_way' && (plan === 'team_vip' || plan === 'pro_vip')
+            ? `Acesso VIP EquiFlow por 30 dias via MB WAY (${numericAmount.toFixed(2).replace('.', ',')} €)`
+            : `Taxa de serviço e proteção EquiFlow (${numericAmount.toFixed(2).replace('.', ',')} €)`
+        );
 
-      if (isSubscription) {
-        params.append('line_items[0][price_data][recurring][interval]', 'month');
+        if (useSubscriptionMode) {
+          params.append('line_items[0][price_data][recurring][interval]', 'month');
+        }
+
+        params.append('line_items[0][quantity]', '1');
+
+        if (customerEmail && customerEmail.includes('@')) {
+          params.append('customer_email', customerEmail.trim());
+        }
+
+        if (userId) {
+          params.append('client_reference_id', userId);
+          params.append('metadata[userId]', userId);
+        }
+        params.append('metadata[plan]', plan);
+        params.append('metadata[customerName]', customerName || '');
+        params.append('metadata[preferredMethod]', preferredMethod || 'auto');
+
+        // Se for reserva com comissão de intermediação
+        if (bookingDetails) {
+          params.append('metadata[bookingId]', bookingDetails.bookingId || '');
+          params.append('metadata[professionalId]', bookingDetails.professionalId || '');
+          params.append('metadata[commissionAmount]', String(bookingDetails.commissionAmount || 0));
+          params.append('metadata[serviceTotal]', String(numericAmount));
+        }
+
+        if (Array.isArray(explicitMethods) && explicitMethods.length > 0) {
+          explicitMethods.forEach((m, idx) => {
+            params.append(`payment_method_types[${idx}]`, m);
+          });
+        }
+
+        params.append('locale', 'pt');
+        params.append('allow_promotion_codes', 'true');
+        return params;
+      };
+
+      const callStripe = async (params) => {
+        const response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${stripeKey}`,
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: params.toString()
+        });
+        const data = await response.json();
+        return { ok: response.ok, data };
+      };
+
+      let mbWayEnabled = false;
+      let result;
+
+      if (preferredMethod === 'mb_way') {
+        // Tenta abrir especificamente com MB WAY + Cartão (se MB WAY estiver ativo no Dashboard Stripe)
+        result = await callStripe(buildParams(['mb_way', 'card']));
+        if (result.ok && !result.data.error) {
+          mbWayEnabled = true;
+        } else {
+          // Fallback automático para métodos dinâmicos caso MB WAY ainda não tenha sido ativado no Dashboard Stripe
+          console.warn('Stripe mb_way fallback:', result.data?.error?.message);
+          result = await callStripe(buildParams(null));
+        }
+      } else {
+        result = await callStripe(buildParams(null));
       }
 
-      params.append('line_items[0][quantity]', '1');
+      const session = result.data;
 
-      if (customerEmail && customerEmail.includes('@')) {
-        params.append('customer_email', customerEmail.trim());
-      }
-
-      if (userId) {
-        params.append('client_reference_id', userId);
-        params.append('metadata[userId]', userId);
-      }
-      params.append('metadata[plan]', plan);
-      params.append('metadata[customerName]', customerName || '');
-
-      // Se for reserva com comissão de intermediação
-      if (bookingDetails) {
-        params.append('metadata[bookingId]', bookingDetails.bookingId || '');
-        params.append('metadata[professionalId]', bookingDetails.professionalId || '');
-        params.append('metadata[commissionAmount]', String(bookingDetails.commissionAmount || 0));
-        params.append('metadata[serviceTotal]', String(numericAmount));
-      }
-
-      // Usa métodos de pagamento dinâmicos configurados na conta Stripe (Cartão, Apple Pay, Google Pay, MB WAY, Multibanco, Bizum)
-      params.append('locale', 'auto');
-      params.append('allow_promotion_codes', 'true');
-
-      const stripeResponse = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${stripeKey}`,
-          'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        body: params.toString()
-      });
-
-      const session = await stripeResponse.json();
-
-      if (!stripeResponse.ok || session.error) {
+      if (!result.ok || session.error) {
         console.error('Stripe API error:', session.error);
         return res.status(400).json({
           error: session.error?.message || 'Erro ao criar sessão de pagamento no Stripe.',
@@ -135,6 +171,7 @@ export default async function handler(req, res) {
         success: true,
         isConfigured: true,
         isLive: isLiveMode,
+        mbWayEnabled,
         mode: isLiveMode ? 'live' : 'stripe_test',
         sessionId: session.id,
         url: session.url

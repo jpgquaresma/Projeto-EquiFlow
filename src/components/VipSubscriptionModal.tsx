@@ -62,26 +62,31 @@ export function VipSubscriptionModal({
 
     if (paymentMethod === 'mbway') {
       setStep('waiting_mbway');
-      setPaymentFeedback('A contactar a rede SIBS / MB WAY...');
+      setPaymentFeedback('A abrir pagamento oficial MB WAY via Stripe...');
 
       try {
-        const res = await fetch('/api/payments/mbway', {
+        const res = await fetch('/api/payments/stripe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             amount: 25,
-            phone: mbWayPhone.trim(),
-            orderId: `VIP-${userSession.id || Date.now()}`,
-            email: userSession.email,
-            description: 'EquiFlow VIP Mensal (25€)',
+            plan: 'pro_vip',
+            planName: 'Destaque VIP EquiFlow — 30 Dias (MB WAY)',
+            isSubscription: false,
+            preferredMethod: 'mb_way',
+            customerEmail: userSession.email,
+            customerName: userSession.name,
+            userId: userSession.id,
+            returnUrl: window.location.origin,
           }),
         });
         const data = await res.json();
-        if (data.message) {
-          setPaymentFeedback(data.message);
+        if (data.url) {
+          window.location.href = data.url;
+          return;
         }
       } catch (err) {
-        console.warn('MB WAY API call:', err);
+        console.warn('Stripe MB WAY error:', err);
       }
 
       setTimeout(() => {
@@ -96,7 +101,7 @@ export function VipSubscriptionModal({
           onClose();
           setStep('form');
         }, 1800);
-      }, 3000);
+      }, 2000);
     } else {
       // Stripe Multi-Country Checkout (Cartão, Apple Pay, Google Pay, Multibanco, Bizum)
       setPaymentFeedback('A abrir checkout seguro Stripe...');

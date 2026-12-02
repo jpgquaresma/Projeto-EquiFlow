@@ -146,7 +146,7 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
 
     onCreateBooking(newBooking);
 
-    if (paymentMethod === 'Cartão / Stripe') {
+    if (paymentMethod === 'Cartão / Stripe' || paymentMethod === 'MB WAY') {
       setIsProcessingStripe(true);
       try {
         const res = await fetch('/api/payments/stripe', {
@@ -157,6 +157,7 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
             plan: 'service_fee',
             planName: `Taxa de Reserva EquiFlow — ${pro.name} (${pro.category})`,
             isSubscription: false,
+            preferredMethod: paymentMethod === 'MB WAY' ? 'mb_way' : 'card',
             bookingDetails: {
               bookingId: newBooking.id,
               professionalId: pro.id,
@@ -796,8 +797,8 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
               >
                 {isProcessingStripe
                   ? 'A abrir pagamento seguro Stripe...'
-                  : paymentMethod === 'Cartão / Stripe'
-                  ? 'Confirmar & Pagar Taxa EquiFlow (3,50 €)'
+                  : paymentMethod === 'Cartão / Stripe' || paymentMethod === 'MB WAY'
+                  ? `Confirmar & Pagar Taxa EquiFlow (3,50 € • ${paymentMethod === 'MB WAY' ? 'MB WAY' : 'Stripe'})`
                   : 'Confirmar & Enviar Pedido de Reserva'}
               </button>
             </form>
