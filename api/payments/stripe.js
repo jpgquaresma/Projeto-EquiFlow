@@ -12,20 +12,25 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const stripeKey = process.env.STRIPE_SECRET_KEY;
-  const isLive = Boolean(stripeKey);
+  const stripeKey = (process.env.STRIPE_SECRET_KEY || '').trim();
+  const isConfigured = Boolean(stripeKey);
+  const isLiveMode = stripeKey.startsWith('sk_live_');
 
   // Status Check
   if (req.method === 'GET') {
     return res.status(200).json({
       service: 'EquiFlow Stripe Multi-Country Payment Gateway',
-      isLive,
+      isConfigured,
+      isLive: isLiveMode,
+      mode: isConfigured ? (isLiveMode ? 'live' : 'stripe_test') : 'sandbox',
       currency: 'EUR',
       supportedCountries: ['PT', 'ES', 'FR', 'DE', 'IT', 'UK', 'US', 'Worldwide'],
-      supportedPaymentMethods: ['card', 'apple_pay', 'google_pay', 'link', 'multibanco', 'bizum_ready'],
-      publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || null,
-      message: isLive
-        ? 'Stripe ativo e pronto para processar pagamentos reais na Europa.'
+      supportedPaymentMethods: ['card', 'apple_pay', 'google_pay', 'link', 'multibanco', 'mb_way', 'bizum'],
+      publishableKey: (process.env.STRIPE_PUBLISHABLE_KEY || '').trim() || null,
+      message: isLiveMode
+        ? 'Stripe em produção (dinheiro real) ativo na Europa.'
+        : isConfigured
+        ? 'Stripe ligado em modo de teste oficial (Checkout Stripe ativo).'
         : 'Stripe em modo sandbox. Para ligar pagamentos reais, configure STRIPE_SECRET_KEY na Vercel.'
     });
   }
@@ -103,9 +108,9 @@ export default async function handler(req, res) {
         params.append('metadata[serviceTotal]', String(numericAmount));
       }
 
-      // Métodos de pagamento europeus suportados no Checkout
-      params.append('payment_method_types[0]', 'card');
-      params.append('payment_method_types[1]', 'link');
+      // Usa métodos de pagamento dinâmicos configurados na conta Stripe (Cartão, Apple Pay, Google Pay, MB WAY, Multibanco, Bizum)
+      params.append('locale', 'auto');
+      params.append('allow_promotion_codes', 'true');
 
       const stripeResponse = await fetch('https://api.stripe.com/v1/checkout/sessions', {
         method: 'POST',
@@ -128,7 +133,9 @@ export default async function handler(req, res) {
 
       return res.status(200).json({
         success: true,
-        isLive: true,
+        isConfigured: true,
+        isLive: isLiveMode,
+        mode: isLiveMode ? 'live' : 'stripe_test',
         sessionId: session.id,
         url: session.url
       });
