@@ -36,19 +36,12 @@ export function VipSubscriptionModal({
     defaultTarget === 'job_offer' ? 'job_offer' : 'professional'
   );
   const [paymentMethod, setPaymentMethod] = useState<'mbway' | 'card'>('mbway');
-  const [mbWayPhone, setMbWayPhone] = useState(
-    userSession.role === 'tratador'
-      ? '912 345 678'
-      : userSession.role === 'cavaleiro'
-      ? '934 567 890'
-      : ''
-  );
+  const [mbWayPhone, setMbWayPhone] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [step, setStep] = useState<'form' | 'waiting_mbway' | 'success'>('form');
+  const [paymentFeedback, setPaymentFeedback] = useState<string | null>(null);
 
   if (!isOpen) return null;
-
-  const [paymentFeedback, setPaymentFeedback] = useState<string | null>(null);
 
   const handleStartPayment = async (e: React.FormEvent) => {
     e.preventDefault();
