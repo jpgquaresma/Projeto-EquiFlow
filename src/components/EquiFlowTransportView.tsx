@@ -140,13 +140,45 @@ export const EquiFlowTransportView: React.FC<EquiFlowTransportViewProps> = ({
     return true;
   });
 
-  const handleConfirmBooking = (e: React.FormEvent) => {
+  const handleConfirmBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedRideForBooking || !bookingHorseName.trim()) return;
 
-    onBookRide(selectedRideForBooking.id, bookingHorseName, `${bookingHorseSize} • ${bookingSpecialNotes}`);
+    const ride = selectedRideForBooking;
+    const horse = bookingHorseName.trim();
+    onBookRide(ride.id, horse, `${bookingHorseSize} • ${bookingSpecialNotes}`);
+
+    try {
+      const res = await fetch('/api/payments/stripe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: 3.5,
+          plan: 'transport_fee',
+          planName: `Taxa de Reserva Transporte EquiFlow — ${ride.originCity} → ${ride.destinationCity}`,
+          isSubscription: false,
+          customerEmail: userSession.email,
+          customerName: userSession.name,
+          userId: userSession.id,
+          bookingDetails: {
+            bookingId: `tr-${Date.now()}`,
+            professionalId: ride.id,
+            commissionAmount: 3.5,
+          },
+          returnUrl: window.location.origin,
+        }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
+    } catch (err) {
+      console.warn('Stripe transport checkout error:', err);
+    }
+
     setBookingSuccessNotice(
-      `✅ Vaga reservada com sucesso para o cavalo "${bookingHorseName}" no camião de ${selectedRideForBooking.transporterName}!`
+      `✅ Vaga reservada com sucesso para o cavalo "${horse}" no camião de ${ride.transporterName}!`
     );
     setSelectedRideForBooking(null);
     setBookingHorseName('');
@@ -895,10 +927,10 @@ export const EquiFlowTransportView: React.FC<EquiFlowTransportViewProps> = ({
             </div>
 
             <form onSubmit={handleConfirmBooking} className="p-5 space-y-4">
-              {/* Summary Card with 5% Platform Fee */}
+              {/* Summary Card with 3,50 € Fixed Platform Fee */}
               {(() => {
                 const transportPrice = selectedRideForBooking.pricePerHorse;
-                const platformFee = Math.round(transportPrice * 0.05 * 100) / 100;
+                const platformFee = 3.5;
                 const totalAmount = transportPrice + platformFee;
                 return (
                   <div className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-2.5 text-xs">
@@ -919,9 +951,9 @@ export const EquiFlowTransportView: React.FC<EquiFlowTransportViewProps> = ({
                       <div className="flex items-center justify-between text-emerald-800 font-semibold bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                         <span className="flex items-center gap-1">
                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                          Taxa de Serviço EquiFlow (5%):
+                          Taxa de Serviço EquiFlow:
                         </span>
-                        <span className="font-bold">+{platformFee.toFixed(2)} €</span>
+                        <span className="font-bold">+3,50 €</span>
                       </div>
                       <div className="flex items-center justify-between text-[11px] text-[#5c645e] px-1">
                         <span>O motorista recebe (em custódia):</span>

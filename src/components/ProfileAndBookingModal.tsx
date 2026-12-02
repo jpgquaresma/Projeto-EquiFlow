@@ -47,6 +47,7 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
   const [horsesCount, setHorsesCount] = useState(2);
   const [paymentMethod, setPaymentMethod] = useState<'Cartão / Stripe' | 'MB WAY' | 'Transferência'>('Cartão / Stripe');
   const [notes, setNotes] = useState('');
+  const [isProcessingStripe, setIsProcessingStripe] = useState(false);
 
   // Inline Review Form State
   const [showAddReviewForm, setShowAddReviewForm] = useState(false);
@@ -105,15 +106,17 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
           ? 'Nº de serviços'
           : 'Nº de dias';
 
-  const platformFee = 2;
+  const platformFee = 3.5;
   const subtotal =
     pro.rateUnit === 'cavalo'
       ? Number((pro.dailyRate * horsesCount * days).toFixed(2))
       : Number((pro.dailyRate * quantityForRate).toFixed(2));
   const total = Number((subtotal + platformFee).toFixed(2));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isProcessingStripe) return;
+
     const newBooking: Booking = {
       id: `bk-${Date.now()}`,
       professionalId: pro.id,
@@ -140,7 +143,39 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
         },
       ],
     };
+
     onCreateBooking(newBooking);
+
+    if (paymentMethod === 'Cartão / Stripe') {
+      setIsProcessingStripe(true);
+      try {
+        const res = await fetch('/api/payments/stripe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: platformFee,
+            plan: 'service_fee',
+            planName: `Taxa de Reserva EquiFlow — ${pro.name} (${pro.category})`,
+            isSubscription: false,
+            bookingDetails: {
+              bookingId: newBooking.id,
+              professionalId: pro.id,
+              commissionAmount: platformFee,
+            },
+            returnUrl: window.location.origin,
+          }),
+        });
+        const data = await res.json();
+        if (data.url) {
+          window.location.href = data.url;
+          return;
+        }
+      } catch (err) {
+        console.warn('Stripe booking checkout error:', err);
+      } finally {
+        setIsProcessingStripe(false);
+      }
+    }
   };
 
   const handleCreateReview = (e: React.FormEvent) => {
@@ -737,28 +772,33 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
                   <span className="font-medium text-[#1e2420]">{subtotal} €</span>
                 </div>
                 <div className="flex justify-between text-[#5c645e]">
-                  <span>Taxa de proteção EquiFlow (Garantia de Serviço)</span>
-                  <span className="font-medium text-[#1e2420]">{platformFee} €</span>
+                  <span>Taxa de serviço &amp; proteção EquiFlow</span>
+                  <span className="font-medium text-[#1e2420]">{platformFee.toFixed(2).replace('.', ',')} €</span>
                 </div>
                 <div className="flex justify-between font-bold text-[#1e2420] pt-2 border-t border-[#e5dfd3] text-base">
                   <span>Total estimado da contratação</span>
-                  <span className="text-[#1c3a2d]">{total} €</span>
+                  <span className="text-[#1c3a2d]">{total.toFixed(2).replace('.', ',')} €</span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 text-xs text-[#5c645e] bg-amber-50/60 p-3 rounded-xl border border-amber-200/60">
                 <Award className="w-4 h-4 text-[#9a5b32] shrink-0" />
                 <span>
-                  Após a conclusão do serviço, poderás deixar uma <strong>avaliação pública</strong> com estrelas que ficará visível no perfil deste profissional.
+                  A taxa de serviço EquiFlow (<strong>3,50 €</strong>) garante a reserva na plataforma. Após a conclusão, poderás deixar uma <strong>avaliação pública</strong>.
                 </span>
               </div>
 
               <button
                 type="submit"
                 id="btn-confirm-booking"
-                className="w-full py-3.5 rounded-xl bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold text-sm shadow-md transition-all cursor-pointer"
+                disabled={isProcessingStripe}
+                className="w-full py-3.5 rounded-xl bg-[#1c3a2d] hover:bg-[#142a20] disabled:opacity-60 text-white font-bold text-sm shadow-md transition-all cursor-pointer"
               >
-                Confirmar & Enviar Pedido de Reserva
+                {isProcessingStripe
+                  ? 'A abrir pagamento seguro Stripe...'
+                  : paymentMethod === 'Cartão / Stripe'
+                  ? 'Confirmar & Pagar Taxa EquiFlow (3,50 €)'
+                  : 'Confirmar & Enviar Pedido de Reserva'}
               </button>
             </form>
           )}

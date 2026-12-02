@@ -287,7 +287,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const totalBookingsValue = bookings.reduce((sum, b) => sum + (b.total || 0), 0);
   const totalPlatformFees = bookings.reduce((sum, b) => sum + (b.platformFee || 0), 0);
   const transportFees = transportRides.reduce(
-    (sum, r) => sum + Math.round((r.bookingsCount || 0) * (r.pricePerHorse || 0) * 0.05 * 100) / 100,
+    (sum, r) => sum + (r.bookingsCount || 0) * 3.5,
     0
   );
   const vipSubscriptionsRevenue = registeredUsers
