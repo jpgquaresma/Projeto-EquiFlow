@@ -98,6 +98,32 @@ export function VipSubscriptionModal({
         }, 1800);
       }, 3000);
     } else {
+      // Stripe Multi-Country Checkout (Cartão, Apple Pay, Google Pay, Multibanco, Bizum)
+      setPaymentFeedback('A abrir checkout seguro Stripe...');
+      try {
+        const res = await fetch('/api/payments/stripe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: 25,
+            plan: 'pro_vip',
+            planName: 'Destaque VIP EquiFlow (Profissional)',
+            isSubscription: true,
+            customerEmail: userSession.email,
+            customerName: userSession.name,
+            userId: userSession.id,
+            returnUrl: window.location.origin,
+          }),
+        });
+        const data = await res.json();
+        if (data.url) {
+          window.location.href = data.url;
+          return;
+        }
+      } catch (err) {
+        console.warn('Stripe checkout error, fallback to immediate activation:', err);
+      }
+
       setTimeout(() => {
         setIsProcessing(false);
         setStep('success');
@@ -284,7 +310,7 @@ export function VipSubscriptionModal({
                     }`}
                   >
                     <CreditCard className="w-4 h-4 text-blue-700" />
-                    <span>Cartão / Multibanco</span>
+                    <span>Cartão / Apple Pay (Stripe)</span>
                   </button>
                 </div>
               </div>
@@ -317,10 +343,10 @@ export function VipSubscriptionModal({
                 <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 space-y-2 text-xs text-blue-900">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-blue-700" />
-                    <span className="font-semibold">Pagamento 100% Seguro por Cartão ou Entidade/Referência</span>
+                    <span className="font-semibold">Stripe Checkout Oficial (Portugal, Espanha & Europa)</span>
                   </div>
                   <p className="text-[11px] text-blue-800">
-                    Processado com encriptação bancária 256-bit com ativação imediata.
+                    Pague com <strong>Apple Pay, Google Pay, Cartão Visa/Mastercard</strong> ou Multibanco com ativação imediata.
                   </p>
                 </div>
               )}

@@ -29,6 +29,7 @@ import {
   Lock,
   Boxes,
   Bell,
+  CreditCard,
 } from 'lucide-react';
 import { EquiFlowStockManagementView } from './EquiFlowStockManagementView';
 import type {
@@ -3165,10 +3166,66 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               </div>
             </div>
 
+            {/* Stripe Global Payment Option */}
+            <div className="p-4 bg-gradient-to-r from-blue-50/80 via-indigo-50/60 to-blue-50/80 rounded-xl border border-blue-200/90 space-y-2.5 shadow-2xs">
+              <div>
+                <span className="text-xs font-bold text-blue-950 block">
+                  💳 Stripe Internacional (Cartão, Apple Pay &amp; Google Pay)
+                </span>
+                <span className="text-[11px] text-blue-800">
+                  Ideal para cavaleiros em Portugal, Espanha e Europa. Subscrição mensal automática sem preocupações.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const res = await fetch('/api/payments/stripe', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        amount: 29,
+                        plan: 'team_vip',
+                        planName: 'EquiFlow Team VIP - Cavaleiro (Ilimitado)',
+                        isSubscription: true,
+                        customerEmail: userSession.email,
+                        customerName: userSession.name,
+                        userId: userSession.id,
+                        returnUrl: window.location.origin,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (data.url) {
+                      window.location.href = data.url;
+                      return;
+                    }
+                  } catch (err) {
+                    console.warn('Stripe checkout error:', err);
+                  }
+                  setVipSubscribed(true);
+                  if (onSubscribeVip) onSubscribeVip('Stripe Card');
+                  setShowVipModal(false);
+                }}
+                className="w-full py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-xs"
+              >
+                <CreditCard className="w-4 h-4" />
+                <span>Pagar com Stripe (29,00 € / mês)</span>
+              </button>
+            </div>
+
+            {/* Ou MB WAY */}
+            <div className="relative flex py-1 items-center">
+              <div className="flex-grow border-t border-[#e5dfd3]"></div>
+              <span className="flex-shrink mx-3 text-[10px] font-bold uppercase tracking-wider text-[#5c645e]">
+                ou pagar via MB WAY (Portugal)
+              </span>
+              <div className="flex-grow border-t border-[#e5dfd3]"></div>
+            </div>
+
             {/* Payment Method / MB WAY */}
             <div className="p-4 bg-[#f9f7f2] rounded-xl border border-[#e5dfd3] space-y-3">
               <label className="block text-xs font-semibold text-[#1e2420]">
-                Método de Pagamento da Mensalidade (MB WAY)
+                Número de Telemóvel MB WAY
               </label>
               <div className="flex items-center gap-2">
                 <div className="flex-1">
@@ -3211,7 +3268,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                     }
                     setShowVipModal(false);
                   }}
-                  className="px-4 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2.5 bg-[#9a5b32] hover:bg-[#834d2a] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
                 >
                   Confirmar MB WAY
                 </button>

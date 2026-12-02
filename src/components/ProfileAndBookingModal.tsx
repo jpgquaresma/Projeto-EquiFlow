@@ -45,7 +45,7 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
   const [startDate, setStartDate] = useState('2026-11-21');
   const [days, setDays] = useState(pro.rateUnit === 'km' ? 100 : 2);
   const [horsesCount, setHorsesCount] = useState(2);
-  const [paymentMethod, setPaymentMethod] = useState<'MB WAY' | 'Transferência'>('MB WAY');
+  const [paymentMethod, setPaymentMethod] = useState<'Cartão / Stripe' | 'MB WAY' | 'Transferência'>('Cartão / Stripe');
   const [notes, setNotes] = useState('');
 
   // Inline Review Form State
@@ -694,20 +694,20 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
                 <label className="block text-xs font-semibold text-[#1e2420] mb-1">
                   Método de Pagamento Preferido (Garantia de Reserva)
                 </label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {(['MB WAY', 'Transferência'] as const).map((method) => (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(['Cartão / Stripe', 'MB WAY', 'Transferência'] as const).map((method) => (
                     <button
                       key={method}
                       type="button"
                       onClick={() => setPaymentMethod(method)}
-                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-sm font-semibold cursor-pointer transition-all ${
+                      className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-semibold cursor-pointer transition-all ${
                         paymentMethod === method
                           ? 'border-[#1c3a2d] bg-[#1c3a2d]/10 text-[#1c3a2d] shadow-2xs'
                           : 'border-[#e5dfd3] text-[#5c645e] hover:bg-[#f1ede4]'
                       }`}
                     >
-                      <CreditCard className="w-4 h-4" />
-                      {method}
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>{method}</span>
                     </button>
                   ))}
                 </div>

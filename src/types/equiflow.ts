@@ -264,7 +264,7 @@ export interface Booking {
   platformFee: number;
   total: number;
   status: BookingStatus;
-  paymentMethod: 'MB WAY' | 'Transferência';
+  paymentMethod: 'Cartão / Stripe' | 'MB WAY' | 'Transferência';
   notes: string;
   messages: ChatMessage[];
 }
