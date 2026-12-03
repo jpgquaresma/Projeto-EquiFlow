@@ -81,6 +81,7 @@ interface NavbarProps {
   notificationsCount?: number;
   onOpenCreateJob?: () => void;
   onOpenVipModal?: () => void;
+  onOpenProfileModal?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -113,6 +114,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   notificationsCount = 0,
   onOpenCreateJob,
   onOpenVipModal,
+  onOpenProfileModal,
 }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const t = TRANSLATIONS[lang];
@@ -405,7 +407,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : 'bg-white border-[#e5dfd3] text-[#1e2420] hover:bg-[#f9f7f2]'
                   }`}
                 >
-                  {userSession.role === 'admin' ? (
+                  {userSession.avatar ? (
+                    <img
+                      src={userSession.avatar}
+                      alt={userSession.name}
+                      className="w-5 h-5 rounded-full object-cover border border-[#e5dfd3] shrink-0"
+                    />
+                  ) : userSession.role === 'admin' ? (
                     <Crown className="w-3.5 h-3.5 text-[#b98b48]" />
                   ) : userSession.role === 'tratador' ? (
                     <span>🧰</span>
@@ -417,22 +425,49 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
 
                 {showUserMenu && (
-                  <div className="absolute right-0 mt-1.5 w-52 bg-white rounded-xl shadow-xl border border-[#e5dfd3] py-1.5 z-50 text-xs">
-                    <div className="px-3 py-2 border-b border-[#f1ede4]">
-                      <span className="text-[10px] uppercase font-bold text-[#5c645e] block">
-                        {t.sessionActive}
-                      </span>
-                      <p className="font-semibold text-[#1e2420] truncate">{userSession.name}</p>
-                      <p className="text-[11px] text-[#9a5b32] font-medium capitalize">
-                        {userSession.role === 'admin'
-                          ? t.roleOwner
-                          : userSession.role === 'tratador'
-                          ? t.roleGroom
-                          : userSession.role === 'cavaleiro'
-                          ? t.roleRider
-                          : t.roleGuest}
-                      </p>
+                  <div className="absolute right-0 mt-1.5 w-56 bg-white rounded-xl shadow-xl border border-[#e5dfd3] py-1.5 z-50 text-xs">
+                    <div className="px-3 py-2 border-b border-[#f1ede4] flex items-center gap-2.5">
+                      {userSession.avatar ? (
+                        <img
+                          src={userSession.avatar}
+                          alt={userSession.name}
+                          className="w-9 h-9 rounded-full object-cover border border-[#e5dfd3] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-full bg-[#1c3a2d] text-[#f9f7f2] flex items-center justify-center font-bold text-sm shrink-0">
+                          {(userSession.name || 'E').charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase font-bold text-[#5c645e] block">
+                          {t.sessionActive}
+                        </span>
+                        <p className="font-semibold text-[#1e2420] truncate">{userSession.name}</p>
+                        <p className="text-[11px] text-[#9a5b32] font-medium capitalize">
+                          {userSession.role === 'admin'
+                            ? t.roleOwner
+                            : userSession.role === 'tratador'
+                            ? t.roleGroom
+                            : userSession.role === 'cavaleiro'
+                            ? t.roleRider
+                            : t.roleGuest}
+                        </p>
+                      </div>
                     </div>
+
+                    {onOpenProfileModal && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowUserMenu(false);
+                          onOpenProfileModal();
+                        }}
+                        className="w-full text-left px-3 py-2 text-[#1c3a2d] hover:bg-[#f9f7f2] flex items-center gap-2 cursor-pointer font-bold border-b border-[#f1ede4]"
+                      >
+                        <UserPlus className="w-3.5 h-3.5 text-[#1c3a2d]" />
+                        <span>O Meu Perfil (Foto & Competências)</span>
+                      </button>
+                    )}
 
 
                     {!hasVip && (

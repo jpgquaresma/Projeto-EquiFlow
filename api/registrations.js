@@ -15,6 +15,20 @@ const UPDATABLE_FIELDS = new Set([
   'region',
   'notes',
   'horsesCount',
+  'avatar',
+  'bio',
+  'competencies',
+]);
+
+const SELF_PROFILE_FIELDS = new Set([
+  'name',
+  'avatar',
+  'bio',
+  'competencies',
+  'phone',
+  'city',
+  'region',
+  'subTitle',
 ]);
 
 const BOOLEAN_FIELDS = new Set([
@@ -153,10 +167,10 @@ export function buildStoredUser(incoming, existing, nowIso, { allowPrivileged = 
   };
 }
 
-function buildPatch(body) {
+function buildPatch(body, { allowedFields = UPDATABLE_FIELDS } = {}) {
   const patch = {};
   for (const [key, value] of Object.entries(body)) {
-    if (FORBIDDEN_OBJECT_KEYS.has(key) || !UPDATABLE_FIELDS.has(key) || value === undefined) continue;
+    if (FORBIDDEN_OBJECT_KEYS.has(key) || !allowedFields.has(key) || value === undefined) continue;
     if (key === 'accessStatus') {
       if (typeof value !== 'string' || !VALID_ACCESS_STATUSES.has(value)) {
         return { error: 'Invalid accessStatus value' };
@@ -178,6 +192,22 @@ function buildPatch(body) {
         return { error: 'Field name must be a non-empty string' };
       }
       patch.name = trimmedName;
+    } else if (key === 'competencies') {
+      if (!Array.isArray(value)) {
+        return { error: 'Field competencies must be an array of strings' };
+      }
+      patch.competencies = value
+        .filter((item) => typeof item === 'string' && item.trim().length > 0)
+        .map((item) => item.trim().slice(0, 80))
+        .slice(0, 20);
+    } else if (key === 'avatar') {
+      const avatarStr = typeof value === 'string' ? value.trim() : '';
+      if (avatarStr.length > 220000) {
+        return { error: 'Avatar image is too large (max ~150KB compressed)' };
+      }
+      patch.avatar = avatarStr;
+    } else if (key === 'bio') {
+      patch.bio = typeof value === 'string' ? value.trim().slice(0, 1200) : '';
     } else if (key === 'notes') {
       patch.notes = value === null ? undefined : String(value);
     } else {
@@ -1065,12 +1095,6 @@ export function createRegistrationsHandler({
     }
 
     if (req.method === 'PUT') {
-      const expectedPin = String(env.ADMIN_PIN || '1304').trim();
-      const providedPin = String(req.headers?.['x-admin-pin'] || '').trim();
-      if (!providedPin || providedPin !== expectedPin) {
-        return sendJson(res, 401, { error: 'PIN de administrador inválido ou em falta' });
-      }
-
       let body;
       try {
         body = await readJsonBody(req);
@@ -1080,6 +1104,49 @@ export function createRegistrationsHandler({
 
       if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return sendJson(res, 400, { error: 'Invalid request body' });
+      }
+
+      const expectedPin = String(env.ADMIN_PIN || '1304').trim();
+      const providedPin = String(req.headers?.['x-admin-pin'] || '').trim();
+      const isAdmin = Boolean(providedPin && providedPin === expectedPin);
+
+      // Safe self-profile edit path (non-privileged fields only: photo, competencies, bio, name, phone, city, region)
+      if (!isAdmin && body.selfProfileUpdate === true) {
+        const reqEmail = normalizeEmail(body.email);
+        const reqUserId = typeof body.userId === 'string' ? body.userId.trim() : '';
+        if (!reqEmail && !reqUserId) {
+          return sendJson(res, 400, { error: 'Missing userId or email for profile update' });
+        }
+        const { patch, error: patchError } = buildPatch(body, { allowedFields: SELF_PROFILE_FIELDS });
+        if (patchError) {
+          return sendJson(res, 400, { error: patchError });
+        }
+        if (Object.keys(patch).length === 0) {
+          return sendJson(res, 400, { error: 'No valid profile fields provided' });
+        }
+        try {
+          const { users } = await adapter.list();
+          const target = users.find(
+            (u) =>
+              (reqUserId && u.id === reqUserId && (!reqEmail || normalizeEmail(u.email) === reqEmail)) ||
+              (reqEmail && normalizeEmail(u.email) === reqEmail)
+          );
+          if (!target) {
+            return sendJson(res, 404, { error: 'User profile not found' });
+          }
+          const { updated } = await adapter.updateMany([target.id], patch);
+          res.setHeader('X-EquiFlow-Store-Initialized', 'true');
+          return sendJson(res, 200, { success: true, updated });
+        } catch (err) {
+          return sendJson(res, 500, {
+            error: err instanceof Error ? err.message : 'Profile update failed',
+            code: 'STORAGE_ERROR',
+          });
+        }
+      }
+
+      if (!isAdmin) {
+        return sendJson(res, 401, { error: 'PIN de administrador inválido ou em falta' });
       }
 
       const { patch, error: patchError } = buildPatch(body);

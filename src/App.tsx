@@ -56,8 +56,10 @@ import { AdminDashboardView } from './components/AdminDashboardView';
 import { AccessGateView } from './components/AccessGateView';
 import { GroomJobBoardView } from './components/GroomJobBoardView';
 import { RegistrationModal } from './components/RegistrationModal';
+import { UserProfileModal, type UserProfileUpdates } from './components/UserProfileModal';
 import {
   batchUpdateRegistrationStatusInCloud,
+  updateSelfProfileInCloud,
   deleteRegistrationInCloud,
   fetchRegistrationsFromCloud,
   flushPendingSyncQueue,
@@ -846,6 +848,7 @@ export function App() {
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showVipModal, setShowVipModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [vipDefaultTarget, setVipDefaultTarget] = useState<'professional' | 'job_offer'>('professional');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -1136,7 +1139,15 @@ export function App() {
 
   const handleUpdateProProfile = (proId: string, updates: ProfessionalProfileUpdate) => {
     setProfessionals((prev) =>
-      prev.map((p) => (p.id === proId ? { ...p, ...updates } : p))
+      prev.map((p) =>
+        p.id === proId
+          ? {
+              ...p,
+              ...updates,
+              specialties: updates.specialties ?? p.specialties,
+            }
+          : p
+      )
     );
     setBookings((prev) =>
       prev.map((bk) =>
@@ -1150,7 +1161,104 @@ export function App() {
           : bk
       )
     );
+    // Sync to active session + cloud registration
+    const nextSession: UserSession = {
+      ...userSession,
+      name: updates.name,
+      avatar: updates.avatar,
+      bio: updates.bio,
+      competencies: updates.specialties ?? userSession.competencies,
+      city: updates.city,
+      region: updates.region,
+    };
+    setUserSession(nextSession);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
+    }
+    void updateSelfProfileInCloud(userSession.id, userSession.email, {
+      name: updates.name,
+      avatar: updates.avatar,
+      bio: updates.bio,
+      competencies: updates.specialties,
+      city: updates.city,
+      region: updates.region,
+    });
     showToast('Perfil profissional atualizado com sucesso.');
+  };
+
+  const handleSaveUserProfile = async (updates: UserProfileUpdates) => {
+    const emailNorm = (userSession.email || '').trim().toLowerCase();
+    const nextSession: UserSession = {
+      ...userSession,
+      name: updates.name,
+      avatar: updates.avatar,
+      bio: updates.bio,
+      competencies: updates.competencies,
+      phone: updates.phone,
+      city: updates.city,
+      region: updates.region,
+    };
+    setUserSession(nextSession);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
+    }
+
+    setRegisteredUsers((prev) =>
+      prev.map((u) => {
+        const match =
+          u.id === userSession.id ||
+          (emailNorm !== '' && (u.email || '').trim().toLowerCase() === emailNorm);
+        return match
+          ? {
+              ...u,
+              name: updates.name,
+              avatar: updates.avatar || u.avatar,
+              bio: updates.bio,
+              competencies: updates.competencies,
+              phone: updates.phone || u.phone,
+              city: updates.city || u.city,
+              region: updates.region || u.region,
+            }
+          : u;
+      })
+    );
+
+    setProfessionals((prev) =>
+      prev.map((p) => {
+        const match =
+          p.id === userSession.id ||
+          (emailNorm !== '' && (p.email || '').trim().toLowerCase() === emailNorm) ||
+          p.name.toLowerCase() === userSession.name.toLowerCase();
+        return match
+          ? {
+              ...p,
+              name: updates.name,
+              avatar: updates.avatar || p.avatar,
+              bio: updates.bio || p.bio,
+              specialties: updates.competencies.length > 0 ? updates.competencies : p.specialties,
+              phone: updates.phone || p.phone,
+              city: updates.city || p.city,
+              region: updates.region || p.region,
+            }
+          : p;
+      })
+    );
+
+    const res = await updateSelfProfileInCloud(userSession.id, userSession.email, {
+      name: updates.name,
+      avatar: updates.avatar,
+      bio: updates.bio,
+      competencies: updates.competencies,
+      phone: updates.phone,
+      city: updates.city,
+      region: updates.region,
+    });
+
+    if (res.ok) {
+      showToast('Perfil atualizado e sincronizado na cloud!');
+    } else {
+      showToast('Perfil guardado localmente!');
+    }
   };
 
   const handleRegisterRider = async (rider: RiderProfile) => {
@@ -1260,9 +1368,26 @@ export function App() {
   };
 
   const handleLogin = (session: UserSession) => {
-    setUserSession(session);
+    const emailNorm = (session.email || '').trim().toLowerCase();
+    const matchedReg = registeredUsers.find(
+      (u) =>
+        u.id === session.id ||
+        (emailNorm !== '' && (u.email || '').trim().toLowerCase() === emailNorm)
+    );
+    const enrichedSession: UserSession = matchedReg
+      ? {
+          ...session,
+          avatar: matchedReg.avatar || session.avatar,
+          bio: matchedReg.bio || session.bio,
+          competencies: matchedReg.competencies || session.competencies,
+          phone: matchedReg.phone || session.phone,
+          city: matchedReg.city || session.city,
+          region: matchedReg.region || session.region,
+        }
+      : session;
+    setUserSession(enrichedSession);
     if (typeof window !== 'undefined') {
-      localStorage.setItem('equiflow_session', JSON.stringify(session));
+      localStorage.setItem('equiflow_session', JSON.stringify(enrichedSession));
     }
     if (session.role === 'admin') {
       setActiveTab('admin');
@@ -1890,6 +2015,7 @@ export function App() {
             setVipDefaultTarget('professional');
             setShowVipModal(true);
           }}
+          onOpenProfileModal={() => setShowProfileModal(true)}
         />
       )}
 
@@ -2650,6 +2776,31 @@ export function App() {
         userSession={userSession}
         onConfirmVip={handleConfirmVip}
         defaultTarget={vipDefaultTarget}
+      />
+
+      {/* O Meu Perfil (Foto & Competências) Modal */}
+      <UserProfileModal
+        isOpen={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        userSession={userSession}
+        initialProfile={(() => {
+          const emailNorm = (userSession.email || '').trim().toLowerCase();
+          const matchedReg = registeredUsers.find(
+            (u) =>
+              u.id === userSession.id ||
+              (emailNorm !== '' && (u.email || '').trim().toLowerCase() === emailNorm)
+          );
+          return {
+            name: userSession.name || matchedReg?.name,
+            avatar: userSession.avatar || matchedReg?.avatar,
+            bio: userSession.bio || matchedReg?.bio,
+            competencies: userSession.competencies || matchedReg?.competencies || currentPro?.specialties || [],
+            phone: userSession.phone || matchedReg?.phone,
+            city: userSession.city || matchedReg?.city,
+            region: userSession.region || matchedReg?.region,
+          };
+        })()}
+        onSaveProfile={handleSaveUserProfile}
       />
 
       {/* Install App Banner (PWA / Mobile) */}

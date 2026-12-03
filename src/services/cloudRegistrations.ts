@@ -738,3 +738,59 @@ export async function deleteRegistrationInCloud(
     };
   }
 }
+
+
+export async function updateSelfProfileInCloud(
+  userId: string,
+  email: string | undefined,
+  fields: {
+    name?: string;
+    avatar?: string;
+    bio?: string;
+    competencies?: string[];
+    phone?: string;
+    city?: string;
+    region?: RegisteredUser['region'];
+    subTitle?: string;
+  }
+): Promise<CloudSyncResult<RegisteredUser>> {
+  const localUsers = readLocalUsers();
+  const normalizedEmail = (email || '').trim().toLowerCase();
+  const nextLocal = localUsers.map((u) => {
+    const match =
+      u.id === userId ||
+      (normalizedEmail !== '' && (u.email || '').trim().toLowerCase() === normalizedEmail);
+    return match ? { ...u, ...fields, updatedAtIso: new Date().toISOString() } : u;
+  });
+  writeLocalUsers(nextLocal);
+
+  try {
+    const res = await fetch(API_BASE, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        selfProfileUpdate: true,
+        userId,
+        email: email || '',
+        ...fields,
+      }),
+    });
+
+    if (res.ok) {
+      const payload = (await res.json().catch(() => null)) as
+        | { updated?: RegisteredUser[] }
+        | null;
+      const updatedUser = payload?.updated?.[0];
+      return { ok: true, synced: true, status: res.status, data: updatedUser };
+    }
+
+    const errorMsg = await parseErrorMessage(res);
+    return { ok: false, synced: false, status: res.status, error: errorMsg };
+  } catch (err) {
+    return {
+      ok: false,
+      synced: false,
+      error: err instanceof Error ? err.message : 'Sem ligação à cloud',
+    };
+  }
+}

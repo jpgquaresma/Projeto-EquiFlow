@@ -91,6 +91,8 @@ export const ProfessionalAreaView: React.FC<ProfessionalAreaViewProps> = ({
   const [cityInput, setCityInput] = useState(professional.city);
   const [experienceInput, setExperienceInput] = useState<number>(professional.experienceYears);
   const [bioInput, setBioInput] = useState(professional.bio.slice(0, BIO_MAX_LENGTH));
+  const [specialtiesInput, setSpecialtiesInput] = useState<string[]>(professional.specialties || []);
+  const [newSpecialty, setNewSpecialty] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
@@ -140,6 +142,7 @@ export const ProfessionalAreaView: React.FC<ProfessionalAreaViewProps> = ({
       city: cityInput.trim() || regionInput,
       experienceYears: sanitizedExp,
       bio: bioInput.trim().slice(0, BIO_MAX_LENGTH),
+      specialties: specialtiesInput,
     });
 
     setSavedNotice(true);
@@ -499,6 +502,62 @@ export const ProfessionalAreaView: React.FC<ProfessionalAreaViewProps> = ({
                 </span>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Competências & Especialidades */}
+        <div className="p-4 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-2.5">
+          <label className="block text-xs font-semibold text-[#1e2420]">
+            Competências & Especialidades
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {specialtiesInput.map((spec) => (
+              <span
+                key={spec}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1c3a2d] text-white text-xs font-semibold"
+              >
+                <span>{spec}</span>
+                <button
+                  type="button"
+                  onClick={() => setSpecialtiesInput((prev) => prev.filter((s) => s !== spec))}
+                  className="hover:text-amber-300 cursor-pointer ml-0.5"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newSpecialty}
+              onChange={(e) => setNewSpecialty(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const clean = newSpecialty.trim();
+                  if (clean && !specialtiesInput.includes(clean)) {
+                    setSpecialtiesInput((prev) => [...prev, clean]);
+                  }
+                  setNewSpecialty('');
+                }
+              }}
+              placeholder="Escreve uma competência (ex: Tranças CSI, Cavalos Novos, Urgências...)"
+              className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#e5dfd3] text-xs sm:text-sm text-[#1e2420] focus:outline-none focus:border-[#1c3a2d]"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const clean = newSpecialty.trim();
+                if (clean && !specialtiesInput.includes(clean)) {
+                  setSpecialtiesInput((prev) => [...prev, clean]);
+                }
+                setNewSpecialty('');
+              }}
+              className="px-3.5 py-2 rounded-xl bg-[#9a5b32] hover:bg-[#824b28] text-white text-xs font-bold cursor-pointer shrink-0"
+            >
+              + Adicionar
+            </button>
           </div>
         </div>
 

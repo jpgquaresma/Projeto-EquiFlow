@@ -85,7 +85,9 @@ export type ProfessionalProfileUpdate = Pick<
   | 'city'
   | 'experienceYears'
   | 'bio'
->;
+> & {
+  specialties?: string[];
+};
 
 export type UserRole = 'visitante' | 'cavaleiro' | 'tratador' | 'admin';
 
@@ -112,6 +114,8 @@ export interface RegisteredUser {
   horsesCount?: number;
   accessStatus: UserAccessStatus;
   notes?: string;
+  bio?: string;
+  competencies?: string[];
 }
 
 export interface VipSubscription {
@@ -151,6 +155,12 @@ export interface UserSession {
   paymentMethod?: UserPaymentMethod;
   teamCodeJoined?: string;
   accessStatus?: UserAccessStatus;
+  avatar?: string;
+  bio?: string;
+  competencies?: string[];
+  phone?: string;
+  city?: string;
+  region?: Region;
 }
 
 export type AccountType = 'cavaleiro' | 'groom' | 'ferrador' | 'veterinario';
