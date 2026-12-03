@@ -348,10 +348,10 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               </div>
               <div>
                 <h3 className="font-display font-bold text-lg text-emerald-950">
-                  Inscrição Submetida com Sucesso! 🛡️
+                  Concluiu o seu cadastro — 1º Mês VIP Garantido! 👑
                 </h3>
                 <p className="text-xs text-emerald-800 mt-1 max-w-xs mx-auto leading-relaxed">
-                  Obrigado, <strong>{name}</strong>! O teu cadastro como <strong>{role}</strong> foi recebido e está agora na lista de validação do Gestor da EquiFlow.
+                  Obrigado, <strong>{name}</strong>! O teu cadastro como <strong>{role}</strong> foi concluído com sucesso e <strong>terás o teu 1º mês VIP garantido</strong> assim que a conta for validada. Enviámos a confirmação para <strong>{email}</strong>.
                 </p>
                 {syncResult?.status === 'queued' && (
                   <p className="text-[11px] text-amber-800 bg-amber-100 border border-amber-300 rounded-lg px-2.5 py-1.5 mt-2">

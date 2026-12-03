@@ -1010,6 +1010,125 @@ async function sendNtfyNotification(user, env, fetchImpl, notify) {
   }
 }
 
+function isInstagramRegistration(user) {
+  const id = String(user?.id || '').toLowerCase();
+  const regAt = String(user?.registeredAt || '').toLowerCase();
+  const sub = String(user?.subTitle || '').toLowerCase();
+  const notes = String(user?.notes || '').toLowerCase();
+  return (
+    id.startsWith('usr-insta-') ||
+    regAt.includes('instagram') ||
+    sub.includes('instagram') ||
+    notes.includes('instagram')
+  );
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function sendInstagramWelcomeEmail(user, env, fetchImpl, notify) {
+  if (notify === false) return { sent: false, reason: 'disabled' };
+  const toEmail = normalizeEmail(user?.email);
+  if (!toEmail || !toEmail.includes('@')) return { sent: false, reason: 'no_email' };
+  if (!isInstagramRegistration(user)) return { sent: false, reason: 'not_instagram' };
+
+  const brevoKey = String(env.BREVO_API_KEY || '').trim();
+  const resendKey = String(env.RESEND_API_KEY || '').trim();
+  if (!brevoKey && !resendKey) return { sent: false, reason: 'no_provider_key' };
+
+  const senderEmail = String(env.EMAIL_FROM || 'carol.gq@outlook.com').trim();
+  const senderName = String(env.EMAIL_FROM_NAME || 'EquiFlow Portugal & Espanha').trim();
+  const safeName = escapeHtml(user.name || 'Membro');
+  const safeRole = escapeHtml(user.role || 'Membro');
+
+  const subject = '👑 EquiFlow — Concluiu o seu cadastro! 1º Mês VIP Garantido';
+  const htmlContent = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f9f7f2; padding: 28px 16px; color: #1e2420;">
+      <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 20px; border: 1px solid #e5dfd3; overflow: hidden; box-shadow: 0 8px 24px rgba(28,58,45,0.08);">
+        <div style="background: linear-gradient(135deg, #1c3a2d, #244b3a); padding: 28px 24px; text-align: center; color: #f9f7f2;">
+          <div style="display: inline-block; background: rgba(212,175,55,0.2); border: 1px solid rgba(212,175,55,0.5); color: #f6e3a8; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; margin-bottom: 12px;">
+            👑 Vaga de Fundador • Instagram
+          </div>
+          <h1 style="margin: 0; font-size: 24px; line-height: 1.25; color: #ffffff;">
+            Cadastro Concluído com Sucesso!
+          </h1>
+        </div>
+        <div style="padding: 28px 24px; font-size: 15px; line-height: 1.6; color: #1e2420;">
+          <p style="margin-top: 0;">Olá <strong>${safeName}</strong>,</p>
+          <p>
+            <strong>Concluiu o seu cadastro na EquiFlow</strong> como <strong>${safeRole}</strong> através do nosso Instagram e <strong>terá o seu 1º mês VIP garantido</strong>! 🎉
+          </p>
+          <div style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 14px; padding: 16px; margin: 20px 0;">
+            <p style="margin: 0; font-size: 14px; color: #78350f;">
+              <strong>👑 O que está incluído no seu 1º Mês VIP Garantido:</strong><br/>
+              Acesso prioritário na plataforma EquiFlow assim que o seu perfil for validado pela nossa equipa — sem qualquer custo no primeiro mês.
+            </p>
+          </div>
+          <p style="font-size: 14px; color: #5c645e;">
+            A nossa equipa já recebeu o seu registo para validação de segurança. Assim que for aprovado, basta entrar na app com este email.
+          </p>
+          <div style="text-align: center; margin: 26px 0 12px;">
+            <a href="https://equiflow-pt.vercel.app" style="display: inline-block; background: #1c3a2d; color: #f9f7f2; text-decoration: none; font-weight: 700; font-size: 14px; padding: 13px 26px; border-radius: 12px;">
+              Abrir EquiFlow App →
+            </a>
+          </div>
+          <p style="font-size: 12px; color: #5c645e; text-align: center; margin-top: 20px;">
+            Dúvidas ou validação prioritária? Fale connosco no WhatsApp: <strong>+351 939 210 794</strong>
+          </p>
+        </div>
+      </div>
+    </div>
+  `.trim();
+
+  try {
+    if (brevoKey) {
+      const res = await fetchImpl('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': brevoKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: senderName, email: senderEmail },
+          to: [{ email: toEmail, name: user.name || 'Membro EquiFlow' }],
+          subject,
+          htmlContent,
+        }),
+        signal: AbortSignal.timeout(4000),
+      });
+      return { sent: res.ok, provider: 'brevo', status: res.status };
+    }
+
+    if (resendKey) {
+      const resendFrom = String(env.RESEND_FROM || `${senderName} <onboarding@resend.dev>`).trim();
+      const res = await fetchImpl('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: resendFrom,
+          to: [toEmail],
+          subject,
+          html: htmlContent,
+        }),
+        signal: AbortSignal.timeout(4000),
+      });
+      return { sent: res.ok, provider: 'resend', status: res.status };
+    }
+  } catch {
+    return { sent: false, reason: 'network_error' };
+  }
+  return { sent: false, reason: 'none' };
+}
+
 export function createRegistrationsHandler({
   store = null,
   env = process.env,
@@ -1085,7 +1204,8 @@ export function createRegistrationsHandler({
         const { created, user } = await adapter.upsert(sanitizedBody, { allowPrivileged });
         res.setHeader('X-EquiFlow-Store-Initialized', 'true');
         await sendNtfyNotification(user, env, fetchImpl, notify);
-        return sendJson(res, created ? 201 : 200, { success: true, user });
+        const welcomeEmail = await sendInstagramWelcomeEmail(user, env, fetchImpl, notify);
+        return sendJson(res, created ? 201 : 200, { success: true, user, welcomeEmail });
       } catch (err) {
         return sendJson(res, 500, {
           error: err instanceof Error ? err.message : 'Storage write failed',
