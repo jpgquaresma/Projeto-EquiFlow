@@ -39,7 +39,13 @@ import type {
   TransportRequest,
   TransportVehicleType,
 } from '../types/equiflow';
-import { flushPendingSyncQueue, type CloudSyncResult } from '../services/cloudRegistrations';
+import {
+  flushPendingSyncQueue,
+  fetchPromoCampaignStatus,
+  updatePromoCampaignStatus,
+  type CloudSyncResult,
+  type PromoCampaignStatus,
+} from '../services/cloudRegistrations';
 
 export interface AdminDashboardViewProps {
   competitions: Competition[];
@@ -276,6 +282,49 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   // Bookings Filter
   const [bookingStatusFilter, setBookingStatusFilter] = useState<'Todos' | BookingStatus>('Todos');
+
+  // Instagram 1st-Month Free VIP Promo Campaign Control
+  const [promoStatus, setPromoStatus] = useState<PromoCampaignStatus>({
+    enabled: true,
+    maxSlots: 30,
+    instaCount: 0,
+    activeNow: true,
+  });
+  const [promoMaxSlotsInput, setPromoMaxSlotsInput] = useState<number>(30);
+  const [isSavingPromo, setIsSavingPromo] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchPromoCampaignStatus().then((status) => {
+      if (!active) return;
+      setPromoStatus(status);
+      setPromoMaxSlotsInput(status.maxSlots);
+    });
+    return () => {
+      active = false;
+    };
+  }, [registeredUsers.length]);
+
+  const handleSavePromo = async (nextEnabled: boolean, nextMaxSlots: number) => {
+    setIsSavingPromo(true);
+    try {
+      const cleanMax = Number.isFinite(nextMaxSlots) && nextMaxSlots >= 0 ? Math.floor(nextMaxSlots) : 30;
+      const res = await updatePromoCampaignStatus({ enabled: nextEnabled, maxSlots: cleanMax });
+      if (res.ok && res.data) {
+        setPromoStatus(res.data);
+        setPromoMaxSlotsInput(res.data.maxSlots);
+        showNotification(
+          res.data.activeNow
+            ? `🎁 Campanha 1º Mês VIP Grátis ATIVA (limite: ${res.data.maxSlots === 0 ? 'sem limite' : `${res.data.maxSlots} vagas`}).`
+            : '🔴 Campanha 1º Mês VIP Grátis DESATIVADA — o Instagram e o email automático já não oferecem mês grátis.'
+        );
+      } else {
+        showNotification(`Erro ao atualizar campanha: ${res.error || 'tenta novamente'}`);
+      }
+    } finally {
+      setIsSavingPromo(false);
+    }
+  };
 
   // Toast / Feedback
   const [adminNotice, setAdminNotice] = useState<string | null>(null);
@@ -1244,6 +1293,81 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {/* ===================================================================== */}
       {activeSubTab === 'users' && (
         <section className="space-y-4">
+          {/* Instagram 1st Month Free VIP Campaign Switch */}
+          <div
+            className={`p-4 rounded-2xl border-2 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs ${
+              promoStatus.activeNow
+                ? 'bg-amber-50/70 border-amber-300'
+                : 'bg-neutral-50 border-neutral-300'
+            }`}
+          >
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-display font-bold text-sm sm:text-base text-[#1e2420]">
+                  🎁 Campanha Instagram — 1º Mês VIP Grátis
+                </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${
+                    promoStatus.activeNow
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-rose-600 text-white'
+                  }`}
+                >
+                  {promoStatus.activeNow ? '🟢 Ativa' : '🔴 Desativada'}
+                </span>
+                <span className="text-xs font-semibold text-[#5c645e]">
+                  ({promoStatus.instaCount}
+                  {promoStatus.maxSlots > 0 ? ` / ${promoStatus.maxSlots} vagas usadas` : ' inscritos via Instagram'})
+                </span>
+              </div>
+              <p className="text-xs text-[#5c645e]">
+                {promoStatus.activeNow
+                  ? 'Quem se registar pelo link do Instagram vê a oferta e recebe o email automático de "1º Mês VIP Garantido". Desliga automaticamente ao atingir o limite.'
+                  : 'Oferta encerrada: o link do Instagram e o email automático agora enviam apenas a confirmação normal de cadastro (sem 1º mês grátis).'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 bg-white border border-[#e5dfd3] rounded-xl px-2.5 py-1.5 text-xs">
+                <span className="text-[#5c645e] font-semibold">Limite:</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={10000}
+                  value={promoMaxSlotsInput}
+                  onChange={(e) => setPromoMaxSlotsInput(Math.max(0, Number(e.target.value)))}
+                  className="w-16 px-1.5 py-0.5 rounded border border-[#e5dfd3] text-center font-bold text-[#1e2420]"
+                  aria-label="Limite de vagas 1º mês VIP grátis"
+                />
+                <button
+                  type="button"
+                  disabled={isSavingPromo}
+                  onClick={() => handleSavePromo(promoStatus.enabled, promoMaxSlotsInput)}
+                  className="px-2 py-1 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                >
+                  Guardar
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={isSavingPromo}
+                onClick={() => handleSavePromo(!promoStatus.enabled, promoMaxSlotsInput)}
+                className={`px-3.5 py-2 rounded-xl font-bold text-xs shadow-xs cursor-pointer transition-all disabled:opacity-50 ${
+                  promoStatus.enabled
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                }`}
+              >
+                {isSavingPromo
+                  ? 'A atualizar...'
+                  : promoStatus.enabled
+                  ? 'Desativar 1º Mês Grátis'
+                  : 'Reativar 1º Mês Grátis'}
+              </button>
+            </div>
+          </div>
+
           {/* Filter Bar */}
           <div className="bg-white p-4 rounded-2xl border border-[#e5dfd3] flex flex-col md:flex-row items-center justify-between gap-3 shadow-xs">
             <div className="relative w-full md:w-80">

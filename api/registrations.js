@@ -42,6 +42,8 @@ const HASH_KEY = 'equiflow:registrations:v1';
 const EMAIL_IDX_KEY = 'equiflow:registrations:email_idx';
 const INIT_KEY = 'equiflow:registrations:initialized';
 const DELETED_KEY = 'equiflow:registrations:deleted_ids';
+const PROMO_KEY = 'equiflow:promo:first_month_vip';
+const DEFAULT_PROMO_CONFIG = { enabled: true, maxSlots: 30 };
 const BLOB_PREFIX = 'equiflow/registrations';
 const BLOB_USERS_PREFIX = 'equiflow/registrations/users/';
 const BLOB_DELETED_PREFIX = 'equiflow/registrations/deleted/';
@@ -402,6 +404,37 @@ function createUpstashRedisAdapter(baseUrl, token, fetchImpl) {
       }
       const [hdelRes] = await redisPipeline(commands);
       return { removed: Number(hdelRes?.result || 0) > 0 };
+    },
+    async getPromo() {
+      try {
+        const [res] = await redisPipeline([['GET', PROMO_KEY]]);
+        if (res?.result) {
+          const parsed = typeof res.result === 'string' ? JSON.parse(res.result) : res.result;
+          if (parsed && typeof parsed === 'object') {
+            return {
+              enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+              maxSlots:
+                typeof parsed.maxSlots === 'number' && Number.isFinite(parsed.maxSlots)
+                  ? Math.max(0, Math.floor(parsed.maxSlots))
+                  : 30,
+            };
+          }
+        }
+      } catch {
+        // fallback to default
+      }
+      return { ...DEFAULT_PROMO_CONFIG };
+    },
+    async setPromo(config) {
+      const clean = {
+        enabled: Boolean(config?.enabled),
+        maxSlots:
+          typeof config?.maxSlots === 'number' && Number.isFinite(config.maxSlots)
+            ? Math.max(0, Math.floor(config.maxSlots))
+            : 30,
+      };
+      await redisPipeline([['SET', PROMO_KEY, JSON.stringify(clean)]]);
+      return clean;
     },
   };
 }
@@ -1031,7 +1064,7 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-async function sendInstagramWelcomeEmail(user, env, fetchImpl, notify) {
+async function sendInstagramWelcomeEmail(user, env, fetchImpl, notify, { promoActive = true } = {}) {
   if (notify === false) return { sent: false, reason: 'disabled' };
   const toEmail = normalizeEmail(user?.email);
   if (!toEmail || !toEmail.includes('@')) return { sent: false, reason: 'no_email' };
@@ -1046,13 +1079,33 @@ async function sendInstagramWelcomeEmail(user, env, fetchImpl, notify) {
   const safeName = escapeHtml(user.name || 'Membro');
   const safeRole = escapeHtml(user.role || 'Membro');
 
-  const subject = '👑 EquiFlow — Concluiu o seu cadastro! 1º Mês VIP Garantido';
+  const subject = promoActive
+    ? '👑 EquiFlow — Concluiu o seu cadastro! 1º Mês VIP Garantido'
+    : '🐴 EquiFlow — Concluiu o seu cadastro com sucesso!';
+
+  const headerBadge = promoActive
+    ? '👑 Vaga de Fundador • Instagram'
+    : '🐴 Comunidade EquiFlow • Portugal & Espanha';
+
+  const bodyLead = promoActive
+    ? `<strong>Concluiu o seu cadastro na EquiFlow</strong> como <strong>${safeRole}</strong> através do nosso Instagram e <strong>terá o seu 1º mês VIP garantido</strong>! 🎉`
+    : `<strong>Concluiu o seu cadastro na EquiFlow</strong> como <strong>${safeRole}</strong> com sucesso! 🎉`;
+
+  const promoBlock = promoActive
+    ? `<div style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 14px; padding: 16px; margin: 20px 0;">
+            <p style="margin: 0; font-size: 14px; color: #78350f;">
+              <strong>👑 O que está incluído no seu 1º Mês VIP Garantido:</strong><br/>
+              Acesso prioritário na plataforma EquiFlow assim que o seu perfil for validado pela nossa equipa — sem qualquer custo no primeiro mês.
+            </p>
+          </div>`
+    : '';
+
   const htmlContent = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f9f7f2; padding: 28px 16px; color: #1e2420;">
       <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 20px; border: 1px solid #e5dfd3; overflow: hidden; box-shadow: 0 8px 24px rgba(28,58,45,0.08);">
         <div style="background: linear-gradient(135deg, #1c3a2d, #244b3a); padding: 28px 24px; text-align: center; color: #f9f7f2;">
           <div style="display: inline-block; background: rgba(212,175,55,0.2); border: 1px solid rgba(212,175,55,0.5); color: #f6e3a8; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; margin-bottom: 12px;">
-            👑 Vaga de Fundador • Instagram
+            ${headerBadge}
           </div>
           <h1 style="margin: 0; font-size: 24px; line-height: 1.25; color: #ffffff;">
             Cadastro Concluído com Sucesso!
@@ -1061,14 +1114,9 @@ async function sendInstagramWelcomeEmail(user, env, fetchImpl, notify) {
         <div style="padding: 28px 24px; font-size: 15px; line-height: 1.6; color: #1e2420;">
           <p style="margin-top: 0;">Olá <strong>${safeName}</strong>,</p>
           <p>
-            <strong>Concluiu o seu cadastro na EquiFlow</strong> como <strong>${safeRole}</strong> através do nosso Instagram e <strong>terá o seu 1º mês VIP garantido</strong>! 🎉
+            ${bodyLead}
           </p>
-          <div style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 14px; padding: 16px; margin: 20px 0;">
-            <p style="margin: 0; font-size: 14px; color: #78350f;">
-              <strong>👑 O que está incluído no seu 1º Mês VIP Garantido:</strong><br/>
-              Acesso prioritário na plataforma EquiFlow assim que o seu perfil for validado pela nossa equipa — sem qualquer custo no primeiro mês.
-            </p>
-          </div>
+          ${promoBlock}
           <p style="font-size: 14px; color: #5c645e;">
             A nossa equipa já recebeu o seu registo para validação de segurança. Assim que for aprovado, basta entrar na app com este email.
           </p>
@@ -1156,6 +1204,70 @@ export function createRegistrationsHandler({
 
     res.setHeader('X-EquiFlow-Storage-Backend', adapter.backend || 'custom');
 
+    const parsedReqUrl = new URL(req.url || '/api/registrations', 'http://localhost');
+    const isPromoQuery = parsedReqUrl.searchParams.get('promo') === '1' || req.query?.promo === '1';
+
+    if (req.method === 'GET' && isPromoQuery) {
+      try {
+        const promoCfg = adapter.getPromo ? await adapter.getPromo() : { ...DEFAULT_PROMO_CONFIG };
+        const { users } = await adapter.list();
+        const instaCount = users.filter(isInstagramRegistration).length;
+        const activeNow = Boolean(
+          promoCfg.enabled && (promoCfg.maxSlots <= 0 || instaCount < promoCfg.maxSlots)
+        );
+        return sendJson(res, 200, {
+          enabled: promoCfg.enabled,
+          maxSlots: promoCfg.maxSlots,
+          instaCount,
+          activeNow,
+        });
+      } catch (err) {
+        return sendJson(res, 500, {
+          error: err instanceof Error ? err.message : 'Promo read failed',
+          code: 'STORAGE_ERROR',
+        });
+      }
+    }
+
+    if (req.method === 'PUT' && isPromoQuery) {
+      const expectedPin = String(env.ADMIN_PIN || '1304').trim();
+      const providedPin = String(req.headers?.['x-admin-pin'] || '').trim();
+      if (!providedPin || providedPin !== expectedPin) {
+        return sendJson(res, 401, { error: 'PIN de administrador inválido ou em falta' });
+      }
+      let body;
+      try {
+        body = await readJsonBody(req);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON payload' });
+      }
+      try {
+        const saved = adapter.setPromo
+          ? await adapter.setPromo(body)
+          : {
+              enabled: Boolean(body?.enabled),
+              maxSlots: typeof body?.maxSlots === 'number' ? Math.max(0, Math.floor(body.maxSlots)) : 30,
+            };
+        const { users } = await adapter.list();
+        const instaCount = users.filter(isInstagramRegistration).length;
+        const activeNow = Boolean(
+          saved.enabled && (saved.maxSlots <= 0 || instaCount < saved.maxSlots)
+        );
+        return sendJson(res, 200, {
+          success: true,
+          enabled: saved.enabled,
+          maxSlots: saved.maxSlots,
+          instaCount,
+          activeNow,
+        });
+      } catch (err) {
+        return sendJson(res, 500, {
+          error: err instanceof Error ? err.message : 'Promo update failed',
+          code: 'STORAGE_ERROR',
+        });
+      }
+    }
+
     if (req.method === 'GET') {
       try {
         const { initialized, users } = await adapter.list();
@@ -1204,7 +1316,20 @@ export function createRegistrationsHandler({
         const { created, user } = await adapter.upsert(sanitizedBody, { allowPrivileged });
         res.setHeader('X-EquiFlow-Store-Initialized', 'true');
         await sendNtfyNotification(user, env, fetchImpl, notify);
-        const welcomeEmail = await sendInstagramWelcomeEmail(user, env, fetchImpl, notify);
+        let promoActive = true;
+        if (notify !== false && isInstagramRegistration(user)) {
+          try {
+            const promoCfg = adapter.getPromo ? await adapter.getPromo() : { ...DEFAULT_PROMO_CONFIG };
+            const { users } = await adapter.list();
+            const instaCount = users.filter(isInstagramRegistration).length;
+            promoActive = Boolean(
+              promoCfg.enabled && (promoCfg.maxSlots <= 0 || instaCount <= promoCfg.maxSlots)
+            );
+          } catch {
+            promoActive = true;
+          }
+        }
+        const welcomeEmail = await sendInstagramWelcomeEmail(user, env, fetchImpl, notify, { promoActive });
         return sendJson(res, created ? 201 : 200, { success: true, user, welcomeEmail });
       } catch (err) {
         return sendJson(res, 500, {

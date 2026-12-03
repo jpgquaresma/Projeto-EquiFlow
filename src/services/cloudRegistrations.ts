@@ -794,3 +794,61 @@ export async function updateSelfProfileInCloud(
     };
   }
 }
+
+
+export interface PromoCampaignStatus {
+  enabled: boolean;
+  maxSlots: number;
+  instaCount: number;
+  activeNow: boolean;
+}
+
+export async function fetchPromoCampaignStatus(): Promise<PromoCampaignStatus> {
+  try {
+    const res = await fetch(`${API_BASE}?promo=1`, { cache: 'no-store' });
+    if (res.ok) {
+      const data = (await res.json()) as Partial<PromoCampaignStatus>;
+      return {
+        enabled: typeof data.enabled === 'boolean' ? data.enabled : true,
+        maxSlots: typeof data.maxSlots === 'number' ? data.maxSlots : 30,
+        instaCount: typeof data.instaCount === 'number' ? data.instaCount : 0,
+        activeNow: typeof data.activeNow === 'boolean' ? data.activeNow : true,
+      };
+    }
+  } catch {
+    // fallback default
+  }
+  return { enabled: true, maxSlots: 30, instaCount: 0, activeNow: true };
+}
+
+export async function updatePromoCampaignStatus(
+  config: { enabled: boolean; maxSlots: number },
+  adminPin?: string
+): Promise<CloudSyncResult<PromoCampaignStatus>> {
+  const pin = getAdminPinHeader(adminPin);
+  if (!pin) {
+    return { ok: false, synced: false, error: 'PIN de administrador necessário' };
+  }
+  try {
+    const res = await fetch(`${API_BASE}?promo=1`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify(config),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as PromoCampaignStatus;
+      return { ok: true, synced: true, status: res.status, data };
+    }
+    const errMsg = await parseErrorMessage(res);
+    return { ok: false, synced: false, status: res.status, error: errMsg };
+  } catch (err) {
+    return {
+      ok: false,
+      synced: false,
+      error: err instanceof Error ? err.message : 'Sem ligação ao servidor',
+    };
+  }
+}

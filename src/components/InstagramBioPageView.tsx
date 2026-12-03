@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   MessageCircle,
   Sparkles,
@@ -17,7 +17,7 @@ import {
   User,
 } from 'lucide-react';
 import type { AppLanguage } from '../types/equiflow';
-import type { CloudSyncResult } from '../services/cloudRegistrations';
+import { fetchPromoCampaignStatus, type CloudSyncResult } from '../services/cloudRegistrations';
 
 interface InstagramBioPageViewProps {
   onGoToDiscover: () => void;
@@ -49,6 +49,17 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [promoActive, setPromoActive] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchPromoCampaignStatus().then((status) => {
+      if (mounted) setPromoActive(status.activeNow);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const [syncResult, setSyncResult] = useState<{
     status: 'synced' | 'queued' | 'error';
     error?: string;
@@ -259,7 +270,8 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
           </div>
         </div>
 
-        {/* 👑 EXCLUSIVE FOUNDERS CLUB & EARLY ACCESS VIP BADGE */}
+        {/* 👑 EXCLUSIVE FOUNDERS CLUB & EARLY ACCESS VIP BADGE (auto-hidden when promo is OFF or full) */}
+        {promoActive && (
         <div className="bg-gradient-to-r from-[#d4af37]/25 via-amber-500/20 to-amber-600/20 border-2 border-[#d4af37] rounded-3xl p-5 text-white shadow-xl backdrop-blur-md relative overflow-hidden animate-fade-in">
           <div className="flex items-center gap-2 mb-2">
             <span className="text-xl">👑</span>
@@ -326,19 +338,22 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
             </div>
           </div>
         </div>
+        )}
 
         {/* 🌟 DIRECT CADASTRO / REGISTRATION FORM (THE MAIN CONVERTER) */}
         <div className="bg-white rounded-3xl p-6 text-[#1e2420] shadow-2xl border border-white/30 relative overflow-hidden">
           <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#9a5b32] mb-1">
             <Sparkles className="w-4 h-4 text-[#b98b48]" />
-            <span>Lista de Espera VIP • Vaga Garantida</span>
+            <span>{promoActive ? 'Lista de Espera VIP • 1º Mês Grátis' : 'Registo Oficial EquiFlow'}</span>
           </div>
 
           <h2 className="font-display font-bold text-xl text-[#142a20] leading-tight">
-            Garante a tua Vaga de Fundador
+            {promoActive ? 'Garante a tua Vaga de Fundador' : 'Faz o teu Registo na EquiFlow'}
           </h2>
           <p className="text-xs text-[#5c645e] mt-1 mb-4 leading-relaxed">
-            Preenche os teus dados abaixo. Assim que lançarmos a app serás contactado com prioridade máxima e terás o teu estatuto VIP ativo de graça!
+            {promoActive
+              ? 'Preenche os teus dados abaixo. Assim que a tua conta for validada terás o teu 1º mês VIP garantido de graça!'
+              : 'Preenche os teus dados abaixo para entrares na comunidade equestre EquiFlow em Portugal e Espanha.'}
           </p>
 
           {formSubmitted ? (
@@ -348,10 +363,20 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               </div>
               <div>
                 <h3 className="font-display font-bold text-lg text-emerald-950">
-                  Concluiu o seu cadastro — 1º Mês VIP Garantido! 👑
+                  {promoActive
+                    ? 'Concluiu o seu cadastro — 1º Mês VIP Garantido! 👑'
+                    : 'Cadastro Concluído com Sucesso! 🛡️'}
                 </h3>
                 <p className="text-xs text-emerald-800 mt-1 max-w-xs mx-auto leading-relaxed">
-                  Obrigado, <strong>{name}</strong>! O teu cadastro como <strong>{role}</strong> foi concluído com sucesso e <strong>terás o teu 1º mês VIP garantido</strong> assim que a conta for validada. Enviámos a confirmação para <strong>{email}</strong>.
+                  {promoActive ? (
+                    <>
+                      Obrigado, <strong>{name}</strong>! O teu cadastro como <strong>{role}</strong> foi concluído com sucesso e <strong>terás o teu 1º mês VIP garantido</strong> assim que a conta for validada. Enviámos a confirmação para <strong>{email}</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Obrigado, <strong>{name}</strong>! O teu cadastro como <strong>{role}</strong> foi concluído com sucesso e está em validação. Enviámos a confirmação para <strong>{email}</strong>.
+                    </>
+                  )}
                 </p>
                 {syncResult?.status === 'queued' && (
                   <p className="text-[11px] text-amber-800 bg-amber-100 border border-amber-300 rounded-lg px-2.5 py-1.5 mt-2">
