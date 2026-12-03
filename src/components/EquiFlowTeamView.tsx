@@ -24,6 +24,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
+  Play,
   Film,
   Lock,
   Boxes,
@@ -31,7 +32,6 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { EquiFlowStockManagementView } from './EquiFlowStockManagementView';
-import { EquiFlowVipPromoPlayer } from './EquiFlowVipPromoPlayer';
 import type {
   Horse,
   DailyLogEntry,
@@ -146,6 +146,22 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   const [vipPhone, setVipPhone] = useState('918 765 432');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinSuccessMsg, setJoinSuccessMsg] = useState<string | null>(null);
+
+  // Promotional video player state
+  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+
+  const toggleVideoPlay = () => {
+    if (videoRef.current) {
+      if (isPlayingVideo) {
+        videoRef.current.pause();
+        setIsPlayingVideo(false);
+      } else {
+        videoRef.current.play();
+        setIsPlayingVideo(true);
+      }
+    }
+  };
 
   const handleInterceptAction = (action: () => void) => {
     if (!vipSubscribed) {
@@ -570,8 +586,52 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
             </div>
           </div>
 
-          {/* Interactive Official EquiFlow App Promo Player (Exact App Identity & Mobile UI) */}
-          <EquiFlowVipPromoPlayer />
+          {/* Official Cinematic Promotional Video Player (Cavaleiros, Ferradores, Tratadores & EquiFlow App) */}
+          <div className="relative rounded-2xl overflow-hidden bg-[#0e2118] shadow-xl aspect-video max-h-[480px] mx-auto border-2 border-[#1c3a2d]/30 group">
+            <video
+              ref={videoRef}
+              poster="/images/hero.jpg"
+              className="w-full h-full object-cover"
+              playsInline
+              preload="metadata"
+              controls={isPlayingVideo}
+              onPause={() => {
+                if (videoRef.current && videoRef.current.ended) {
+                  setIsPlayingVideo(false);
+                }
+              }}
+              onEnded={() => setIsPlayingVideo(false)}
+            >
+              <source src="/videos/equiflow-promo-vip.mp4" type="video/mp4" />
+              O seu navegador não suporta a reprodução deste vídeo.
+            </video>
+
+            {/* Branded EquiFlow Overlay Play Button when not yet started */}
+            {!isPlayingVideo && (
+              <div
+                onClick={toggleVideoPlay}
+                className="absolute inset-0 bg-gradient-to-t from-[#0e2118]/85 via-[#1c3a2d]/55 to-[#0e2118]/45 backdrop-blur-[1px] flex flex-col items-center justify-center cursor-pointer transition-all hover:bg-[#0e2118]/40 p-6 text-center"
+              >
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1c3a2d]/90 border border-[#d4af37]/50 text-[#f6e3a8] text-[11px] font-bold mb-4 shadow-md">
+                  <img
+                    src="/images/equiflow-logo.png"
+                    alt="EquiFlow"
+                    className="w-4 h-4 rounded-sm object-cover"
+                  />
+                  <span>EquiFlow • O Mundo Equestre Numa Só App</span>
+                </div>
+                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#d4af37] to-[#b98b48] text-[#142a20] flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform mb-4 border-4 border-white/30">
+                  <Play className="w-8 h-8 ml-1 fill-current" />
+                </div>
+                <span className="font-display font-bold text-xl sm:text-2xl text-white drop-shadow-md">
+                  Assistir ao Vídeo Oficial EquiFlow
+                </span>
+                <span className="text-xs text-white/85 mt-1.5 max-w-md drop-shadow">
+                  Cavaleiros, Ferradores e Tratadores ligados em tempo real através da app EquiFlow.
+                </span>
+              </div>
+            )}
+          </div>
 
           {/* 4 Feature highlight pills */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
