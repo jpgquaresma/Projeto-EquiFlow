@@ -433,21 +433,18 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               <span>EquiFlow Team • Gestão Equestre Colaborativa</span>
             </div>
 
-            {/* VIP Status Pill */}
-            {userSession.role === 'cavaleiro' || userSession.role === 'admin' ? (
+            {/* VIP Status Pill — only shown when user does NOT yet have VIP */}
+            {!vipSubscribed && (userSession.role === 'cavaleiro' || userSession.role === 'admin') && (
               <button
                 type="button"
                 onClick={() => setShowVipModal(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black transition-all cursor-pointer shadow-xs ${
-                  vipSubscribed
-                    ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-[#142a20] hover:from-amber-300 hover:to-amber-400'
-                    : 'bg-rose-500 text-white hover:bg-rose-600'
-                }`}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black transition-all cursor-pointer shadow-xs bg-rose-500 text-white hover:bg-rose-600"
               >
                 <Crown className="w-3.5 h-3.5" />
-                <span>{vipSubscribed ? '👑 VIP Ativo (29 € / mês)' : '⚠️ Ativar VIP (29 € / mês)'}</span>
+                <span>⚠️ Ativar VIP (29 € / mês)</span>
               </button>
-            ) : (
+            )}
+            {userSession.role === 'tratador' && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-xs font-semibold">
                 <span>🐴 Tratador: Acesso 100% Gratuito</span>
               </span>
@@ -462,17 +459,43 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
             registar e editar os treinos da semana, controlar o que falta levar para os concursos e partilhar códigos de acesso.
           </p>
 
-          {/* Business Model Explanation Banner (VIP Cavaleiro vs Tratador Gratuito) */}
-          <div className="mt-4 p-3 bg-white/10 backdrop-blur-md rounded-xl border border-white/15 text-xs text-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Crown className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>
-                {userSession.role === 'tratador'
-                  ? '🐴 Acesso de Tratador: 100% gratuito através do Código VIP do seu Cavaleiro.'
-                  : '👑 Subscrição VIP do Cavaleiro: A sua taxa mensal cobre toda a sua equipa. Envie o código abaixo aos seus tratadores para terem acesso 100% gratuito!'}
-              </span>
+          {/* Subscription / Association Info Banner */}
+          {!vipSubscribed ? (
+            <div className="mt-4 p-3 bg-white/10 backdrop-blur-md rounded-xl border border-white/15 text-xs text-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Crown className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>
+                  {userSession.role === 'tratador'
+                    ? '🐴 Acesso de Tratador: 100% gratuito através do código enviado pelo seu Cavaleiro.'
+                    : '👑 Subscrição VIP do Cavaleiro: A sua taxa mensal cobre toda a sua equipa. Depois de ativar, envie o código aos seus tratadores para ficarem associados gratuitamente!'}
+                </span>
+              </div>
+              {userSession.role === 'tratador' ? (
+                <button
+                  type="button"
+                  onClick={() => setShowJoinWithCodeModal(true)}
+                  className="text-amber-300 hover:text-white font-semibold underline text-xs cursor-pointer shrink-0"
+                >
+                  Inserir Código do Cavaleiro
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowVipModal(true)}
+                  className="text-amber-300 hover:text-white font-semibold underline text-xs cursor-pointer shrink-0"
+                >
+                  Ativar VIP (29 € / mês)
+                </button>
+              )}
             </div>
-            {userSession.role === 'tratador' ? (
+          ) : userSession.role === 'tratador' ? (
+            <div className="mt-4 p-3 bg-white/10 backdrop-blur-md rounded-xl border border-white/15 text-xs text-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-emerald-300 shrink-0" />
+                <span>
+                  Equipa sincronizada: todas as alterações feitas no planeador, cavalos e diário aparecem automaticamente para o Cavaleiro e para o Tratador.
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowJoinWithCodeModal(true)}
@@ -480,41 +503,43 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               >
                 Inserir Código de Outro Cavaleiro
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowVipModal(true)}
-                className="text-amber-300 hover:text-white font-semibold underline text-xs cursor-pointer shrink-0"
-              >
-                Gerir Subscrição VIP (29 € / mês)
-              </button>
-            )}
-          </div>
-
-          {/* Quick Code Sharing Pill */}
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/20 text-xs">
-              <span className="text-white/70">Código VIP da Equipa:</span>
-              <span className="font-mono font-bold tracking-wider text-amber-300 text-sm">{teamCode}</span>
-              <button
-                type="button"
-                onClick={() => handleCopyCode(teamCode)}
-                className="ml-1 text-white hover:text-amber-300 transition-colors cursor-pointer"
-                title="Copiar Código"
-              >
-                {codeCopied ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-              </button>
             </div>
+          ) : (
+            <div className="mt-4 p-3.5 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 text-xs text-white/90 space-y-3">
+              <div className="flex items-start gap-2">
+                <Users className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+                <span>
+                  Envie o <strong>código da sua equipa</strong> aos seus tratadores para ficarem associados — todas as alterações (treinos, cavalos, diário e concursos) aparecem automaticamente para o Cavaleiro e para o Tratador.
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2 bg-black/20 px-3.5 py-2 rounded-xl border border-white/20 text-xs">
+                  <span className="text-white/70">Código da Equipa:</span>
+                  <span className="font-mono font-bold tracking-wider text-amber-300 text-sm">{teamCode}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyCode(teamCode)}
+                    className="ml-1 text-white hover:text-amber-300 transition-colors cursor-pointer"
+                    title="Copiar Código"
+                  >
+                    {codeCopied ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </div>
 
-            <button
-              type="button"
-              onClick={() => handleShareWhatsApp(teamCode, 'Cavalos & Estábulo')}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
-            >
-              <span>Partilhar no WhatsApp com Tratadores</span>
-              <Share2 className="w-3.5 h-3.5" />
-            </button>
+                <button
+                  type="button"
+                  onClick={() => handleShareWhatsApp(teamCode, 'Cavalos & Estábulo')}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+                >
+                  <span>Enviar Código no WhatsApp ao Tratador</span>
+                  <Share2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
 
+          {/* Session indicator */}
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <span className="text-xs text-white/60">
               Sessão: <strong>{userSession.name}</strong> ({userSession.role === 'cavaleiro' ? 'Cavaleiro' : userSession.role === 'tratador' ? 'Tratador' : 'Administrador'})
             </span>
@@ -1907,102 +1932,106 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
       {/* ======================================================== */}
       {activeSubTab === 'team' && (
         <div className="space-y-6">
-          {/* VIP Business Model Explanation Card */}
-          <div className="bg-gradient-to-r from-amber-50 to-amber-100/60 rounded-2xl border border-amber-200 p-5 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-amber-500 text-white shrink-0 mt-0.5">
-                <Crown className="w-5 h-5" />
+          {/* VIP Business Model Explanation Card — hidden once VIP is active so it doesn't confuse active members */}
+          {!vipSubscribed && (
+            <div className="bg-gradient-to-r from-amber-50 to-amber-100/60 rounded-2xl border border-amber-200 p-5 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-500 text-white shrink-0 mt-0.5">
+                  <Crown className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="font-display font-bold text-sm text-[#1e2420] flex items-center gap-2">
+                    <span>Modelo VIP do EquiFlow Team: Como Funciona</span>
+                    <span className="text-[11px] font-bold bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">
+                      29 € / mês
+                    </span>
+                  </h4>
+                  <p className="text-xs text-[#5c645e] leading-relaxed max-w-2xl">
+                    O <strong>Cavaleiro</strong> paga a subscrição mensal para ter acesso VIP ao planeador e gestão dos cavalos.
+                    Com o código da equipa, os <strong>tratadores, grooms e proprietários entram com acesso 100% gratuito</strong>,
+                    sem precisarem de pagar qualquer mensalidade!
+                  </p>
+                </div>
               </div>
-              <div className="space-y-1">
-                <h4 className="font-display font-bold text-sm text-[#1e2420] flex items-center gap-2">
-                  <span>Modelo VIP do EquiFlow Team: Como Funciona</span>
-                  <span className="text-[11px] font-bold bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">
-                    29 € / mês
-                  </span>
-                </h4>
-                <p className="text-xs text-[#5c645e] leading-relaxed max-w-2xl">
-                  O <strong>Cavaleiro</strong> paga a subscrição mensal para ter acesso VIP ao planeador e gestão dos cavalos.
-                  Com o código abaixo, os <strong>tratadores, grooms e proprietários entram com acesso 100% gratuito</strong>,
-                  sem precisarem de pagar qualquer mensalidade!
+
+              <div className="flex items-center gap-2 shrink-0">
+                {userSession.role === 'cavaleiro' || userSession.role === 'admin' ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowVipModal(true)}
+                    className="px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
+                  >
+                    <Crown className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Ativar VIP</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowJoinWithCodeModal(true)}
+                    className="px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
+                  >
+                    <Users className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Entrar com Código do Cavaleiro</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Code sharing highlight card — shown to Cavaleiro/Admin to associate Tratadores */}
+          {(userSession.role === 'cavaleiro' || userSession.role === 'admin') && (
+            <div className="bg-white rounded-2xl border border-[#e5dfd3] p-6 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              <div className="md:col-span-8 space-y-2">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-semibold">
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>Associação de Equipa em Tempo Real</span>
+                </div>
+                <h3 className="font-display text-xl font-bold text-[#1e2420]">
+                  Código para Associar os Seus Tratadores
+                </h3>
+                <p className="text-xs sm:text-sm text-[#5c645e] leading-relaxed">
+                  Envie este código aos seus tratadores, grooms ou proprietários para ficarem associados à sua equipa.
+                  Todas as alterações feitas nos treinos, cavalos, diário de estábulo e concursos aparecem automaticamente para o Cavaleiro e para o Tratador.
                 </p>
               </div>
-            </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {userSession.role === 'cavaleiro' || userSession.role === 'admin' ? (
-                <button
-                  type="button"
-                  onClick={() => setShowVipModal(true)}
-                  className="px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
-                >
-                  <Crown className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Gerir Subscrição VIP</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowJoinWithCodeModal(true)}
-                  className="px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
-                >
-                  <Users className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Entrar com Código VIP</span>
-                </button>
-              )}
-            </div>
-          </div>
+              <div className="md:col-span-4 bg-[#f9f7f2] p-4.5 rounded-xl border border-[#e5dfd3] text-center space-y-3">
+                <span className="text-[11px] text-[#5c645e] font-semibold uppercase tracking-wider block">
+                  Código Ativo
+                </span>
+                <div className="font-mono text-2xl font-black text-[#1c3a2d] tracking-widest bg-white py-2 px-3 rounded-lg border border-[#d8d2c5] flex items-center justify-center gap-2">
+                  <span>{teamCode}</span>
+                  <button
+                    type="button"
+                    onClick={() => setTeamCode(`EF-TEAM-${Math.floor(10 + Math.random() * 89)}`)}
+                    className="p-1 text-[#5c645e] hover:text-[#1c3a2d] rounded cursor-pointer"
+                    title="Gerar novo código da equipa"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyCode(teamCode)}
+                    className="px-3 py-1.5 bg-white hover:bg-[#f1ede4] border border-[#d8d2c5] text-[#1e2420] text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {codeCopied ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{codeCopied ? 'Copiado!' : 'Copiar'}</span>
+                  </button>
 
-          {/* Code sharing highlight card */}
-          <div className="bg-white rounded-2xl border border-[#e5dfd3] p-6 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-            <div className="md:col-span-8 space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-semibold">
-                <Shield className="w-3.5 h-3.5" />
-                <span>Gestão Segura de Acessos & Códigos</span>
-              </div>
-              <h3 className="font-display text-xl font-bold text-[#1e2420]">
-                Código de Entrada da Equipa Equestre
-              </h3>
-              <p className="text-xs sm:text-sm text-[#5c645e] leading-relaxed">
-                Partilhe este código único com novos tratadores, proprietários, ferradores ou veterinários.
-                Quem ainda não tiver conta poderá registar-se e entrar diretamente na organização da sua equipa.
-              </p>
-            </div>
-
-            <div className="md:col-span-4 bg-[#f9f7f2] p-4.5 rounded-xl border border-[#e5dfd3] text-center space-y-3">
-              <span className="text-[11px] text-[#5c645e] font-semibold uppercase tracking-wider block">
-                Código Ativo
-              </span>
-              <div className="font-mono text-2xl font-black text-[#1c3a2d] tracking-widest bg-white py-2 px-3 rounded-lg border border-[#d8d2c5] flex items-center justify-center gap-2">
-                <span>{teamCode}</span>
-                <button
-                  type="button"
-                  onClick={() => setTeamCode(`EF-TEAM-${Math.floor(10 + Math.random() * 89)}`)}
-                  className="p-1 text-[#5c645e] hover:text-[#1c3a2d] rounded cursor-pointer"
-                  title="Gerar novo código da equipa"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleCopyCode(teamCode)}
-                  className="px-3 py-1.5 bg-white hover:bg-[#f1ede4] border border-[#d8d2c5] text-[#1e2420] text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  {codeCopied ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{codeCopied ? 'Copiado!' : 'Copiar'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleShareWhatsApp(teamCode, 'Equipa & Estábulo')}
-                  className="px-3 py-1.5 bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                  <span>WhatsApp</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleShareWhatsApp(teamCode, 'Equipa & Estábulo')}
+                    className="px-3 py-1.5 bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>WhatsApp</span>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Members Roster */}
           <div className="space-y-4">

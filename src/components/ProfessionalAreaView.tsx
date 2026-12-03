@@ -200,35 +200,8 @@ export const ProfessionalAreaView: React.FC<ProfessionalAreaViewProps> = ({
         </button>
       </div>
 
-      {/* Destaque VIP Card */}
-      {professional.isVip ? (
-        <div className="bg-gradient-to-r from-[#b98b48]/15 via-[#f9f7f2] to-[#b98b48]/10 border-2 border-[#b98b48] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#b98b48] to-[#9a6f30] text-white flex items-center justify-center shadow-sm shrink-0">
-              <Crown className="w-6 h-6 fill-amber-300 text-amber-100" />
-            </div>
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#b98b48] text-white text-[11px] font-bold mb-1">
-                <Crown className="w-3 h-3 fill-white" />
-                VIP ATIVO • 25€ / mês
-              </div>
-              <h4 className="text-sm font-bold text-[#1e2420]">
-                O teu perfil está no Topo das Pesquisas com Destaque Dourado
-              </h4>
-              <p className="text-xs text-[#5c645e]">
-                Apareces antes de todos os concorrentes com selo oficial VIP e recebes até 5x mais pedidos de reserva.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenVipModal}
-            className="px-4 py-2 bg-white border border-[#b98b48] text-[#9a6f30] hover:bg-[#b98b48]/10 text-xs font-semibold rounded-xl transition-colors cursor-pointer shrink-0"
-          >
-            Gerir Subscrição VIP
-          </button>
-        </div>
-      ) : (
+      {/* Destaque VIP Card — only shown when NOT yet VIP so active VIP users don't see subscription pricing */}
+      {!professional.isVip && (
         <div className="bg-gradient-to-r from-[#1c3a2d]/5 via-[#f9f7f2] to-[#b98b48]/15 border border-[#b98b48]/50 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#b98b48] to-[#8c6729] text-white flex items-center justify-center shadow-sm shrink-0">

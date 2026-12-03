@@ -116,6 +116,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const t = TRANSLATIONS[lang];
+  const hasVip =
+    userSession.isVip === true ||
+    userSession.vipSubscription?.active === true ||
+    userSession.role === 'admin';
 
   // Determine current active main sector
   const currentSector: 'grooms' | 'team' | 'social' | 'work' | 'transport' =
@@ -256,7 +260,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               </span>
               <span className="text-[10px] uppercase tracking-widest text-[#5c645e] font-semibold block mt-0.5">
                 {currentSector === 'team'
-                  ? '🏆 EquiFlow Team (VIP)'
+                  ? hasVip
+                    ? '🏆 EquiFlow Team'
+                    : '🏆 EquiFlow Team (VIP)'
                   : currentSector === 'social'
                   ? '📱 EquiFlow Social'
                   : currentSector === 'work'
@@ -429,22 +435,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
 
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowUserMenu(false);
-                        onOpenVipModal?.();
-                      }}
-                      className="w-full text-left px-3 py-2 text-amber-950 bg-amber-50 hover:bg-amber-100 flex items-center justify-between cursor-pointer font-bold border-b border-amber-200/60"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Crown className="w-3.5 h-3.5 text-amber-700 fill-amber-600" />
-                        <span>Destaque VIP</span>
-                      </div>
-                      <span className="text-[10px] bg-amber-500 text-white font-extrabold px-1.5 py-0.2 rounded">
-                        25€/mês
-                      </span>
-                    </button>
+                    {!hasVip && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowUserMenu(false);
+                          onOpenVipModal?.();
+                        }}
+                        className="w-full text-left px-3 py-2 text-amber-950 bg-amber-50 hover:bg-amber-100 flex items-center justify-between cursor-pointer font-bold border-b border-amber-200/60"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Crown className="w-3.5 h-3.5 text-amber-700 fill-amber-600" />
+                          <span>Destaque VIP</span>
+                        </div>
+                        <span className="text-[10px] bg-amber-500 text-white font-extrabold px-1.5 py-0.2 rounded">
+                          25€/mês
+                        </span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -523,19 +531,21 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
 
-            {/* VIP Visibility Button (25€/mês) */}
-            <button
-              type="button"
-              onClick={onOpenVipModal}
-              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-amber-400/80 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 hover:from-amber-500 hover:to-amber-400 text-amber-950 font-extrabold text-xs transition-all cursor-pointer shadow-xs shrink-0"
-              title="Ativar Destaque VIP (25 € / mês): mais visibilidade no Grooms e Work"
-            >
-              <Crown className="w-3.5 h-3.5 fill-amber-950 text-amber-950 shrink-0" />
-              <span className="hidden 2xl:inline">Destaque VIP</span>
-              <span className="px-1 py-0.2 bg-amber-950 text-amber-200 text-[9px] rounded font-extrabold uppercase">
-                25€
-              </span>
-            </button>
+            {/* VIP Visibility Button (25€/mês) — hidden once user already has VIP */}
+            {!hasVip && (
+              <button
+                type="button"
+                onClick={onOpenVipModal}
+                className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-amber-400/80 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 hover:from-amber-500 hover:to-amber-400 text-amber-950 font-extrabold text-xs transition-all cursor-pointer shadow-xs shrink-0"
+                title="Ativar Destaque VIP (25 € / mês): mais visibilidade no Grooms e Work"
+              >
+                <Crown className="w-3.5 h-3.5 fill-amber-950 text-amber-950 shrink-0" />
+                <span className="hidden 2xl:inline">Destaque VIP</span>
+                <span className="px-1 py-0.2 bg-amber-950 text-amber-200 text-[9px] rounded font-extrabold uppercase">
+                  25€
+                </span>
+              </button>
+            )}
 
             {/* Emergency Vet 24h Action (Desktop/Tablet - on mobile handled by floating action button) */}
             <button
@@ -632,9 +642,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <span>🏆</span>
               <span>Team</span>
-              <span className="px-1 py-0.2 bg-amber-400 text-amber-950 text-[9px] rounded font-extrabold uppercase">
-                VIP
-              </span>
+              {!hasVip && (
+                <span className="px-1 py-0.2 bg-amber-400 text-amber-950 text-[9px] rounded font-extrabold uppercase">
+                  VIP
+                </span>
+              )}
             </button>
 
             {userSession.role === 'tratador' && (

@@ -541,7 +541,7 @@ export function EquiFlowWorkView({
             <span>+ Publicar Vaga Grátis</span>
           </button>
 
-          {onOpenVipModal && (
+          {onOpenVipModal && !userSession.isVip && !userSession.vipSubscription?.active && userSession.role !== 'admin' && (
             <button
               type="button"
               onClick={onOpenVipModal}
