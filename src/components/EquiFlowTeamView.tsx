@@ -24,7 +24,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
-  Play,
   Film,
   Lock,
   Boxes,
@@ -32,6 +31,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { EquiFlowStockManagementView } from './EquiFlowStockManagementView';
+import { EquiFlowVipPromoPlayer } from './EquiFlowVipPromoPlayer';
 import type {
   Horse,
   DailyLogEntry,
@@ -146,22 +146,6 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   const [vipPhone, setVipPhone] = useState('918 765 432');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinSuccessMsg, setJoinSuccessMsg] = useState<string | null>(null);
-
-  // Promotional video player state
-  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
-  const videoRef = React.useRef<HTMLVideoElement>(null);
-
-  const toggleVideoPlay = () => {
-    if (videoRef.current) {
-      if (isPlayingVideo) {
-        videoRef.current.pause();
-        setIsPlayingVideo(false);
-      } else {
-        videoRef.current.play();
-        setIsPlayingVideo(true);
-      }
-    }
-  };
 
   const handleInterceptAction = (action: () => void) => {
     if (!vipSubscribed) {
@@ -586,38 +570,8 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
             </div>
           </div>
 
-          {/* Video Player Box */}
-          <div className="relative rounded-2xl overflow-hidden bg-black shadow-xl aspect-video max-h-[460px] mx-auto border border-[#1c3a2d]/20 group">
-            <video
-              ref={videoRef}
-              poster="https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?auto=format&fit=crop&w=1200&q=80"
-              className="w-full h-full object-cover"
-              playsInline
-              controls={isPlayingVideo}
-              onEnded={() => setIsPlayingVideo(false)}
-            >
-              <source src="/videos/equiflow-presentation.mp4" type="video/mp4" />
-              O seu navegador não suporta a reprodução deste vídeo.
-            </video>
-
-            {/* Overlay Play Button when paused */}
-            {!isPlayingVideo && (
-              <div
-                onClick={toggleVideoPlay}
-                className="absolute inset-0 bg-black/45 backdrop-blur-xs flex flex-col items-center justify-center cursor-pointer transition-all hover:bg-black/35 p-6 text-center"
-              >
-                <div className="w-20 h-20 rounded-full bg-white/95 text-[#1c3a2d] flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform mb-4">
-                  <Play className="w-8 h-8 ml-1 fill-current" />
-                </div>
-                <span className="font-display font-bold text-xl sm:text-2xl text-white drop-shadow-md">
-                  Assistir ao Vídeo de Apresentação EquiFlow
-                </span>
-                <span className="text-xs text-white/80 mt-1 max-w-md drop-shadow">
-                  Conheça a plataforma EquiFlow, o diário de estábulo, o planeador semanal colaborativo e a gestão de concursos.
-                </span>
-              </div>
-            )}
-          </div>
+          {/* Interactive Official EquiFlow App Promo Player (Exact App Identity & Mobile UI) */}
+          <EquiFlowVipPromoPlayer />
 
           {/* 4 Feature highlight pills */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
