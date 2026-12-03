@@ -276,7 +276,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   // Bookings Filter
   const [bookingStatusFilter, setBookingStatusFilter] = useState<'Todos' | BookingStatus>('Todos');
-  const [payoutSuccessNotice, setPayoutSuccessNotice] = useState<string | null>(null);
 
   // Toast / Feedback
   const [adminNotice, setAdminNotice] = useState<string | null>(null);
@@ -1041,7 +1040,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f9f7f2]'
           }`}
         >
-          <Truck className="w-4 h-4 text-emerald-600" />
+          <Truck className={`w-4 h-4 ${activeSubTab === 'transport' ? 'text-emerald-300' : 'text-emerald-600'}`} />
           <span>🚛 Gerir Transporte ({transportRides.length + transportRequests.length})</span>
         </button>
 
@@ -1182,7 +1181,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <span>🐴 1. Intermediação de Serviços</span>
                 </div>
                 <p className="text-xs text-[#5c645e] mt-1">
-                  Taxa retida em contratações de tratadores, veterinários e ferradores (10% a 15%).
+                  Taxa fixa EquiFlow de 3,50 € por reserva de tratadores, veterinários e ferradores.
                 </p>
                 <div className="mt-3 flex items-baseline justify-between">
                   <span className="text-xs font-semibold text-[#5c645e]">Lucro Acumulado:</span>
@@ -1195,7 +1194,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <span>🚛 2. Vagas de Transporte DGAV</span>
                 </div>
                 <p className="text-xs text-[#5c645e] mt-1">
-                  Taxa fixa de 5% sobre cada vaga reservada em camiões ou carrinhas para concursos.
+                  Taxa fixa EquiFlow de 3,50 € por cada vaga reservada em camiões ou carrinhas para concursos.
                 </p>
                 <div className="mt-3 flex items-baseline justify-between">
                   <span className="text-xs font-semibold text-[#5c645e]">Lucro Acumulado:</span>
@@ -1205,10 +1204,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
               <div className="p-4 rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]">
                 <div className="flex items-center gap-2 text-amber-800 font-bold text-sm">
-                  <span>👑 3. Subscrições EquiFlow Team</span>
+                  <span>👑 3. Subscrições EquiFlow VIP</span>
                 </div>
                 <p className="text-xs text-[#5c645e] mt-1">
-                  Cavaleiros VIP pagam 29 €/mês e geram códigos para os seus tratadores acederem grátis.
+                  Destaque VIP (25 €/mês) e EquiFlow Team VIP (29 €/mês) com acesso gratuito para tratadores associados.
                 </p>
                 <div className="mt-3 flex items-baseline justify-between">
                   <span className="text-xs font-semibold text-[#5c645e]">Receita Mensal:</span>
@@ -1217,34 +1216,25 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </div>
             </div>
 
-            {/* Corporate Settlement (Bank Transfer) */}
+            {/* Stripe Payouts Settlement */}
             <div className="mt-6 pt-6 border-t border-[#e5dfd3] flex flex-col sm:flex-row items-center justify-between gap-4 bg-emerald-50/50 p-4 rounded-xl border border-emerald-200">
               <div>
                 <span className="text-xs font-bold text-emerald-900 block">
-                  🏦 Conta Bancária Corporativa EquiFlow (Santander Totta)
+                  💳 Liquidações Automáticas via Stripe (Cartão & MB WAY)
                 </span>
-                <span className="text-xs text-emerald-700 font-mono mt-0.5 block">
-                  IBAN PT50 0018 0000 4521 8932 1012 3 • Titular: EquiFlow Lda.
+                <span className="text-xs text-emerald-700 mt-0.5 block">
+                  As taxas de serviço (3,50 €) e subscrições VIP são transferidas automaticamente para a conta bancária configurada no teu painel Stripe.
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setPayoutSuccessNotice('✅ Pedido de liquidação de 336,50 € enviado com sucesso para o banco Santander!');
-                  setTimeout(() => setPayoutSuccessNotice(null), 5000);
-                }}
+              <a
+                href="https://dashboard.stripe.com/"
+                target="_blank"
+                rel="noreferrer"
                 className="px-5 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold text-xs sm:text-sm rounded-xl cursor-pointer shadow-xs whitespace-nowrap"
               >
-                Transferir Saldo Disponível ({totalNetProfit.toFixed(2)} €)
-              </button>
+                Abrir Painel Stripe ({totalNetProfit.toFixed(2)} €)
+              </a>
             </div>
-
-            {payoutSuccessNotice && (
-              <div className="p-3 bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold rounded-xl flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                <span>{payoutSuccessNotice}</span>
-              </div>
-            )}
           </div>
         </section>
       )}
