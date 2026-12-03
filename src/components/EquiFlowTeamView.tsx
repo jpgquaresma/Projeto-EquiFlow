@@ -602,7 +602,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               }}
               onEnded={() => setIsPlayingVideo(false)}
             >
-              <source src="/videos/equiflow-promo-vip-v2.mp4" type="video/mp4" />
+              <source src="/videos/equiflow-promo-vip-v3.mp4" type="video/mp4" />
               O seu navegador não suporta a reprodução deste vídeo.
             </video>
 
