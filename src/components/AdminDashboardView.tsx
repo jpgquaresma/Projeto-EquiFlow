@@ -1520,6 +1520,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             <span className="text-[11px] text-[#5c645e] block">
                               {user.subTitle}
                             </span>
+                            {user.nif && (
+                              <span className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono text-[10px] font-bold">
+                                ✓ NIF: {user.nif}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>

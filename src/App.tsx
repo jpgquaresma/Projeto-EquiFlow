@@ -1269,6 +1269,7 @@ export function App() {
       subTitle: `${rider.riderType} • ${rider.horsesCount} Cavalo(s)`,
       email: rider.email,
       phone: rider.phone,
+      nif: rider.nif,
       city: rider.city,
       region: rider.region,
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
@@ -1326,6 +1327,7 @@ export function App() {
       subTitle: pro.headline,
       email: pro.email || `${pro.name.toLowerCase().replace(/\s+/g, '.')}@equiflow.pt`,
       phone: pro.phone || '+351 912 000 111',
+      nif: pro.nif,
       city: pro.city,
       region: pro.region,
       avatar: pro.avatar,
@@ -1501,6 +1503,7 @@ export function App() {
     name: string;
     phone: string;
     email: string;
+    nif?: string;
     role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador';
     region: string;
     city: string;
@@ -1513,6 +1516,7 @@ export function App() {
       subTitle: `${lead.role} • 📸 Inscrito via Instagram`,
       email: lead.email,
       phone: lead.phone,
+      nif: lead.nif,
       city: lead.city,
       region: lead.region as Region,
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',

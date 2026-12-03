@@ -11,6 +11,7 @@ const UPDATABLE_FIELDS = new Set([
   'subTitle',
   'email',
   'phone',
+  'nif',
   'city',
   'region',
   'notes',
@@ -1035,7 +1036,7 @@ async function sendNtfyNotification(user, env, fetchImpl, notify) {
         Priority: 'urgent',
         Tags: 'horse,white_check_mark',
       },
-      body: `Novo registo recebido!\nNome: ${user.name}\nFunção: ${user.role || 'Membro'}\nTelemóvel: ${user.phone || '-'}\nLocalidade: ${user.city || user.region || '-'}\nEmail: ${user.email || '-'}\nValidação: https://equiflow-pt.vercel.app/?admin`,
+      body: `Novo registo recebido!\nNome: ${user.name}\nFunção: ${user.role || 'Membro'}\nNIF: ${user.nif || '-'}\nTelemóvel: ${user.phone || '-'}\nLocalidade: ${user.city || user.region || '-'}\nEmail: ${user.email || '-'}\nValidação: https://equiflow-pt.vercel.app/?admin`,
       signal: AbortSignal.timeout(1500),
     });
   } catch {

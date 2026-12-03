@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { AppLanguage } from '../types/equiflow';
 import { fetchPromoCampaignStatus, type CloudSyncResult } from '../services/cloudRegistrations';
+import { validateIberianNif } from '../utils/nifValidator';
 
 interface InstagramBioPageViewProps {
   onGoToDiscover: () => void;
@@ -30,6 +31,7 @@ interface InstagramBioPageViewProps {
     name: string;
     phone: string;
     email: string;
+    nif?: string;
     role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador';
     region: string;
     city: string;
@@ -69,6 +71,7 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [nif, setNif] = useState('');
   const [role, setRole] = useState<'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador'>('Cavaleiro');
   const [city, setCity] = useState('');
   const [region, setRegion] = useState('Lisboa & Tejo');
@@ -103,6 +106,12 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
       return;
     }
 
+    const nifCheck = validateIberianNif(nif);
+    if (!nifCheck.valid) {
+      setFormError(nifCheck.reason || 'Por favor introduz um NIF português (9 dígitos) ou DNI/NIE espanhol válido.');
+      return;
+    }
+
     const groomDetails =
       role === 'Groom'
         ? `Disponibilidade: ${groomAvailabilityType} (Dias: ${groomDays.join(', ') || 'Flexível'}) • Viatura Própria: ${
@@ -121,6 +130,7 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
           name: name.trim(),
           phone: phone.trim(),
           email: email.trim(),
+          nif: nifCheck.normalized,
           role,
           region,
           city: city.trim() || region,
@@ -480,6 +490,46 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* NIF com Validação Automática */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-[#1e2420]">
+                    NIF (Portugal) ou DNI/NIE (Espanha) *
+                  </label>
+                  {nif.trim().length > 0 && (() => {
+                    const check = validateIberianNif(nif);
+                    return check.valid ? (
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        ✓ Válido • {check.typeLabel}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+                        ✗ NIF inválido
+                      </span>
+                    );
+                  })()}
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={nif}
+                  onChange={(e) => setNif(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 11))}
+                  placeholder="Ex: 245678910 (9 dígitos PT)"
+                  className={`w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border focus:outline-none font-mono ${
+                    nif.trim().length === 0
+                      ? 'border-[#e5dfd3] focus:border-[#1c3a2d] bg-[#fdfcf9]'
+                      : validateIberianNif(nif).valid
+                      ? 'border-emerald-500 bg-emerald-50/30 focus:border-emerald-600'
+                      : 'border-rose-400 bg-rose-50/30 focus:border-rose-600'
+                  }`}
+                />
+                {nif.trim().length > 0 && !validateIberianNif(nif).valid && (
+                  <p className="text-[11px] text-rose-700 mt-1 font-medium">
+                    {validateIberianNif(nif).reason}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
