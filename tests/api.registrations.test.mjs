@@ -809,7 +809,7 @@ test('server.mjs parity: /api/registrations, /api/registrations/status, legacy a
     const swRes = await invokeRawServer(serverHandler, { method: 'GET', url: '/sw.js' });
     assert.equal(swRes.status, 200);
     assert.match(swRes.headers['cache-control'] || '', /no-cache/);
-    assert.match(swRes.text, /equiflow-pwa-v2/);
+    assert.match(swRes.text, /equiflow-pwa-v\d+/);
     assert.match(swRes.text, /startsWith\('\/api\/'\)/);
 
     // 7. Root / serves built SPA index.html

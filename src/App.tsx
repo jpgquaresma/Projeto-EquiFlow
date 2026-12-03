@@ -2485,20 +2485,6 @@ export function App() {
             onDirectRegisterLead={handleDirectRegisterLead}
           />
         )}
-
-        {/* EquiFlow Transport Logistics View */}
-        {activeTab === 'transport' && (
-          <EquiFlowTransportView
-            userSession={userSession}
-            rides={transportRides}
-            requests={transportRequests}
-            currentSubTab={transportSubTab}
-            onSelectSubTab={setTransportSubTab}
-            onBookRide={handleBookTransportRide}
-            onCreateRide={handleCreateTransportRide}
-            onCreateRequest={handleCreateTransportRequest}
-          />
-        )}
           </>
         )}
       </main>
@@ -2669,8 +2655,8 @@ export function App() {
       {/* Install App Banner (PWA / Mobile) */}
       <InstallAppBanner />
 
-      {/* Mobile Native Bottom Navigation Bar (Hidden on Admin & Instagram Bio) */}
-      {activeTab !== 'admin' && activeTab !== 'instagram' && (
+      {/* Mobile Native Bottom Navigation Bar (Hidden on Guest Gate, Admin & Instagram Bio) */}
+      {userSession.role !== 'visitante' && activeTab !== 'admin' && activeTab !== 'instagram' && (
         <MobileBottomNav
           activeTab={activeTab}
           onSelectTab={setActiveTab}

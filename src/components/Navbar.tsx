@@ -527,7 +527,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenVipModal}
-              className="hidden sm:flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-amber-400/80 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 hover:from-amber-500 hover:to-amber-400 text-amber-950 font-extrabold text-xs transition-all cursor-pointer shadow-xs shrink-0"
+              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-amber-400/80 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 hover:from-amber-500 hover:to-amber-400 text-amber-950 font-extrabold text-xs transition-all cursor-pointer shadow-xs shrink-0"
               title="Ativar Destaque VIP (25 € / mês): mais visibilidade no Grooms e Work"
             >
               <Crown className="w-3.5 h-3.5 fill-amber-950 text-amber-950 shrink-0" />
@@ -551,6 +551,108 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </div>
         </div>
+
+        {/* ========================================================= */}
+        {/* MOBILE 5-PILLAR SECTOR BAR (VISIBLE ON PHONES < md)       */}
+        {/* Work, Transporte, Grooms & Social open to all; Team = VIP */}
+        {/* ========================================================= */}
+        {userSession.role !== 'visitante' && (
+          <div
+            aria-label="Setores EquiFlow"
+            className="flex md:hidden items-center gap-1.5 py-2 border-t border-[#ede8dc] overflow-x-auto -mx-1 px-1"
+          >
+            <button
+              type="button"
+              onClick={() =>
+                onSelectTab(
+                  userSession.role === 'admin'
+                    ? 'admin'
+                    : userSession.role === 'tratador'
+                    ? 'groom-jobs'
+                    : 'discover'
+                )
+              }
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                currentSector === 'grooms'
+                  ? 'bg-[#1c3a2d] text-white shadow-xs'
+                  : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
+              }`}
+            >
+              <span>🐴</span>
+              <span>Grooms</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectTab('work')}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                currentSector === 'work'
+                  ? 'bg-[#1e3a47] text-white shadow-xs'
+                  : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
+              }`}
+            >
+              <span>💼</span>
+              <span>Work</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectTab('transport')}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                currentSector === 'transport'
+                  ? 'bg-[#154332] text-white shadow-xs'
+                  : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
+              }`}
+            >
+              <span>🚛</span>
+              <span>Transporte</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectTab('social')}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                currentSector === 'social'
+                  ? 'bg-[#4c329a] text-white shadow-xs'
+                  : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
+              }`}
+            >
+              <span>📱</span>
+              <span>Social</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectTab('team')}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                currentSector === 'team'
+                  ? 'bg-[#9a5b32] text-white shadow-xs'
+                  : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
+              }`}
+            >
+              <span>🏆</span>
+              <span>Team</span>
+              <span className="px-1 py-0.2 bg-amber-400 text-amber-950 text-[9px] rounded font-extrabold uppercase">
+                VIP
+              </span>
+            </button>
+
+            {userSession.role === 'tratador' && (
+              <button
+                type="button"
+                onClick={() => onSelectTab('pro-area')}
+                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  activeTab === 'pro-area'
+                    ? 'bg-[#1c3a2d] text-white shadow-xs'
+                    : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
+                }`}
+              >
+                <span>🧰</span>
+                <span>Área Pro</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* ========================================================= */}
         {/* BOTTOM TIER: CONTEXTUAL SUB-BAR (DESKTOP & TABLET ONLY)   */}

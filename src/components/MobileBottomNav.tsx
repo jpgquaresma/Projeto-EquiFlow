@@ -3,8 +3,8 @@ import {
   Compass,
   CalendarDays,
   MessageSquare,
-  Users,
   Briefcase,
+  Truck,
   AlertTriangle,
 } from 'lucide-react';
 import type { ActiveTab } from './Navbar';
@@ -29,6 +29,16 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       icon: <Compass className="w-5 h-5" />,
     },
     {
+      id: 'work' as ActiveTab,
+      label: 'Work',
+      icon: <Briefcase className="w-5 h-5" />,
+    },
+    {
+      id: 'transport' as ActiveTab,
+      label: 'Transporte',
+      icon: <Truck className="w-5 h-5" />,
+    },
+    {
       id: 'requests' as ActiveTab,
       label: 'Concursos',
       icon: <CalendarDays className="w-5 h-5" />,
@@ -38,16 +48,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       label: 'Mensagens',
       icon: <MessageSquare className="w-5 h-5" />,
       badge: bookingsCount > 0 ? bookingsCount : undefined,
-    },
-    {
-      id: 'social' as ActiveTab,
-      label: 'Comunidade',
-      icon: <Users className="w-5 h-5" />,
-    },
-    {
-      id: 'pro-area' as ActiveTab,
-      label: 'Área Pro',
-      icon: <Briefcase className="w-5 h-5" />,
     },
   ];
 
@@ -88,11 +88,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           {navItems.map((item) => {
             const isActive =
               activeTab === item.id ||
-              (item.id === 'social' &&
-                (activeTab === 'team' ||
-                  activeTab === 'groom-jobs' ||
-                  activeTab === 'work' ||
-                  activeTab === 'transport'));
+              (item.id === 'discover' &&
+                (activeTab === 'groom-jobs' || activeTab === 'compare'));
 
             return (
               <button
