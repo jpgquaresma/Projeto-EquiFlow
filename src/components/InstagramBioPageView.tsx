@@ -42,8 +42,8 @@ interface InstagramBioPageViewProps {
 export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
   onGoToDiscover: _onGoToDiscover,
   onOpenRegister: _onOpenRegister,
-  onGoToCompetitions,
-  onEmergencyClick,
+  onGoToCompetitions: _onGoToCompetitions,
+  onEmergencyClick: _onEmergencyClick,
   lang,
   onChangeLang,
   onDirectRegisterLead,
@@ -706,52 +706,65 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
           )}
         </div>
 
-        {/* Quick Link Cards */}
+        {/* Informative App Preview Cards (No direct app entry from Instagram pre-launch page) */}
         <div className="space-y-3 pt-1">
-          {/* Action: Urgência Veterinária 24h */}
-          <button
-            type="button"
-            onClick={onEmergencyClick}
-            className="w-full group p-4 rounded-2xl bg-rose-900/40 hover:bg-rose-900/60 border border-rose-500/40 text-white font-semibold text-left transition-all duration-200 shadow-md flex items-center justify-between cursor-pointer"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-inner">
-                <AlertCircle className="w-6 h-6 animate-pulse" />
-              </div>
-              <div>
-                <span className="text-sm font-bold block leading-tight text-white flex items-center gap-1.5">
-                  <span>🚨</span>
-                  <span>Urgência Veterinária 24h</span>
-                </span>
-                <span className="text-xs text-rose-200 font-normal block mt-0.5">
-                  Veterinários e clínicas de serviço em Portugal e Espanha
-                </span>
-              </div>
-            </div>
-            <ArrowRight className="w-5 h-5 text-rose-300 shrink-0 group-hover:translate-x-1 transition-transform" />
-          </button>
+          <div className="text-center">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-amber-300/90">
+              ✨ O que vais encontrar dentro da App EquiFlow
+            </span>
+          </div>
 
-          {/* Action: Próximos Concursos */}
-          <button
-            type="button"
-            onClick={onGoToCompetitions}
-            className="w-full group p-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-medium text-left transition-all duration-200 flex items-center justify-between cursor-pointer"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-amber-400/20 text-amber-400 flex items-center justify-center shrink-0">
-                <Trophy className="w-4 h-4" />
+          {/* Info Card: Urgência Veterinária 24h (Informative Only) */}
+          <div className="w-full p-4 rounded-2xl bg-rose-900/35 border border-rose-500/40 text-white text-left shadow-md space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-inner">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-sm font-bold block leading-tight text-white flex items-center gap-1.5">
+                    <span>🚨</span>
+                    <span>Urgência Veterinária 24h</span>
+                  </span>
+                  <span className="text-[11px] text-rose-200 font-normal block mt-0.5">
+                    Veterinários e clínicas de serviço em Portugal e Espanha
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="text-xs font-bold block text-white">
-                  Próximos Concursos FEP / FEI (Vilamoura, SHP, Vejer)
-                </span>
-                <span className="text-[11px] text-white/70 block">
-                  Ver datas, locais e ofertas de trabalho para tratadores
-                </span>
-              </div>
+              <span className="px-2 py-0.5 rounded-full bg-rose-500/30 border border-rose-400/40 text-[10px] font-bold text-rose-100 whitespace-nowrap shrink-0">
+                Na App
+              </span>
             </div>
-            <Calendar className="w-4 h-4 text-white/70 shrink-0" />
-          </button>
+            <p className="text-[11px] text-rose-100/85 leading-relaxed pl-13">
+              Acesso direto a veterinários equinos de urgência 24h por região, disponível assim que a tua conta for aprovada na plataforma.
+            </p>
+          </div>
+
+          {/* Info Card: Próximos Concursos (Informative Only) */}
+          <div className="w-full p-4 rounded-2xl bg-white/10 border border-white/15 text-white text-left space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-400 flex items-center justify-center shrink-0">
+                  <Trophy className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-xs sm:text-sm font-bold block text-white">
+                    Concursos FEP / FEI (Vilamoura, SHP, Vejer)
+                  </span>
+                  <span className="text-[11px] text-white/75 block mt-0.5">
+                    Datas oficiais, contratação de grooms, transporte e vagas Work
+                  </span>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/30 text-[10px] font-bold text-amber-200 whitespace-nowrap shrink-0 flex items-center gap-1">
+                <Calendar className="w-3 h-3" />
+                <span>Na App</span>
+              </span>
+            </div>
+            <p className="text-[11px] text-white/75 leading-relaxed pl-13">
+              Consulta o calendário de provas em Portugal e Espanha, encontra tratadores por cavalo, partilha vagas em camião e gere a tua equipa.
+            </p>
+          </div>
 
           {/* Action: WhatsApp Direct Support */}
           <a
