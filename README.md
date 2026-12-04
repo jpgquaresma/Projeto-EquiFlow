@@ -116,3 +116,17 @@ Ambiente digital unificado com:
 
 - [`EquiFlow_Projeto_Empresarial_Completo.docx`](./EquiFlow_Projeto_Empresarial_Completo.docx): Documento original completo em formato Word com todo o detalhe estratégico, modelo operacional e questionário de validação.
 - [`README.md`](./README.md): Especificação e visão geral do projeto.
+
+---
+
+## Desenvolvimento
+
+```bash
+npm install
+npm run dev       # servidor local (Vite)
+npm run lint      # oxlint
+npm run build     # typecheck + build de produção em dist/
+```
+
+O formulário de validação da landing page grava as inscrições no Google Sheets.
+A configuração (Apps Script + `VITE_LEADS_ENDPOINT`) está em [`docs/google-sheets/README.md`](docs/google-sheets/README.md).
