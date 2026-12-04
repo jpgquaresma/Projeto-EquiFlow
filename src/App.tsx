@@ -41,6 +41,7 @@ import type {
   TransportRequest,
   TransportSubTab,
   TeamNotification,
+  StockItem,
 } from './types/equiflow';
 import { Navbar, type ActiveTab } from './components/Navbar';
 import { TRANSLATIONS } from './i18n/translations';
@@ -69,6 +70,10 @@ import {
   saveCompetitionsToCloud,
   isRaideCompetition,
 } from './services/cloudCompetitions';
+import {
+  fetchAllStoreBucketsFromCloud,
+  saveStoreBucketToCloud,
+} from './services/cloudStore';
 import {
   batchUpdateRegistrationStatusInCloud,
   updateSelfProfileInCloud,
@@ -896,6 +901,92 @@ export function App() {
   const [showVipModal, setShowVipModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
 
+  // Cloud Store Hydration & Auto-Sync for ALL shared app collections (Upstash Redis)
+  const cloudStoreReadyRef = useRef<boolean>(false);
+  const lastCloudSnapshotsRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetchAllStoreBucketsFromCloud().then((res) => {
+      if (!active) return;
+      if (res.ok && res.data) {
+        if (Array.isArray(res.data.transportRides)) {
+          lastCloudSnapshotsRef.current.transportRides = JSON.stringify(res.data.transportRides);
+          setTransportRides(res.data.transportRides as TransportRide[]);
+        }
+        if (Array.isArray(res.data.transportRequests)) {
+          lastCloudSnapshotsRef.current.transportRequests = JSON.stringify(res.data.transportRequests);
+          setTransportRequests(res.data.transportRequests as TransportRequest[]);
+        }
+        if (Array.isArray(res.data.jobOffers)) {
+          lastCloudSnapshotsRef.current.jobOffers = JSON.stringify(res.data.jobOffers);
+          setJobOffers(res.data.jobOffers as JobOffer[]);
+        }
+        if (Array.isArray(res.data.requests)) {
+          lastCloudSnapshotsRef.current.requests = JSON.stringify(res.data.requests);
+          setRequests(res.data.requests as OpenRequest[]);
+        }
+        if (Array.isArray(res.data.bookings)) {
+          lastCloudSnapshotsRef.current.bookings = JSON.stringify(res.data.bookings);
+          setBookings(res.data.bookings as Booking[]);
+        }
+        if (Array.isArray(res.data.socialPosts)) {
+          lastCloudSnapshotsRef.current.socialPosts = JSON.stringify(res.data.socialPosts);
+          setSocialPosts(res.data.socialPosts as SocialPost[]);
+        }
+        if (Array.isArray(res.data.socialReels)) {
+          lastCloudSnapshotsRef.current.socialReels = JSON.stringify(res.data.socialReels);
+          setSocialReels(res.data.socialReels as SocialReel[]);
+        }
+        if (Array.isArray(res.data.communityReviews)) {
+          lastCloudSnapshotsRef.current.communityReviews = JSON.stringify(res.data.communityReviews);
+          setCommunityReviews(res.data.communityReviews as CommunityReview[]);
+        }
+      }
+      cloudStoreReadyRef.current = true;
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Auto-persist any change in shared collections to Upstash Redis (only when actually changed)
+  useEffect(() => {
+    if (!cloudStoreReadyRef.current) return;
+    const buckets: Array<[Parameters<typeof saveStoreBucketToCloud>[0], unknown[]]> = [
+      ['transportRides', transportRides],
+      ['transportRequests', transportRequests],
+      ['jobOffers', jobOffers],
+      ['requests', requests],
+      ['bookings', bookings],
+      ['socialPosts', socialPosts],
+      ['socialReels', socialReels],
+      ['communityReviews', communityReviews],
+    ];
+    const timer = window.setTimeout(() => {
+      for (const [bucket, items] of buckets) {
+        const serialized = JSON.stringify(items);
+        if (lastCloudSnapshotsRef.current[bucket] !== serialized) {
+          lastCloudSnapshotsRef.current[bucket] = serialized;
+          void saveStoreBucketToCloud(bucket, items);
+        }
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [
+    transportRides,
+    transportRequests,
+    jobOffers,
+    requests,
+    bookings,
+    socialPosts,
+    socialReels,
+    communityReviews,
+  ]);
+
+  // Private per-team Stock items (synced in Upstash Redis inside each team's isolated workspace)
+  const [teamStockItems, setTeamStockItems] = useState<StockItem[]>([]);
+
   // Live Team Notifications Engine (Cavaleiro -> Tratadores)
   const [teamNotifications, setTeamNotifications] = useState<TeamNotification[]>(() => {
     if (typeof window !== 'undefined') {
@@ -999,6 +1090,7 @@ export function App() {
           setTeamMembers(res.workspace.teamMembers || []);
           setCompetitionEvents(res.workspace.competitionEvents || []);
           setTeamNotifications(res.workspace.teamNotifications || []);
+          setTeamStockItems(res.workspace.stockItems || []);
           teamSyncedReadyRef.current = true;
         } else {
           setActiveTeamCode(fallbackCode);
@@ -1008,6 +1100,7 @@ export function App() {
           setTeamMembers([]);
           setCompetitionEvents([]);
           setTeamNotifications([]);
+          setTeamStockItems([]);
         }
         return;
       }
@@ -1039,6 +1132,7 @@ export function App() {
         setTeamMembers(res.workspace.teamMembers || []);
         setCompetitionEvents(res.workspace.competitionEvents || []);
         setTeamNotifications(res.workspace.teamNotifications || []);
+        setTeamStockItems(res.workspace.stockItems || []);
         teamSyncedReadyRef.current = true;
         if (!userSession.teamCodeJoined && urlCode) {
           const updatedSession: UserSession = { ...userSession, teamCodeJoined: res.team.code };
@@ -1078,6 +1172,7 @@ export function App() {
           teamMembers,
           competitionEvents,
           teamNotifications,
+          stockItems: teamStockItems,
         }
       );
     }, 400);
@@ -1088,6 +1183,7 @@ export function App() {
     teamMembers,
     competitionEvents,
     teamNotifications,
+    teamStockItems,
     activeTeamCode,
     userSession.id,
     userSession.email,
@@ -1106,6 +1202,7 @@ export function App() {
         setCompetitionEvents(res.workspace.competitionEvents || []);
         const nextNotifs = res.workspace.teamNotifications || [];
         setTeamNotifications(nextNotifs);
+        setTeamStockItems(res.workspace.stockItems || []);
         notifyUserIfNewTeamUpdates(nextNotifs);
       }
     }, 20000);
@@ -2443,6 +2540,8 @@ export function App() {
               teamMembers={teamMembers}
               competitionEvents={competitionEvents}
               teamNotifications={teamNotifications}
+              stockItems={teamStockItems}
+              onChangeStockItems={setTeamStockItems}
               onAddHorse={handleAddHorse}
               onUpdateHorse={handleUpdateHorse}
               onAddDailyLog={handleAddDailyLog}

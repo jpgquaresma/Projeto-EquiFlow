@@ -10,6 +10,7 @@ const EMPTY_WORKSPACE = {
   teamMembers: [],
   competitionEvents: [],
   teamNotifications: [],
+  stockItems: [],
 };
 
 function setHeaders(res) {
@@ -271,6 +272,7 @@ export default async function handler(req, res) {
         teamMembers: Array.isArray(incomingWs.teamMembers) ? incomingWs.teamMembers : [],
         competitionEvents: Array.isArray(incomingWs.competitionEvents) ? incomingWs.competitionEvents : [],
         teamNotifications: Array.isArray(incomingWs.teamNotifications) ? incomingWs.teamNotifications : [],
+        stockItems: Array.isArray(incomingWs.stockItems) ? incomingWs.stockItems : [],
         updatedAtIso: new Date().toISOString(),
       };
 

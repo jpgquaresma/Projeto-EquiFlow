@@ -4,6 +4,7 @@ import type {
   TeamMember,
   CompetitionHubEvent,
   TeamNotification,
+  StockItem,
 } from '../types/equiflow';
 
 export interface TeamInfo {
@@ -22,6 +23,7 @@ export interface TeamWorkspaceData {
   teamMembers: TeamMember[];
   competitionEvents: CompetitionHubEvent[];
   teamNotifications: TeamNotification[];
+  stockItems?: StockItem[];
   updatedAtIso?: string;
 }
 

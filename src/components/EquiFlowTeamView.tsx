@@ -41,6 +41,7 @@ import type {
   UserSession,
   ChecklistItem,
   TeamNotification,
+  StockItem,
 } from '../types/equiflow';
 
 interface EquiFlowTeamViewProps {
@@ -50,6 +51,8 @@ interface EquiFlowTeamViewProps {
   teamMembers: TeamMember[];
   competitionEvents: CompetitionHubEvent[];
   teamNotifications?: TeamNotification[];
+  stockItems?: StockItem[];
+  onChangeStockItems?: (items: StockItem[]) => void;
   onAddHorse: (horse: Horse) => void;
   onUpdateHorse?: (horse: Horse) => void;
   onAddDailyLog: (log: DailyLogEntry) => void;
@@ -78,6 +81,8 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   teamMembers,
   competitionEvents,
   teamNotifications = [],
+  stockItems,
+  onChangeStockItems,
   onAddHorse,
   onAddDailyLog,
   onUpdateDailyLog,
@@ -1756,6 +1761,8 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
         <EquiFlowStockManagementView
           horsesCount={horses.length}
           horses={horses}
+          stockItems={stockItems}
+          onChangeStockItems={onChangeStockItems}
         />
       )}
 

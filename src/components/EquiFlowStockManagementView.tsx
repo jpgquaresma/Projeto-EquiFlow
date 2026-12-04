@@ -23,6 +23,8 @@ import type { StockItem, StockCategory, Horse } from '../types/equiflow';
 interface EquiFlowStockManagementViewProps {
   horsesCount: number;
   horses?: Horse[];
+  stockItems?: StockItem[];
+  onChangeStockItems?: (items: StockItem[]) => void;
 }
 
 const CATEGORY_CONFIG: Record<
@@ -69,18 +71,19 @@ const CATEGORY_CONFIG: Record<
 export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewProps> = ({
   horsesCount,
   horses = [],
+  stockItems: externalStockItems,
+  onChangeStockItems,
 }) => {
   // ---------------------------------------------------------------------------
-  // State with LocalStorage Persistence
+  // State with Cloud (Team Workspace) + LocalStorage Persistence
   // ---------------------------------------------------------------------------
-  const [stockItems, setStockItems] = useState<StockItem[]>(() => {
+  const [internalStockItems, setInternalStockItems] = useState<StockItem[]>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('equiflow_team_stock');
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
-            // Purge legacy demo stock IDs
             return parsed.filter((s: StockItem) => s && !String(s.id).startsWith('stk-'));
           }
         } catch {}
@@ -88,6 +91,15 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
     }
     return [];
   });
+
+  const stockItems = externalStockItems !== undefined ? externalStockItems : internalStockItems;
+  const setStockItems = (updater: StockItem[] | ((prev: StockItem[]) => StockItem[])) => {
+    const next = typeof updater === 'function' ? updater(stockItems) : updater;
+    setInternalStockItems(next);
+    if (onChangeStockItems) {
+      onChangeStockItems(next);
+    }
+  };
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
