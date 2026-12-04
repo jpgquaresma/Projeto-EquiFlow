@@ -15,6 +15,8 @@ import {
   Edit2,
   Trash2,
   Info,
+  ExternalLink,
+  Phone,
 } from 'lucide-react';
 import type { StockItem, StockCategory, Horse } from '../types/equiflow';
 
@@ -133,8 +135,16 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
   const [formCostPerUnit, setFormCostPerUnit] = useState<number>(5.5);
   const [formSupplierName, setFormSupplierName] = useState('');
   const [formSupplierPhone, setFormSupplierPhone] = useState('');
+  const [formSupplierUrl, setFormSupplierUrl] = useState('');
   const [formLocation, setFormLocation] = useState('');
   const [formNotes, setFormNotes] = useState('');
+
+  const normalizeOrderUrl = (raw?: string): string | null => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return null;
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return `https://${trimmed}`;
+  };
 
   // ---------------------------------------------------------------------------
   // Calculations & Analytics
@@ -188,9 +198,10 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
     setFormMinThreshold(15);
     setFormDailyAvg(3.0);
     setFormCostPerUnit(5.5);
-    setFormSupplierName('Forragens do Ribatejo');
-    setFormSupplierPhone('+351 912 345 678');
-    setFormLocation('Celeiro de Feno');
+    setFormSupplierName('');
+    setFormSupplierPhone('');
+    setFormSupplierUrl('');
+    setFormLocation('');
     setFormNotes('');
     setShowAddModal(true);
   };
@@ -206,6 +217,7 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
     setFormCostPerUnit(item.costPerUnit);
     setFormSupplierName(item.supplierName);
     setFormSupplierPhone(item.supplierPhone);
+    setFormSupplierUrl(item.supplierUrl || '');
     setFormLocation(item.location || '');
     setFormNotes(item.notes || '');
     setShowAddModal(true);
@@ -217,6 +229,9 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
       alert('Introduza o nome do artigo.');
       return;
     }
+
+    const cleanUrl = formSupplierUrl.trim() || undefined;
+    const cleanPhone = formSupplierPhone.trim();
 
     if (editingItem) {
       setStockItems((prev) =>
@@ -232,7 +247,8 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
                 dailyConsumptionAverage: Number(formDailyAvg),
                 costPerUnit: Number(formCostPerUnit),
                 supplierName: formSupplierName.trim() || 'Fornecedor Local',
-                supplierPhone: formSupplierPhone.trim() || '+351 910 000 000',
+                supplierPhone: cleanPhone,
+                supplierUrl: cleanUrl,
                 location: formLocation.trim() || undefined,
                 notes: formNotes.trim() || undefined,
               }
@@ -242,7 +258,7 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
       showToast(`Artigo "${formName}" atualizado com sucesso!`);
     } else {
       const newItem: StockItem = {
-        id: `stk-${Date.now()}`,
+        id: `stock-${Date.now()}`,
         name: formName.trim(),
         category: formCategory,
         currentQuantity: Number(formQuantity),
@@ -251,7 +267,8 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
         dailyConsumptionAverage: Number(formDailyAvg),
         costPerUnit: Number(formCostPerUnit),
         supplierName: formSupplierName.trim() || 'Fornecedor Local',
-        supplierPhone: formSupplierPhone.trim() || '+351 910 000 000',
+        supplierPhone: cleanPhone,
+        supplierUrl: cleanUrl,
         location: formLocation.trim() || undefined,
         lastRestockedDate: 'Hoje',
         notes: formNotes.trim() || undefined,
@@ -604,23 +621,39 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
                     </div>
                   </div>
 
-                  {/* Supplier & Direct WhatsApp Button */}
+                  {/* Supplier & Direct Order Buttons (Site + WhatsApp) */}
                   <div className="pt-2 border-t border-[#f1ede4] space-y-2">
-                    <div className="text-[11px] text-[#5c645e] flex items-center justify-between">
+                    <div className="text-[11px] text-[#5c645e] flex items-center justify-between gap-2">
                       <span className="truncate">🏢 {item.supplierName}</span>
-                      <span className="font-medium text-emerald-800">{item.supplierPhone}</span>
+                      {item.supplierPhone && (
+                        <span className="font-medium text-emerald-800 shrink-0">{item.supplierPhone}</span>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleSendWhatsAppOrder(item)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
-                        title="Enviar mensagem WhatsApp pré-escrita de encomenda com quantidades calculadas"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>Pedir p/ WhatsApp</span>
-                      </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {normalizeOrderUrl(item.supplierUrl) && (
+                        <a
+                          href={normalizeOrderUrl(item.supplierUrl) || '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+                          title="Abrir site/loja online para comprar este produto"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 text-[#d4af37]" />
+                          <span>Comprar no Site</span>
+                        </a>
+                      )}
+                      {item.supplierPhone && (
+                        <button
+                          type="button"
+                          onClick={() => handleSendWhatsAppOrder(item)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+                          title="Enviar mensagem WhatsApp pré-escrita de encomenda com quantidades calculadas"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>Pedir p/ WhatsApp</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -923,21 +956,58 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
                     </div>
                   </div>
 
-                  {/* Supplier WhatsApp Order Trigger */}
-                  <div className="bg-[#f9f7f2] p-2.5 rounded-xl border border-[#f1ede4] flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="text-[10px] text-[#76817a] uppercase font-bold block">Fornecedor</span>
-                      <p className="text-xs font-semibold text-[#1e2420] truncate">{item.supplierName}</p>
+                  {/* Supplier Direct Order Actions (Site + WhatsApp / Ligar) */}
+                  <div className="bg-[#f9f7f2] p-2.5 rounded-xl border border-[#f1ede4] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-[#76817a] uppercase font-bold block">Fornecedor</span>
+                        <p className="text-xs font-semibold text-[#1e2420] truncate">{item.supplierName}</p>
+                      </div>
+                      {item.supplierPhone && (
+                        <a
+                          href={`tel:${item.supplierPhone.replace(/\s+/g, '')}`}
+                          className="p-1.5 rounded-lg bg-white border border-[#e5dfd3] text-[#1c3a2d] hover:bg-[#ede8dc] transition-colors shrink-0"
+                          title={`Ligar para ${item.supplierPhone}`}
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                        </a>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleSendWhatsAppOrder(item)}
-                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1 shrink-0 shadow-2xs"
-                      title="Enviar pedido automático via WhatsApp"
-                    >
-                      <MessageCircle className="w-3 h-3" />
-                      <span>Pedir</span>
-                    </button>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {normalizeOrderUrl(item.supplierUrl) && (
+                        <a
+                          href={normalizeOrderUrl(item.supplierUrl) || '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold text-[11px] transition-all cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
+                          title="Abrir o site onde compras este produto"
+                        >
+                          <ExternalLink className="w-3 h-3 text-[#d4af37]" />
+                          <span>Comprar no Site</span>
+                        </a>
+                      )}
+                      {item.supplierPhone && (
+                        <button
+                          type="button"
+                          onClick={() => handleSendWhatsAppOrder(item)}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition-all cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
+                          title="Enviar pedido automático via WhatsApp"
+                        >
+                          <MessageCircle className="w-3 h-3" />
+                          <span>WhatsApp</span>
+                        </button>
+                      )}
+                      {!normalizeOrderUrl(item.supplierUrl) && !item.supplierPhone && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(item)}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-dashed border-[#c7bfb0] text-[#5c645e] hover:text-[#1c3a2d] hover:border-[#1c3a2d] text-[11px] font-semibold cursor-pointer"
+                        >
+                          + Associar nº ou site de compra
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1389,32 +1459,48 @@ export const EquiFlowStockManagementView: React.FC<EquiFlowStockManagementViewPr
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-[#1e2420] block mb-1">
-                    Nome do Fornecedor:
+                    Nome do Fornecedor / Loja:
                   </label>
                   <input
                     type="text"
                     value={formSupplierName}
                     onChange={(e) => setFormSupplierName(e.target.value)}
-                    placeholder="Ex: Forragens do Ribatejo"
+                    placeholder="Ex: Forragens do Ribatejo ou Decathlon"
                     className="w-full px-3 py-2 text-xs rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
                   />
                 </div>
 
                 <div>
                   <label className="text-xs font-bold text-[#1e2420] block mb-1">
-                    Contacto / WhatsApp do Fornecedor:
+                    Telemóvel / WhatsApp (Opcional):
                   </label>
                   <input
-                    type="text"
+                    type="tel"
                     value={formSupplierPhone}
                     onChange={(e) => setFormSupplierPhone(e.target.value)}
-                    placeholder="+351 912 345 678"
+                    placeholder="Ex: +351 912 345 678"
                     className="w-full px-3 py-2 text-xs rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#1e2420] block mb-1">
+                  🔗 Site / Link onde Comprar (Opcional):
+                </label>
+                <input
+                  type="text"
+                  value={formSupplierUrl}
+                  onChange={(e) => setFormSupplierUrl(e.target.value)}
+                  placeholder="Ex: https://lojaequestre.pt/produto-racao"
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#e5dfd3] bg-[#fdfcf9]"
+                />
+                <p className="text-[10px] text-[#5c645e] mt-1">
+                  Podes associar o número de telemóvel, o link do site onde compras, ou ambos para fazeres o pedido em 1 clique!
+                </p>
               </div>
 
               <div>

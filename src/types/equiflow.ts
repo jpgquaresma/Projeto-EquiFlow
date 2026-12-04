@@ -487,6 +487,7 @@ export interface StockItem {
   costPerUnit: number; // € por unidade
   supplierName: string;
   supplierPhone: string;
+  supplierUrl?: string;
   location?: string;
   lastRestockedDate?: string;
   notes?: string;
