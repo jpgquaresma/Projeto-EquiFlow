@@ -58,6 +58,13 @@ import { GroomJobBoardView } from './components/GroomJobBoardView';
 import { RegistrationModal } from './components/RegistrationModal';
 import { UserProfileModal, type UserProfileUpdates } from './components/UserProfileModal';
 import {
+  buildLocalFallbackTeamCode,
+  fetchOrCreateRiderTeam,
+  joinTeamByCode,
+  rotateRiderTeamCode,
+  saveTeamWorkspaceToCloud,
+} from './services/cloudTeam';
+import {
   batchUpdateRegistrationStatusInCloud,
   updateSelfProfileInCloud,
   deleteRegistrationInCloud,
@@ -849,8 +856,6 @@ export function App() {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showVipModal, setShowVipModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const [vipDefaultTarget, setVipDefaultTarget] = useState<'professional' | 'job_offer'>('professional');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Live Team Notifications Engine (Cavaleiro -> Tratadores)
   const [teamNotifications, setTeamNotifications] = useState<TeamNotification[]>(() => {
@@ -870,6 +875,193 @@ export function App() {
       localStorage.setItem('equiflow_team_notifications', JSON.stringify(teamNotifications));
     }
   }, [teamNotifications]);
+
+  // Per-Cavaleiro Isolated Team Code & Cloud Sync
+  const [activeTeamCode, setActiveTeamCode] = useState<string>('');
+  const [activeTeamOwnerName, setActiveTeamOwnerName] = useState<string>('');
+  const teamSyncedReadyRef = useRef<boolean>(false);
+
+  // Load isolated team workspace whenever logged-in user or joined code changes
+  useEffect(() => {
+    let cancelled = false;
+    teamSyncedReadyRef.current = false;
+
+    const loadTeam = async () => {
+      if (userSession.role === 'visitante') {
+        setActiveTeamCode('');
+        setActiveTeamOwnerName('');
+        return;
+      }
+
+      if (userSession.role === 'cavaleiro' || userSession.role === 'admin') {
+        const fallbackCode = buildLocalFallbackTeamCode(
+          userSession.email || userSession.id,
+          userSession.name
+        );
+        const res = await fetchOrCreateRiderTeam(
+          userSession.id,
+          userSession.email,
+          userSession.name
+        );
+        if (cancelled) return;
+        if (res.ok && res.team && res.workspace) {
+          setActiveTeamCode(res.team.code);
+          setActiveTeamOwnerName(res.team.ownerName || userSession.name);
+          setHorses(res.workspace.horses || []);
+          setDailyLogs(res.workspace.dailyLogs || []);
+          setTeamMembers(res.workspace.teamMembers || []);
+          setCompetitionEvents(res.workspace.competitionEvents || []);
+          setTeamNotifications(res.workspace.teamNotifications || []);
+          teamSyncedReadyRef.current = true;
+        } else {
+          setActiveTeamCode(fallbackCode);
+          setActiveTeamOwnerName(userSession.name);
+          setHorses([]);
+          setDailyLogs([]);
+          setTeamMembers([]);
+          setCompetitionEvents([]);
+          setTeamNotifications([]);
+        }
+        return;
+      }
+
+      // Tratador: can ONLY access a Cavaleiro's team after entering their unique code
+      const urlCode =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('code')?.trim().toUpperCase() || ''
+          : '';
+      const codeToJoin = (userSession.teamCodeJoined || urlCode || '').trim().toUpperCase();
+      if (!codeToJoin) {
+        setActiveTeamCode('');
+        setActiveTeamOwnerName('');
+        setHorses([]);
+        setDailyLogs([]);
+        setTeamMembers([]);
+        setCompetitionEvents([]);
+        setTeamNotifications([]);
+        return;
+      }
+
+      const res = await joinTeamByCode(codeToJoin);
+      if (cancelled) return;
+      if (res.ok && res.team && res.workspace) {
+        setActiveTeamCode(res.team.code);
+        setActiveTeamOwnerName(res.team.ownerName);
+        setHorses(res.workspace.horses || []);
+        setDailyLogs(res.workspace.dailyLogs || []);
+        setTeamMembers(res.workspace.teamMembers || []);
+        setCompetitionEvents(res.workspace.competitionEvents || []);
+        setTeamNotifications(res.workspace.teamNotifications || []);
+        teamSyncedReadyRef.current = true;
+        if (!userSession.teamCodeJoined && urlCode) {
+          const updatedSession: UserSession = { ...userSession, teamCodeJoined: res.team.code };
+          setUserSession(updatedSession);
+          localStorage.setItem('equiflow_session', JSON.stringify(updatedSession));
+        }
+      } else {
+        setActiveTeamCode('');
+        setActiveTeamOwnerName('');
+        setHorses([]);
+        setDailyLogs([]);
+        setTeamMembers([]);
+        setCompetitionEvents([]);
+        setTeamNotifications([]);
+      }
+    };
+
+    void loadTeam();
+    return () => {
+      cancelled = true;
+    };
+  }, [userSession.id, userSession.email, userSession.role, userSession.teamCodeJoined]);
+
+  // Persist isolated team workspace changes to Upstash Redis (debounced 400ms)
+  useEffect(() => {
+    if (!teamSyncedReadyRef.current || !activeTeamCode || userSession.role === 'visitante') return;
+    const timer = window.setTimeout(() => {
+      void saveTeamWorkspaceToCloud(
+        {
+          code: activeTeamCode,
+          ownerId: userSession.role === 'tratador' ? undefined : userSession.id,
+          ownerEmail: userSession.role === 'tratador' ? undefined : userSession.email,
+        },
+        {
+          horses,
+          dailyLogs,
+          teamMembers,
+          competitionEvents,
+          teamNotifications,
+        }
+      );
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [
+    horses,
+    dailyLogs,
+    teamMembers,
+    competitionEvents,
+    teamNotifications,
+    activeTeamCode,
+    userSession.id,
+    userSession.email,
+    userSession.role,
+  ]);
+
+  // Periodic live sync while inside EquiFlow Team tab (so Cavaleiro <-> Tratador see updates)
+  useEffect(() => {
+    if (activeTab !== 'team' || !activeTeamCode || userSession.role === 'visitante') return;
+    const interval = window.setInterval(async () => {
+      const res = await joinTeamByCode(activeTeamCode);
+      if (res.ok && res.workspace) {
+        setHorses(res.workspace.horses || []);
+        setDailyLogs(res.workspace.dailyLogs || []);
+        setTeamMembers(res.workspace.teamMembers || []);
+        setCompetitionEvents(res.workspace.competitionEvents || []);
+        setTeamNotifications(res.workspace.teamNotifications || []);
+      }
+    }, 25000);
+    return () => window.clearInterval(interval);
+  }, [activeTab, activeTeamCode, userSession.role]);
+
+  const handleRotateTeamCode = async () => {
+    const res = await rotateRiderTeamCode(userSession.id, userSession.email, userSession.name);
+    if (res.ok && res.team) {
+      setActiveTeamCode(res.team.code);
+      showToast(`Novo código único gerado: ${res.team.code} (o código anterior foi desativado).`);
+    } else {
+      showToast(`Não foi possível gerar novo código: ${res.error || 'tenta novamente.'}`);
+    }
+  };
+
+  const handleJoinTeamWithCode = async (
+    code: string
+  ): Promise<{ ok: boolean; ownerName?: string; error?: string }> => {
+    const res = await joinTeamByCode(code);
+    if (!res.ok || !res.team || !res.workspace) {
+      return { ok: false, error: res.error || 'Código inválido ou não encontrado.' };
+    }
+    teamSyncedReadyRef.current = false;
+    setActiveTeamCode(res.team.code);
+    setActiveTeamOwnerName(res.team.ownerName);
+    setHorses(res.workspace.horses || []);
+    setDailyLogs(res.workspace.dailyLogs || []);
+    setTeamMembers(res.workspace.teamMembers || []);
+    setCompetitionEvents(res.workspace.competitionEvents || []);
+    setTeamNotifications(res.workspace.teamNotifications || []);
+    const nextSession: UserSession = {
+      ...userSession,
+      teamCodeJoined: res.team.code,
+    };
+    setUserSession(nextSession);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
+    }
+    teamSyncedReadyRef.current = true;
+    showToast(`Associado à equipa privada de ${res.team.ownerName}!`);
+    return { ok: true, ownerName: res.team.ownerName };
+  };
+  const [vipDefaultTarget, setVipDefaultTarget] = useState<'professional' | 'job_offer'>('professional');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const handleAddTeamNotification = (notif: TeamNotification) => {
     setTeamNotifications((prev) => [notif, ...prev]);
@@ -2104,6 +2296,10 @@ export function App() {
               currentSubTab={teamSubTab}
               onSelectSubTab={setTeamSubTab}
               onSubscribeVip={handleSubscribeTeamVip}
+              teamCode={activeTeamCode}
+              teamOwnerName={activeTeamOwnerName}
+              onRotateTeamCode={handleRotateTeamCode}
+              onJoinTeamWithCode={handleJoinTeamWithCode}
             />
           ) : (
             <div className="bg-white rounded-2xl border border-[#e5dfd3] p-12 text-center space-y-4 max-w-lg mx-auto shadow-xs">

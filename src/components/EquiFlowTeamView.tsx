@@ -63,6 +63,10 @@ interface EquiFlowTeamViewProps {
   currentSubTab?: TeamSubTab;
   onSelectSubTab?: (subTab: TeamSubTab) => void;
   onSubscribeVip?: (phone: string) => void;
+  teamCode?: string;
+  teamOwnerName?: string;
+  onRotateTeamCode?: () => Promise<void> | void;
+  onJoinTeamWithCode?: (code: string) => Promise<{ ok: boolean; ownerName?: string; error?: string }>;
 }
 
 export type TeamSubTab = 'weekly' | 'horses' | 'daily' | 'stock' | 'competitions' | 'team' | 'calendar';
@@ -86,6 +90,10 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   currentSubTab,
   onSelectSubTab,
   onSubscribeVip,
+  teamCode: externalTeamCode,
+  teamOwnerName,
+  onRotateTeamCode,
+  onJoinTeamWithCode,
 }) => {
   const [internalSubTab, setInternalSubTab] = useState<TeamSubTab>('weekly');
   const activeSubTab = currentSubTab !== undefined ? currentSubTab : internalSubTab;
@@ -132,20 +140,25 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   const isVipInitial =
     userSession.role === 'admin' ||
     userSession.isVip === true ||
-    userSession.vipSubscription?.active === true;
+    userSession.vipSubscription?.active === true ||
+    (userSession.role === 'tratador' && Boolean(userSession.teamCodeJoined));
   const [vipSubscribed, setVipSubscribed] = useState(isVipInitial);
 
   React.useEffect(() => {
     const isNowVip =
       userSession.role === 'admin' ||
       userSession.isVip === true ||
-      userSession.vipSubscription?.active === true;
+      userSession.vipSubscription?.active === true ||
+      (userSession.role === 'tratador' && Boolean(userSession.teamCodeJoined));
     setVipSubscribed(isNowVip);
   }, [userSession]);
 
   const [vipPhone, setVipPhone] = useState('918 765 432');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinSuccessMsg, setJoinSuccessMsg] = useState<string | null>(null);
+  const [joinErrorMsg, setJoinErrorMsg] = useState<string | null>(null);
+  const [isJoiningCode, setIsJoiningCode] = useState(false);
+  const [isRotatingCode, setIsRotatingCode] = useState(false);
 
   // Promotional video player state
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
@@ -165,15 +178,34 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
 
   const handleInterceptAction = (action: () => void) => {
     if (!vipSubscribed) {
-      setShowVipModal(true);
+      if (userSession.role === 'tratador') {
+        setShowJoinWithCodeModal(true);
+      } else {
+        setShowVipModal(true);
+      }
       return;
     }
     action();
   };
 
-  // Team Access Code state
-  const [teamCode, setTeamCode] = useState('EF-TEAM-94');
+  // Team Access Code state (unique per Cavaleiro, synced with Upstash Redis)
+  const [localTeamCode, setLocalTeamCode] = useState(() => externalTeamCode || 'EF-TEAM-...');
+  const teamCode = externalTeamCode || localTeamCode;
   const [codeCopied, setCodeCopied] = useState(false);
+
+  const handleRotateCodeClick = async () => {
+    if (isRotatingCode) return;
+    setIsRotatingCode(true);
+    try {
+      if (onRotateTeamCode) {
+        await onRotateTeamCode();
+      } else {
+        setLocalTeamCode(`EF-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.floor(1000 + Math.random() * 8999)}`);
+      }
+    } finally {
+      setIsRotatingCode(false);
+    }
+  };
 
   // Quick Daily Log Form (Diário)
   const [quickHorseId, setQuickHorseId] = useState(horses[0]?.id || '');
@@ -190,7 +222,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   };
 
   const handleShareWhatsApp = (code: string, contextName: string) => {
-    const text = `🏆 Olá! Entra na nossa equipa no EquiFlow Team (${contextName}).\nUsa o código de acesso único: *${code}*\nAcede diretamente à gestão dos cavalos e tarefas: https://equiflow.pt/team?code=${code}`;
+    const text = `🏆 Olá! Entra na minha equipa privada no EquiFlow Team (${contextName}).\nUsa o meu código único de acesso: *${code}*\nAcede diretamente à gestão dos nossos cavalos e tarefas: https://equiflow-pt.vercel.app/?code=${code}`;
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -493,7 +525,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-emerald-300 shrink-0" />
                 <span>
-                  Equipa sincronizada: todas as alterações feitas no planeador, cavalos e diário aparecem automaticamente para o Cavaleiro e para o Tratador.
+                  Equipa sincronizada{teamOwnerName ? ` com ${teamOwnerName}` : ''}: todas as alterações feitas no planeador, cavalos e diário aparecem automaticamente apenas para o Cavaleiro e para o Tratador desta equipa.
                 </span>
               </div>
               <button
@@ -2017,11 +2049,12 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                   <span>{teamCode}</span>
                   <button
                     type="button"
-                    onClick={() => setTeamCode(`EF-TEAM-${Math.floor(10 + Math.random() * 89)}`)}
-                    className="p-1 text-[#5c645e] hover:text-[#1c3a2d] rounded cursor-pointer"
-                    title="Gerar novo código da equipa"
+                    onClick={handleRotateCodeClick}
+                    disabled={isRotatingCode}
+                    className="p-1 text-[#5c645e] hover:text-[#1c3a2d] rounded cursor-pointer disabled:opacity-50"
+                    title="Gerar novo código único da equipa (invalida o anterior)"
                   >
-                    <RefreshCw className="w-3.5 h-3.5" />
+                    <RefreshCw className={`w-3.5 h-3.5 ${isRotatingCode ? 'animate-spin' : ''}`} />
                   </button>
                 </div>
                 <div className="flex items-center justify-center gap-2">
@@ -3329,30 +3362,58 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
             </p>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                if (!joinCodeInput.trim()) return;
-                setJoinSuccessMsg(`Acesso VIP validado com sucesso para a equipa com o código ${joinCodeInput.toUpperCase()}!`);
-                setTimeout(() => {
-                  setJoinSuccessMsg(null);
-                  setShowJoinWithCodeModal(false);
-                }, 2000);
+                const cleanCode = joinCodeInput.trim().toUpperCase();
+                if (!cleanCode || isJoiningCode) return;
+                setJoinErrorMsg(null);
+                setJoinSuccessMsg(null);
+                setIsJoiningCode(true);
+                try {
+                  if (onJoinTeamWithCode) {
+                    const res = await onJoinTeamWithCode(cleanCode);
+                    if (!res.ok) {
+                      setJoinErrorMsg(
+                        res.error || 'Código inválido ou não encontrado. Confirma o código único com o teu Cavaleiro.'
+                      );
+                      return;
+                    }
+                    setJoinSuccessMsg(
+                      `Associado com sucesso à equipa de ${res.ownerName || 'Cavaleiro'} (${cleanCode})!`
+                    );
+                    setTimeout(() => {
+                      setJoinSuccessMsg(null);
+                      setShowJoinWithCodeModal(false);
+                    }, 1600);
+                  }
+                } finally {
+                  setIsJoiningCode(false);
+                }
               }}
               className="space-y-3 text-xs"
             >
               <div>
                 <label className="block font-semibold mb-1 text-[#1e2420]">
-                  Código VIP Recebido (ex: EF-TEAM-94) *
+                  Código Único do Cavaleiro (ex: EF-CARO-7K4M) *
                 </label>
                 <input
                   type="text"
                   required
                   value={joinCodeInput}
-                  onChange={(e) => setJoinCodeInput(e.target.value)}
-                  placeholder="EF-TEAM-94"
+                  onChange={(e) => {
+                    setJoinCodeInput(e.target.value.toUpperCase());
+                    setJoinErrorMsg(null);
+                  }}
+                  placeholder="EF-XXXX-YYYY"
                   className="w-full p-2.5 border rounded-lg bg-[#f9f7f2] font-mono font-bold text-center text-sm uppercase tracking-wider"
                 />
               </div>
+
+              {joinErrorMsg && (
+                <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-xs font-semibold">
+                  ⚠️ {joinErrorMsg}
+                </div>
+              )}
 
               {joinSuccessMsg && (
                 <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs font-semibold flex items-center gap-2">
