@@ -746,8 +746,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           )}
 
-          {/* SECTOR 2: EQUFLOW TEAM CONTEXTUAL NAVIGATION */}
-          {currentSector === 'team' && (
+          {/* SECTOR 2: EQUFLOW TEAM CONTEXTUAL NAVIGATION (ONLY WHEN VIP OR JOINED VIA CODE) */}
+          {currentSector === 'team' && hasVip && (
             <div className="flex items-center gap-1.5 w-full">
               <span className="text-[11px] font-bold text-[#9a5b32] bg-[#9a5b32]/10 px-2.5 py-1 rounded-md shrink-0 flex items-center gap-1 mr-1">
                 <span>🏆</span>
