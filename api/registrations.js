@@ -12,6 +12,7 @@ const UPDATABLE_FIELDS = new Set([
   'email',
   'phone',
   'nif',
+  'passwordHash',
   'city',
   'region',
   'notes',

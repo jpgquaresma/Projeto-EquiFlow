@@ -45,6 +45,7 @@ export interface Professional {
   email?: string;
   phone?: string;
   nif?: string;
+  passwordHash?: string;
   category: ServiceCategory;
   headline: string;
   region: Region;
@@ -102,6 +103,7 @@ export interface RegisteredUser {
   email: string;
   phone: string;
   nif?: string;
+  passwordHash?: string;
   city: string;
   region: Region;
   avatar: string;
@@ -172,6 +174,7 @@ export interface RiderProfile {
   email: string;
   phone: string;
   nif?: string;
+  passwordHash?: string;
   riderType: 'Amador' | 'Profissional' | 'Proprietário' | 'Centro Hípico';
   discipline: string;
   region: Region;

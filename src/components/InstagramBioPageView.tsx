@@ -19,6 +19,7 @@ import {
 import type { AppLanguage } from '../types/equiflow';
 import { fetchPromoCampaignStatus, type CloudSyncResult } from '../services/cloudRegistrations';
 import { validateIberianNif } from '../utils/nifValidator';
+import { hashPassword } from '../utils/passwordHash';
 
 interface InstagramBioPageViewProps {
   onGoToDiscover: () => void;
@@ -32,6 +33,7 @@ interface InstagramBioPageViewProps {
     phone: string;
     email: string;
     nif?: string;
+    passwordHash?: string;
     role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador';
     region: string;
     city: string;
@@ -72,6 +74,8 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [nif, setNif] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState<'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador'>('Cavaleiro');
   const [city, setCity] = useState('');
   const [region, setRegion] = useState('Lisboa & Tejo');
@@ -112,6 +116,15 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
       return;
     }
 
+    if (password.length < 6) {
+      setFormError('Por favor cria uma palavra-passe com pelo menos 6 caracteres para acederes à app.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setFormError('As duas palavras-passe não coincidem. Verifica e tenta novamente.');
+      return;
+    }
+
     const groomDetails =
       role === 'Groom'
         ? `Disponibilidade: ${groomAvailabilityType} (Dias: ${groomDays.join(', ') || 'Flexível'}) • Viatura Própria: ${
@@ -125,12 +138,14 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
 
     setIsSubmitting(true);
     try {
+      const passwordHash = await hashPassword(password);
       if (onDirectRegisterLead) {
         const res = await onDirectRegisterLead({
           name: name.trim(),
           phone: phone.trim(),
           email: email.trim(),
           nif: nifCheck.normalized,
+          passwordHash,
           role,
           region,
           city: city.trim() || region,
@@ -530,6 +545,45 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                     {validateIberianNif(nif).reason}
                   </p>
                 )}
+              </div>
+
+              {/* Criar Palavra-passe para aceder à App */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#1e2420] mb-1">
+                    Criar Palavra-passe *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    className="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#1e2420] mb-1">
+                    Confirmar Palavra-passe *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repete a palavra-passe"
+                    className={`w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border focus:outline-none ${
+                      confirmPassword.length === 0
+                        ? 'border-[#e5dfd3] focus:border-[#1c3a2d] bg-[#fdfcf9]'
+                        : password === confirmPassword && password.length >= 6
+                        ? 'border-emerald-500 bg-emerald-50/30'
+                        : 'border-rose-400 bg-rose-50/30'
+                    }`}
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

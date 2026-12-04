@@ -3,6 +3,7 @@ import {
   X,
 } from 'lucide-react';
 import type { UserSession, RegisteredUser } from '../types/equiflow';
+import { verifyPassword } from '../utils/passwordHash';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -25,7 +26,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleCustomLogin = (e: React.FormEvent) => {
+  const handleCustomLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -48,7 +49,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       return;
     }
 
-    // Check registered users list for approval status
+    // Check registered users list for approval status & password
     const existing = registeredUsers.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
     if (existing) {
       if (existing.accessStatus === 'pendente') {
@@ -58,6 +59,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       if (existing.accessStatus === 'bloqueado') {
         setError('🔒 O acesso a esta conta foi suspenso pela administração da EquiFlow.');
         return;
+      }
+
+      if (existing.passwordHash) {
+        const validPass = await verifyPassword(password, existing.passwordHash);
+        if (!validPass) {
+          setError('❌ Palavra-passe incorreta. Verifica a palavra-passe que criaste no cadastro e tenta novamente.');
+          return;
+        }
       }
 
       onLogin({

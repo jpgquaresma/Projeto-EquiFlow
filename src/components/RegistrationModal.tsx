@@ -22,6 +22,7 @@ import type {
 } from '../types/equiflow';
 import { TRANSLATIONS } from '../i18n/translations';
 import { validateIberianNif } from '../utils/nifValidator';
+import { hashPassword } from '../utils/passwordHash';
 
 interface RegistrationModalProps {
   isOpen: boolean;
@@ -100,6 +101,8 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [nif, setNif] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [region, setRegion] = useState<Region>('Lisboa & Tejo');
   const [city, setCity] = useState('');
   const [bio, setBio] = useState('');
@@ -201,6 +204,15 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       return;
     }
 
+    if (password.length < 6) {
+      setFormError('Por favor cria uma palavra-passe com pelo menos 6 caracteres para poderes entrar na app.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setFormError('As duas palavras-passe não coincidem. Verifica e tenta novamente.');
+      return;
+    }
+
     // Validate Mandatory Payment Method
     if (paymentType === 'mbway') {
       const cleanPhone = (mbWayPhone || phone).replace(/[^0-9]/g, '');
@@ -247,12 +259,14 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
     setIsSubmitting(true);
     try {
+      const passwordHash = await hashPassword(password);
       if (selectedType === 'cavaleiro') {
         await onRegisterRider({
           name: name.trim(),
           email: trimmedEmail,
           phone: phone.trim(),
           nif: nifCheck.normalized,
+          passwordHash,
           riderType,
           discipline,
           region,
@@ -283,6 +297,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         email: trimmedEmail,
         phone: phone.trim(),
         nif: nifCheck.normalized,
+        passwordHash,
         category,
         headline: headline.trim() || `${category} na zona de ${region}`,
         region,
@@ -572,6 +587,45 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   {validateIberianNif(nif).reason}
                 </p>
               )}
+            </div>
+
+            {/* Palavra-passe para aceder à App */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                  Criar Palavra-passe *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                  Confirmar Palavra-passe *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repete a palavra-passe"
+                  className={`w-full px-3.5 py-2 text-sm rounded-lg border focus:outline-none ${
+                    confirmPassword.length === 0
+                      ? 'border-[#e5dfd3] focus:border-[#1c3a2d]'
+                      : password === confirmPassword && password.length >= 6
+                      ? 'border-emerald-500 bg-emerald-50/30'
+                      : 'border-rose-400 bg-rose-50/30'
+                  }`}
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
