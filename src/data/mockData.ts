@@ -496,51 +496,6 @@ export const COMPETITIONS: Competition[] = [
   },
 
   // -------------------------------------------------------------
-  // PORTUGAL (FEP) — RAIDE / ENDURANCE (CRN & CEI)
-  // -------------------------------------------------------------
-  {
-    id: 'comp-8',
-    name: 'Raide Hípico Internacional de Rio Frio (CEI2* 120 km)',
-    discipline: 'Raide / Endurance (CEI)',
-    mainCategory: 'Raide / Endurance',
-    level: 'CEI',
-    levelLabel: 'CEI2* 120 km • Internacional de Endurance',
-    country: 'Portugal',
-    federation: 'FEP',
-    officialId: 'FEP-RAID-RFRIO-26',
-    officialUrl: 'https://www.fep.pt/disciplinas/raide',
-    location: 'Herdade de Rio Frio, Palmela / Montijo',
-    region: 'Lisboa & Tejo',
-    dates: '30 – 31 Jan 2027',
-    organizer: 'Clube de Tiro & Hipismo de Rio Frio / FEP',
-    availableProsCount: 11,
-    featured: true,
-    prizeMoney: '12.000 € + Best Condition',
-    status: 'Agendado',
-    description: 'Um dos raides de maior prestígio ibérico: anéis planos com controlo veterinário rigoroso (Vet-Gate a cada fase) e troféu de Melhor Condição.',
-  },
-  {
-    id: 'comp-9',
-    name: 'Raide da Feira de São Martinho — Golegã (CRN 40km & 80km)',
-    discipline: 'Raide / Endurance (CRN)',
-    mainCategory: 'Raide / Endurance',
-    level: 'CRN',
-    levelLabel: 'CRN • Nacional de Iniciação e 80 km',
-    country: 'Portugal',
-    federation: 'FEP',
-    officialId: 'FEP-RAID-GOL-26',
-    officialUrl: 'https://www.fep.pt',
-    location: 'Quinta da Labruja / Golegã',
-    region: 'Ribatejo / Golegã',
-    dates: '08 Fev 2027',
-    organizer: 'Associação de Raides do Ribatejo & FEP',
-    availableProsCount: 5,
-    featured: false,
-    status: 'Agendado',
-    description: 'Prova clássica com fases de qualificação de 40 km para cavalos novos e 80 km para seniores pelas lezírias do Tejo.',
-  },
-
-  // -------------------------------------------------------------
   // ESPANHA (RFHE & CIRCUITOS INTERNACIONAIS)
   // -------------------------------------------------------------
   {
@@ -626,27 +581,6 @@ export const COMPETITIONS: Competition[] = [
     prizeMoney: '18.000 €',
     status: 'Agendado',
     description: 'Prova rainha do CCE em Espanha com um cross de relevo acentuado e obstáculos fixos de grande envergadura técnica.',
-  },
-  {
-    id: 'comp-14',
-    name: 'Raid Hípico Internacional de Santa Susanna (CEI2* 120 km)',
-    discipline: 'Raide / Endurance (RFHE / FEI)',
-    mainCategory: 'Raide / Endurance',
-    level: 'CEI',
-    levelLabel: 'CEI2* 120 km • Taça de Endurance Catalunha',
-    country: 'Espanha',
-    federation: 'RFHE',
-    officialId: 'RFHE-RAID-SUSANNA',
-    officialUrl: 'https://www.rfhe.com/disciplinas/raid',
-    location: 'Santa Susanna, Costa de Barcelona, Catalunha',
-    region: 'Espanha — Catalunha (Barcelona)',
-    dates: '24 – 25 Abr 2027',
-    organizer: 'Ayuntamiento de Santa Susanna & RFHE Raid Committee',
-    availableProsCount: 12,
-    featured: false,
-    prizeMoney: '15.000 €',
-    status: 'Agendado',
-    description: 'O mais antigo raide internacional da Europa: percurso desafiante pelas montanhas do maciço de Montnegre com vista para o mar.',
   },
 ];
 

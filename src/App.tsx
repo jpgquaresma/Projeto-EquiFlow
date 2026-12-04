@@ -65,6 +65,11 @@ import {
   saveTeamWorkspaceToCloud,
 } from './services/cloudTeam';
 import {
+  fetchCompetitionsFromCloud,
+  saveCompetitionsToCloud,
+  isRaideCompetition,
+} from './services/cloudCompetitions';
+import {
   batchUpdateRegistrationStatusInCloud,
   updateSelfProfileInCloud,
   deleteRegistrationInCloud,
@@ -608,7 +613,41 @@ export function App() {
     });
   };
 
-  const [competitions, setCompetitions] = useState<Competition[]>(COMPETITIONS);
+  const [competitions, setCompetitions] = useState<Competition[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_competitions_v2');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            return parsed.filter((c: Competition) => !isRaideCompetition(c));
+          }
+        } catch {}
+      }
+    }
+    return COMPETITIONS.filter((c) => !isRaideCompetition(c));
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_competitions_v2', JSON.stringify(competitions));
+    }
+  }, [competitions]);
+
+  // Sync competitions from Upstash Redis cloud on load and when opening Concursos / Admin
+  useEffect(() => {
+    let active = true;
+    fetchCompetitionsFromCloud().then((res) => {
+      if (!active || !res.ok) return;
+      if (res.initialized) {
+        const cleaned = res.competitions.filter((c) => !isRaideCompetition(c));
+        setCompetitions(cleaned);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeTab === 'requests' || activeTab === 'admin']);
   const [requests, setRequests] = useState<OpenRequest[]>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('equiflow_requests');
@@ -1327,22 +1366,32 @@ export function App() {
     showToast(`Candidatura enviada para o pedido! O cavaleiro recebeu a tua proposta.`);
   };
 
-  // Admin Competition Handlers
+  // Admin Competition Handlers (persisted in Upstash Redis cloud so every user sees changes immediately)
   const handleCreateCompetition = (newComp: Competition) => {
-    setCompetitions((prev) => [newComp, ...prev]);
-    showToast(`Concurso "${newComp.name}" publicado com sucesso!`);
+    setCompetitions((prev) => {
+      const next = [newComp, ...prev.filter((c) => c.id !== newComp.id)];
+      void saveCompetitionsToCloud(next);
+      return next;
+    });
+    showToast(`Concurso "${newComp.name}" publicado na cloud e visível na app!`);
   };
 
   const handleUpdateCompetition = (id: string, updates: Partial<Competition>) => {
-    setCompetitions((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, ...updates } : c))
-    );
-    showToast('Concurso atualizado com sucesso.');
+    setCompetitions((prev) => {
+      const next = prev.map((c) => (c.id === id ? { ...c, ...updates } : c));
+      void saveCompetitionsToCloud(next);
+      return next;
+    });
+    showToast('Concurso atualizado na cloud com sucesso.');
   };
 
   const handleDeleteCompetition = (id: string) => {
-    setCompetitions((prev) => prev.filter((c) => c.id !== id));
-    showToast('Concurso eliminado.');
+    setCompetitions((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      void saveCompetitionsToCloud(next);
+      return next;
+    });
+    showToast('Concurso eliminado permanentemente da app!');
   };
 
   // Admin Verification Toggle
