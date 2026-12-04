@@ -121,7 +121,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const hasVip =
     userSession.isVip === true ||
     userSession.vipSubscription?.active === true ||
-    userSession.role === 'admin';
+    userSession.role === 'admin' ||
+    (userSession.role === 'tratador' && Boolean(userSession.teamCodeJoined));
 
   // Determine current active main sector
   const currentSector: 'grooms' | 'team' | 'social' | 'work' | 'transport' =

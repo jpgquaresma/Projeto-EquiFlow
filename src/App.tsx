@@ -880,6 +880,54 @@ export function App() {
   const [activeTeamCode, setActiveTeamCode] = useState<string>('');
   const [activeTeamOwnerName, setActiveTeamOwnerName] = useState<string>('');
   const teamSyncedReadyRef = useRef<boolean>(false);
+  const seenTeamNotifIdsRef = useRef<Set<string>>(new Set());
+
+  const notifyUserIfNewTeamUpdates = useCallback(
+    (incomingNotifs: TeamNotification[]) => {
+      if (!Array.isArray(incomingNotifs) || incomingNotifs.length === 0) return;
+      const myTargetRole = userSession.role === 'tratador' ? 'Tratador' : 'Cavaleiro';
+      const freshForMe = incomingNotifs.filter(
+        (n) =>
+          !n.isRead &&
+          n.targetRole === myTargetRole &&
+          !seenTeamNotifIdsRef.current.has(n.id)
+      );
+      incomingNotifs.forEach((n) => seenTeamNotifIdsRef.current.add(n.id));
+      if (freshForMe.length === 0) return;
+
+      const latest = freshForMe[0];
+      showToast(`🔔 ${latest.authorName} (${latest.authorRole}): ${latest.title}`);
+
+      if (
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        window.Notification.permission === 'granted'
+      ) {
+        try {
+          new window.Notification(`EquiFlow Team • ${latest.title}`, {
+            body: `${latest.authorName}: ${latest.message}`,
+            icon: '/icons/icon-192x192.png',
+          });
+        } catch {
+          // ignore notification API errors on restricted browsers
+        }
+      }
+    },
+    [userSession.role]
+  );
+
+  // Request browser/app notification permission gently when entering EquiFlow Team
+  useEffect(() => {
+    if (
+      activeTab === 'team' &&
+      userSession.role !== 'visitante' &&
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      window.Notification.permission === 'default'
+    ) {
+      window.Notification.requestPermission().catch(() => {});
+    }
+  }, [activeTab, userSession.role]);
 
   // Load isolated team workspace whenever logged-in user or joined code changes
   useEffect(() => {
@@ -1007,9 +1055,9 @@ export function App() {
     userSession.role,
   ]);
 
-  // Periodic live sync while inside EquiFlow Team tab (so Cavaleiro <-> Tratador see updates)
+  // Periodic live sync for any logged-in user with an active team (notifies Cavaleiro <-> Tratador anywhere in the app)
   useEffect(() => {
-    if (activeTab !== 'team' || !activeTeamCode || userSession.role === 'visitante') return;
+    if (!activeTeamCode || userSession.role === 'visitante') return;
     const interval = window.setInterval(async () => {
       const res = await joinTeamByCode(activeTeamCode);
       if (res.ok && res.workspace) {
@@ -1017,11 +1065,13 @@ export function App() {
         setDailyLogs(res.workspace.dailyLogs || []);
         setTeamMembers(res.workspace.teamMembers || []);
         setCompetitionEvents(res.workspace.competitionEvents || []);
-        setTeamNotifications(res.workspace.teamNotifications || []);
+        const nextNotifs = res.workspace.teamNotifications || [];
+        setTeamNotifications(nextNotifs);
+        notifyUserIfNewTeamUpdates(nextNotifs);
       }
-    }, 25000);
+    }, 20000);
     return () => window.clearInterval(interval);
-  }, [activeTab, activeTeamCode, userSession.role]);
+  }, [activeTeamCode, userSession.role, notifyUserIfNewTeamUpdates]);
 
   const handleRotateTeamCode = async () => {
     const res = await rotateRiderTeamCode(userSession.id, userSession.email, userSession.name);
@@ -1738,29 +1788,76 @@ export function App() {
     return syncRes;
   };
 
+  const emitTeamChangeNotification = (title: string, message: string, horseName = 'Equipa') => {
+    const isTratador = userSession.role === 'tratador';
+    const notif: TeamNotification = {
+      id: `tnotif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      message,
+      horseName,
+      activityType: 'montado',
+      authorName: userSession.name,
+      authorRole: isTratador ? 'Tratador' : 'Cavaleiro',
+      timestamp: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
+      targetRole: isTratador ? 'Cavaleiro' : 'Tratador',
+      targetMemberName: isTratador ? activeTeamOwnerName || 'Cavaleiro' : 'Tratador da Equipa',
+      targetPhone: '',
+      targetEmail: '',
+      isRead: false,
+      smsSent: false,
+      emailSent: false,
+    };
+    seenTeamNotifIdsRef.current.add(notif.id);
+    setTeamNotifications((prev) => [notif, ...prev].slice(0, 40));
+  };
+
   // EquiFlow Team Handlers
   const handleAddHorse = (newHorse: Horse) => {
     setHorses((prev) => [newHorse, ...prev]);
+    emitTeamChangeNotification(
+      `🐴 Novo cavalo adicionado: ${newHorse.name}`,
+      `${userSession.name} adicionou ${newHorse.name} à ficha da equipa.`,
+      newHorse.name
+    );
     showToast(`Cavalo "${newHorse.name}" adicionado ao EquiFlow Team!`);
   };
 
   const handleUpdateHorse = (updatedHorse: Horse) => {
     setHorses((prev) => prev.map((h) => (h.id === updatedHorse.id ? updatedHorse : h)));
+    emitTeamChangeNotification(
+      `🐴 Ficha atualizada: ${updatedHorse.name}`,
+      `${userSession.name} atualizou os dados de ${updatedHorse.name}.`,
+      updatedHorse.name
+    );
     showToast(`Ficha de "${updatedHorse.name}" atualizada!`);
   };
 
   const handleAddDailyLog = (newLog: DailyLogEntry) => {
     setDailyLogs((prev) => [newLog, ...prev]);
+    emitTeamChangeNotification(
+      `📅 Novo registo para ${newLog.horseName}`,
+      `${newLog.notes || 'Atividade registada no planeador/diário.'}`,
+      newLog.horseName
+    );
     showToast(`Atividade diária registada para ${newLog.horseName}!`);
   };
 
   const handleUpdateDailyLog = (updatedLog: DailyLogEntry) => {
     setDailyLogs((prev) => prev.map((l) => (l.id === updatedLog.id ? updatedLog : l)));
+    emitTeamChangeNotification(
+      `✅ Tarefa atualizada (${updatedLog.horseName})`,
+      `${userSession.name} marcou "${updatedLog.notes}" como ${updatedLog.status}.`,
+      updatedLog.horseName
+    );
     showToast(`Registo de trabalho de "${updatedLog.horseName}" atualizado!`);
   };
 
   const handleDeleteDailyLog = (logId: string) => {
     setDailyLogs((prev) => prev.filter((l) => l.id !== logId));
+    emitTeamChangeNotification(
+      `🗑️ Registo removido`,
+      `${userSession.name} removeu uma tarefa do planeador.`
+    );
     showToast('Registo de trabalho removido.');
   };
 
@@ -1771,12 +1868,20 @@ export function App() {
 
   const handleCreateCompetitionEvent = (newEvent: CompetitionHubEvent) => {
     setCompetitionEvents((prev) => [newEvent, ...prev]);
+    emitTeamChangeNotification(
+      `🏆 Novo concurso: ${newEvent.name}`,
+      `${userSession.name} criou o concurso ${newEvent.name} no Hub.`
+    );
     showToast(`Concurso "${newEvent.name}" criado no Hub! Código: ${newEvent.accessCode}`);
   };
 
   const handleUpdateChecklist = (eventId: string, updatedChecklist: ChecklistItem[]) => {
     setCompetitionEvents((prev) =>
       prev.map((evt) => (evt.id === eventId ? { ...evt, checklist: updatedChecklist } : evt))
+    );
+    emitTeamChangeNotification(
+      `📋 Checklist de concurso atualizada`,
+      `${userSession.name} atualizou os itens da carrinha de concurso.`
     );
   };
 
@@ -2181,7 +2286,13 @@ export function App() {
           onSelectTab={setActiveTab}
           compareCount={compareIds.length}
           bookingsCount={bookings.length}
-          notificationsCount={teamNotifications.filter((n) => !n.isRead).length}
+          notificationsCount={
+            teamNotifications.filter(
+              (n) =>
+                !n.isRead &&
+                n.targetRole === (userSession.role === 'tratador' ? 'Tratador' : 'Cavaleiro')
+            ).length
+          }
           onEmergencyClick={handleEmergencyClick}
           onOpenRegister={() => setShowRegisterModal(true)}
           onOpenLogin={() => setShowLoginModal(true)}

@@ -85,7 +85,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   onAddTeamMember,
   onCreateCompetitionEvent,
   onUpdateChecklist,
-  onAddNotification,
+  onAddNotification: _onAddNotification,
   onMarkNotificationRead,
   currentSubTab,
   onSelectSubTab,
@@ -230,7 +230,11 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   const handleQuickSubmitLog = (e: React.FormEvent) => {
     e.preventDefault();
     if (!vipSubscribed) {
-      setShowVipModal(true);
+      if (userSession.role === 'tratador') {
+        setShowJoinWithCodeModal(true);
+      } else {
+        setShowVipModal(true);
+      }
       return;
     }
     const horse = horses.find((h) => h.id === quickHorseId);
@@ -253,40 +257,25 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
     onAddDailyLog(newEntry);
     setQuickNotes('');
 
-    // Trigger Multi-Channel Groom Notification (In-App, Push & Channels)
-    if (notifyGroomAuto && onAddNotification && userSession.role !== 'tratador') {
-      const groom = teamMembers.find((m) => m.role === 'Tratador') || teamMembers[1];
-      const notif: TeamNotification = {
-        id: `tnotif-${Date.now()}`,
-        title: `🐴 Nova Instrução para ${horse.name}`,
-        message: newEntry.notes,
-        horseName: horse.name,
-        activityType: quickActivity,
-        authorName: userSession.name,
-        authorRole: 'Cavaleiro',
-        timestamp: 'Agora mesmo',
-        targetRole: 'Tratador',
-        targetMemberName: groom?.name || 'Inês Magalhães',
-        targetPhone: groom?.phone || '+351 939 210 794',
-        targetEmail: groom?.email || 'ines.magalhaes@equiflow.pt',
-        isRead: false,
-        smsSent: true,
-        emailSent: true,
-      };
-      onAddNotification(notif);
+    if (notifyGroomAuto) {
+      const targetLabel = userSession.role === 'tratador' ? (teamOwnerName || 'Cavaleiro') : 'Tratador';
       setSimulatedPushNotification({
-        title: `🐴 EquiFlow Team: Nova Instrução para ${horse.name}`,
-        body: `${userSession.name}: "${newEntry.notes}"`,
+        title: `🔔 Notificação enviada para ${targetLabel}`,
+        body: `${horse.name}: "${newEntry.notes}"`,
         time: 'Agora',
       });
-      setTimeout(() => setSimulatedPushNotification(null), 8000);
+      setTimeout(() => setSimulatedPushNotification(null), 6000);
     }
   };
 
   // Toggle or Complete a planned task
   const handleToggleTaskCompleted = (entry: DailyLogEntry) => {
     if (!vipSubscribed) {
-      setShowVipModal(true);
+      if (userSession.role === 'tratador') {
+        setShowJoinWithCodeModal(true);
+      } else {
+        setShowVipModal(true);
+      }
       return;
     }
     if (!onUpdateDailyLog) return;
