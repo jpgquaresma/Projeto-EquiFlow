@@ -539,9 +539,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
-            {/* Language Switcher */}
-            <div className="hidden 2xl:flex items-center gap-0.5 bg-white rounded-xl p-0.5 border border-[#e5dfd3] shadow-2xs">
-              <Globe className="w-3.5 h-3.5 text-[#1c3a2d] ml-1 hidden xl:inline" />
+            {/* Language Switcher — visible on all screen sizes */}
+            <div className="flex items-center gap-0.5 bg-white rounded-xl p-0.5 border border-[#e5dfd3] shadow-2xs shrink-0">
+              <Globe className="w-3.5 h-3.5 text-[#1c3a2d] ml-1 hidden md:inline" />
               {[
                 { code: 'pt' as AppLanguage, flag: '🇵🇹', label: 'PT' },
                 { code: 'es' as AppLanguage, flag: '🇪🇸', label: 'ES' },
@@ -553,6 +553,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     key={code}
                     type="button"
                     onClick={() => onChangeLang(code)}
+                    aria-label={label}
                     className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       isActive
                         ? 'bg-[#1c3a2d] text-white shadow-xs'
@@ -560,7 +561,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }`}
                   >
                     <span className="text-xs leading-none">{flag}</span>
-                    <span className="text-[10px] uppercase hidden xl:inline">{label}</span>
+                    <span className="text-[10px] uppercase">{label}</span>
                   </button>
                 );
               })}

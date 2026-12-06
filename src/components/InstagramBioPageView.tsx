@@ -20,6 +20,7 @@ import type { AppLanguage } from '../types/equiflow';
 import { fetchPromoCampaignStatus, type CloudSyncResult } from '../services/cloudRegistrations';
 import { validateIberianNif } from '../utils/nifValidator';
 import { hashPassword } from '../utils/passwordHash';
+import { INSTAGRAM_COPY } from '../i18n/pageCopy';
 
 interface InstagramBioPageViewProps {
   onGoToDiscover: () => void;
@@ -53,6 +54,7 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
   onDirectRegisterLead,
   onOpenLegal,
 }) => {
+  const c = INSTAGRAM_COPY[lang] || INSTAGRAM_COPY.pt;
   const [copiedLink, setCopiedLink] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -235,12 +237,12 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
             {copiedLink ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-emerald-400 font-bold">Link Copiado!</span>
+                <span className="text-emerald-400 font-bold">{c.linkCopied}</span>
               </>
             ) : (
               <>
                 <Share2 className="w-3.5 h-3.5" />
-                <span>Copiar Link da Bio</span>
+                <span>{c.copyBioLink}</span>
               </>
             )}
           </button>
@@ -269,7 +271,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               EquiFlow Oficial
             </h1>
             <span className="bg-emerald-500/30 text-emerald-300 text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full border border-emerald-400/30">
-              ✓ Verificado
+              {c.verified}
             </span>
           </div>
 
@@ -282,26 +284,26 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
             <span>@equiflow.pt</span>
             <span>•</span>
             <MapPin className="w-3.5 h-3.5 text-amber-400" />
-            <span>Portugal & Espanha</span>
+            <span>{c.regionLine}</span>
           </div>
 
           <p className="text-sm text-white/90 mt-3 leading-relaxed max-w-sm mx-auto font-medium">
-            A plataforma equestre exclusiva para <strong>Cavaleiros, Grooms, Ferradores e Veterinários</strong>. Faz a tua inscrição abaixo para fazeres parte da comunidade oficial.
+            {c.introPrefix}<strong>{c.introBold}</strong>{c.introSuffix}
           </p>
 
           {/* Social Proof Stats */}
           <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/10 text-center">
             <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
               <span className="block font-bold text-base text-white">100%</span>
-              <span className="text-[10px] text-white/70">Profissionais Reais</span>
+              <span className="text-[10px] text-white/70">{c.statProsLabel}</span>
             </div>
             <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
-              <span className="block font-bold text-base text-amber-400">Verificado</span>
-              <span className="text-[10px] text-white/70">Cartão Cidadão</span>
+              <span className="block font-bold text-base text-amber-400">{c.statVerifiedTitle}</span>
+              <span className="text-[10px] text-white/70">{c.statVerifiedLabel}</span>
             </div>
             <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
               <span className="block font-bold text-base text-emerald-400">FEP / FEI</span>
-              <span className="text-[10px] text-white/70">Concursos 2026</span>
+              <span className="text-[10px] text-white/70">{c.statCompsLabel}</span>
             </div>
           </div>
 
@@ -312,7 +314,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
             className="mt-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-semibold text-emerald-200 transition-colors cursor-pointer"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-            <span>🇪🇺 Dados protegidos segundo as normas da União Europeia (RGPD)</span>
+            <span>{c.euTrustPill}</span>
           </button>
         </div>
 
@@ -322,65 +324,65 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
           <div className="flex items-center gap-2 mb-2">
             <span className="text-xl">👑</span>
             <span className="text-xs font-black uppercase tracking-wider text-[#f5e1a4] bg-amber-950/60 px-2.5 py-0.5 rounded-full border border-[#d4af37]/60">
-              Oferta Especial de Pré-Lançamento
+              {c.promoBadge}
             </span>
           </div>
 
           <h3 className="font-display font-black text-lg text-white leading-tight">
-            Garante 1 Mês VIP 100% Grátis no Lançamento Oficial!
+            {c.promoHeadline}
           </h3>
           <p className="text-xs text-white/90 mt-1 leading-relaxed">
-            Inscreve-te agora para teres <strong>Acesso Prioritário</strong> antes de toda a gente e receberes oferta de membro fundador exclusiva:
+            {c.promoSubPrefix}<strong>{c.promoSubBold}</strong>{c.promoSubSuffix}
           </p>
 
           {/* Slots remaining counters */}
           <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
             <div className="bg-black/30 rounded-xl p-2.5 border border-white/10">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-amber-200">🐴 Cavaleiros</span>
-                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">10 VAGAS</span>
+                <span className="font-bold text-amber-200">{c.riders}</span>
+                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">{c.slots10}</span>
               </div>
-              <p className="text-[11px] text-white/80 mt-0.5">1 Mês EquiFlow Team VIP Grátis</p>
+              <p className="text-[11px] text-white/80 mt-0.5">{c.promoRiderDesc}</p>
               <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
                 <div className="bg-amber-400 h-full w-[40%]" />
               </div>
-              <span className="text-[9px] text-amber-300 mt-1 block">Restam apenas 6 vagas</span>
+              <span className="text-[9px] text-amber-300 mt-1 block">{c.spotsLeft6}</span>
             </div>
 
             <div className="bg-black/30 rounded-xl p-2.5 border border-white/10">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-amber-200">🧰 Grooms</span>
-                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">10 VAGAS</span>
+                <span className="font-bold text-amber-200">{c.grooms}</span>
+                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">{c.slots10}</span>
               </div>
-              <p className="text-[11px] text-white/80 mt-0.5">1 Mês Destaque VIP no Catálogo</p>
+              <p className="text-[11px] text-white/80 mt-0.5">{c.promoGroomDesc}</p>
               <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
                 <div className="bg-amber-400 h-full w-[60%]" />
               </div>
-              <span className="text-[9px] text-amber-300 mt-1 block">Restam apenas 4 vagas</span>
+              <span className="text-[9px] text-amber-300 mt-1 block">{c.spotsLeft4}</span>
             </div>
 
             <div className="bg-black/30 rounded-xl p-2.5 border border-white/10">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-amber-200">🔨 Ferradores</span>
-                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">5 VAGAS</span>
+                <span className="font-bold text-amber-200">{c.farriers}</span>
+                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">{c.slots5}</span>
               </div>
-              <p className="text-[11px] text-white/80 mt-0.5">Perfil Verificado Prioritário</p>
+              <p className="text-[11px] text-white/80 mt-0.5">{c.promoFarrierDesc}</p>
               <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
                 <div className="bg-amber-400 h-full w-[60%]" />
               </div>
-              <span className="text-[9px] text-amber-300 mt-1 block">Restam apenas 2 vagas</span>
+              <span className="text-[9px] text-amber-300 mt-1 block">{c.spotsLeft2}</span>
             </div>
 
             <div className="bg-black/30 rounded-xl p-2.5 border border-white/10">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-amber-200">🩺 Veterinários</span>
-                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">5 VAGAS</span>
+                <span className="font-bold text-amber-200">{c.vets}</span>
+                <span className="text-[10px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded">{c.slots5}</span>
               </div>
-              <p className="text-[11px] text-white/80 mt-0.5">Selo SOS Emergência 24h Grátis</p>
+              <p className="text-[11px] text-white/80 mt-0.5">{c.promoVetDesc}</p>
               <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
                 <div className="bg-amber-400 h-full w-[60%]" />
               </div>
-              <span className="text-[9px] text-amber-300 mt-1 block">Restam apenas 2 vagas</span>
+              <span className="text-[9px] text-amber-300 mt-1 block">{c.spotsLeft2}</span>
             </div>
           </div>
         </div>
@@ -390,16 +392,14 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
         <div className="bg-white rounded-3xl p-6 text-[#1e2420] shadow-2xl border border-white/30 relative overflow-hidden">
           <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#9a5b32] mb-1">
             <Sparkles className="w-4 h-4 text-[#b98b48]" />
-            <span>{promoActive ? 'Lista de Espera VIP • 1º Mês Grátis' : 'Registo Oficial EquiFlow'}</span>
+            <span>{promoActive ? c.formTagPromo : c.formTagNormal}</span>
           </div>
 
           <h2 className="font-display font-bold text-xl text-[#142a20] leading-tight">
-            {promoActive ? 'Garante a tua Vaga de Fundador' : 'Faz o teu Registo na EquiFlow'}
+            {promoActive ? c.formTitlePromo : c.formTitleNormal}
           </h2>
           <p className="text-xs text-[#5c645e] mt-1 mb-4 leading-relaxed">
-            {promoActive
-              ? 'Preenche os teus dados abaixo. Assim que a tua conta for validada terás o teu 1º mês VIP garantido de graça!'
-              : 'Preenche os teus dados abaixo para entrares na comunidade equestre EquiFlow em Portugal e Espanha.'}
+            {promoActive ? c.formSubPromo : c.formSubNormal}
           </p>
 
           {formSubmitted ? (
@@ -477,7 +477,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
 
               <div>
                 <label className="block text-xs font-bold text-[#1e2420] mb-1">
-                  Nome Completo *
+                  {c.fullName}
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-[#5c645e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -486,7 +486,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Ex: João Pereira"
+                    placeholder={c.fullNamePh}
                     className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
                   />
                 </div>
@@ -495,7 +495,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#1e2420] mb-1">
-                    Telemóvel / WhatsApp *
+                    {c.phone}
                   </label>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-[#5c645e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -512,7 +512,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
 
                 <div>
                   <label className="block text-xs font-bold text-[#1e2420] mb-1">
-                    Email *
+                    {c.email}
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-[#5c645e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -532,17 +532,17 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-bold text-[#1e2420]">
-                    NIF (Portugal) ou DNI/NIE (Espanha) *
+                    {c.nifLabel}
                   </label>
                   {nif.trim().length > 0 && (() => {
                     const check = validateIberianNif(nif);
                     return check.valid ? (
                       <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        ✓ Válido • {check.typeLabel}
+                        {c.nifValid} • {check.typeLabel}
                       </span>
                     ) : (
                       <span className="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
-                        ✗ NIF inválido
+                        {c.nifInvalid}
                       </span>
                     );
                   })()}
@@ -552,7 +552,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                   required
                   value={nif}
                   onChange={(e) => setNif(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 11))}
-                  placeholder="Ex: 245678910 (9 dígitos PT)"
+                  placeholder={c.nifPh}
                   className={`w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border focus:outline-none font-mono ${
                     nif.trim().length === 0
                       ? 'border-[#e5dfd3] focus:border-[#1c3a2d] bg-[#fdfcf9]'
@@ -572,7 +572,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#1e2420] mb-1">
-                    Criar Palavra-passe *
+                    {c.createPass}
                   </label>
                   <input
                     type="password"
@@ -580,14 +580,14 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                     minLength={6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder={c.createPassPh}
                     className="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-[#1e2420] mb-1">
-                    Confirmar Palavra-passe *
+                    {c.confirmPass}
                   </label>
                   <input
                     type="password"
@@ -595,7 +595,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                     minLength={6}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Repete a palavra-passe"
+                    placeholder={c.confirmPassPh}
                     className={`w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border focus:outline-none ${
                       confirmPassword.length === 0
                         ? 'border-[#e5dfd3] focus:border-[#1c3a2d] bg-[#fdfcf9]'
@@ -610,25 +610,25 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#1e2420] mb-1">
-                    Qual é o teu Perfil? *
+                    {c.profileQuestion}
                   </label>
                   <select
                     value={role}
                     onChange={(e) => setRole(e.target.value as any)}
                     className="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] bg-[#fdfcf9] focus:outline-none focus:border-[#1c3a2d] font-semibold text-[#1e2420]"
                   >
-                    <option value="Cavaleiro">🏇 Cavaleiro / Proprietário</option>
-                    <option value="Groom">🧰 Groom / Tratador de Concurso</option>
-                    <option value="Ferrador">🔨 Ferrador</option>
-                    <option value="Veterinário">🩺 Médico Veterinário</option>
-                    <option value="Transportador">🚛 Transporte de Cavalos (DGAV)</option>
-                    <option value="Centro Hípico">🏡 Centro Hípico / Coudelaria</option>
+                    <option value="Cavaleiro">{c.optRider}</option>
+                    <option value="Groom">{c.optGroom}</option>
+                    <option value="Ferrador">{c.optFarrier}</option>
+                    <option value="Veterinário">{c.optVet}</option>
+                    <option value="Transportador">{c.optTransport}</option>
+                    <option value="Centro Hípico">{c.optCenter}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-[#1e2420] mb-1">
-                    Região Principal *
+                    {c.regionLabel}
                   </label>
                   <select
                     value={region}
@@ -754,13 +754,13 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
 
               <div>
                 <label className="block text-xs font-bold text-[#1e2420] mb-1">
-                  Notas ou o que procuras (opcional)
+                  {c.notesLabel}
                 </label>
                 <input
                   type="text"
                   value={interestNote}
                   onChange={(e) => setInterestNote(e.target.value)}
-                  placeholder="Ex: Procuro groom para CSN de Vilamoura / Tenho disponibilidade para fins de semana"
+                  placeholder={c.notesPh}
                   className="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
                 />
               </div>
@@ -776,23 +776,23 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                     className="mt-0.5 w-4 h-4 rounded border-[#c7bfb0] accent-[#1c3a2d] shrink-0 cursor-pointer"
                   />
                   <span>
-                    Li e aceito a{' '}
+                    {c.gdprPrefix}
                     <button
                       type="button"
                       onClick={() => onOpenLegal?.('privacy')}
                       className="font-bold text-[#1c3a2d] underline hover:text-[#9a5b32] cursor-pointer"
                     >
-                      Política de Privacidade (RGPD)
-                    </button>{' '}
-                    e os{' '}
+                      {c.gdprPrivacy}
+                    </button>
+                    {c.gdprAnd}
                     <button
                       type="button"
                       onClick={() => onOpenLegal?.('terms')}
                       className="font-bold text-[#1c3a2d] underline hover:text-[#9a5b32] cursor-pointer"
                     >
-                      Termos e Condições
-                    </button>{' '}
-                    da EquiFlow (dados alojados na União Europeia). *
+                      {c.gdprTerms}
+                    </button>
+                    {c.gdprSuffix}
                   </span>
                 </label>
               </div>
@@ -803,16 +803,16 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                 className="w-full py-3.5 px-4 bg-gradient-to-r from-[#1c3a2d] to-[#274839] hover:from-[#142a20] hover:to-[#1e3b2e] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold rounded-2xl shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 hover:scale-[1.01]"
               >
                 <UserCheck className="w-5 h-5 text-[#d4af37]" />
-                <span>{isSubmitting ? 'A submeter cadastro...' : 'Submeter Cadastro Oficial (Gratuito)'}</span>
+                <span>{isSubmitting ? c.submittingBtn : c.submitBtn}</span>
               </button>
 
               <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-start gap-2.5 text-[11px] text-emerald-950 leading-relaxed">
                 <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                 <div>
                   <strong className="block text-emerald-900">
-                    🇪🇺 Dados protegidos segundo as normas da União Europeia (RGPD)
+                    {c.euBoxTitle}
                   </strong>
-                  Os teus dados pessoais e NIF ficam encriptados e alojados na União Europeia, nunca são expostos publicamente e podes exportá-los ou eliminá-los a qualquer momento.
+                  {c.euBoxBody}
                 </div>
               </div>
             </form>
@@ -823,7 +823,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
         <div className="space-y-3 pt-1">
           <div className="text-center">
             <span className="text-[11px] font-bold uppercase tracking-widest text-amber-300/90">
-              ✨ O que vais encontrar dentro da App EquiFlow
+              {c.insideAppHeading}
             </span>
           </div>
 
@@ -837,19 +837,19 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                 <div>
                   <span className="text-sm font-bold block leading-tight text-white flex items-center gap-1.5">
                     <span>🚨</span>
-                    <span>Urgência Veterinária 24h</span>
+                    <span>{c.vetCardTitle}</span>
                   </span>
                   <span className="text-[11px] text-rose-200 font-normal block mt-0.5">
-                    Veterinários e clínicas de serviço em Portugal e Espanha
+                    {c.vetCardSub}
                   </span>
                 </div>
               </div>
               <span className="px-2 py-0.5 rounded-full bg-rose-500/30 border border-rose-400/40 text-[10px] font-bold text-rose-100 whitespace-nowrap shrink-0">
-                Na App
+                {c.inAppTag}
               </span>
             </div>
             <p className="text-[11px] text-rose-100/85 leading-relaxed pl-13">
-              Acesso direto a veterinários equinos de urgência 24h por região, disponível assim que a tua conta for aprovada na plataforma.
+              {c.vetCardBody}
             </p>
           </div>
 
@@ -862,20 +862,20 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                 </div>
                 <div>
                   <span className="text-xs sm:text-sm font-bold block text-white">
-                    Concursos FEP / FEI (Vilamoura, SHP, Vejer)
+                    {c.compCardTitle}
                   </span>
                   <span className="text-[11px] text-white/75 block mt-0.5">
-                    Datas oficiais, contratação de grooms, transporte e vagas Work
+                    {c.compCardSub}
                   </span>
                 </div>
               </div>
               <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/30 text-[10px] font-bold text-amber-200 whitespace-nowrap shrink-0 flex items-center gap-1">
                 <Calendar className="w-3 h-3" />
-                <span>Na App</span>
+                <span>{c.inAppTag}</span>
               </span>
             </div>
             <p className="text-[11px] text-white/75 leading-relaxed pl-13">
-              Consulta o calendário de provas em Portugal e Espanha, encontra tratadores por cavalo, partilha vagas em camião e gere a tua equipa.
+              {c.compCardSub}
             </p>
           </div>
 
@@ -892,10 +892,10 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               </div>
               <div>
                 <span className="text-xs font-bold block text-white">
-                  Falar no WhatsApp com o Gestor
+                  {c.whatsappSupportTitle}
                 </span>
                 <span className="text-[11px] text-emerald-200 block">
-                  Dúvidas, parcerias e apoio direto aos membros
+                  {c.whatsappSupportSub}
                 </span>
               </div>
             </div>
@@ -911,21 +911,21 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
             ))}
           </div>
           <p className="text-xs text-white/80 max-w-xs mx-auto">
-            Rede equestre verificada em Portugal e Espanha — apenas profissionais, cavaleiros e transportadores reais validados pela EquiFlow.
+            {c.communityFooterNote}
           </p>
         </div>
 
         {/* Footer */}
         <div className="pt-6 pb-4 text-center text-xs text-white/50 border-t border-white/10 space-y-3">
           <p className="font-semibold text-white/70">EquiFlow © 2026</p>
-          <p className="text-[11px]">Plataforma Equestre Portugal &amp; Espanha</p>
+          <p className="text-[11px]">{c.platformSub}</p>
           <div className="flex flex-wrap items-center justify-center gap-2 text-[11px]">
             <button
               type="button"
               onClick={() => onOpenLegal?.('privacy')}
               className="text-white/75 hover:text-white underline cursor-pointer"
             >
-              Política de Privacidade (RGPD)
+              {c.privacyLink}
             </button>
             <span className="text-white/30">•</span>
             <button
@@ -933,7 +933,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               onClick={() => onOpenLegal?.('terms')}
               className="text-white/75 hover:text-white underline cursor-pointer"
             >
-              Termos
+              {c.termsLink}
             </button>
             <span className="text-white/30">•</span>
             <a
@@ -943,12 +943,12 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold transition-colors"
             >
               <span aria-hidden="true">📕</span>
-              <span>Livro de Reclamações Eletrónico</span>
+              <span>{c.complaintsBook}</span>
             </a>
           </div>
           <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 text-white/80 max-w-sm mx-auto">
             <span className="text-[11px] block font-semibold text-amber-300 mb-1">
-              Link para colocares na Bio do Instagram:
+              {c.bioLinkLabel}
             </span>
             <code className="text-white font-mono text-[11px] select-all bg-white/10 px-2 py-1 rounded block">
               https://equiflow-pt.vercel.app?view=instagram

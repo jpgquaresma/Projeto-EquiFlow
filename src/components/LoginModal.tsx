@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import {
   X,
 } from 'lucide-react';
-import type { UserSession, RegisteredUser } from '../types/equiflow';
+import type { UserSession, RegisteredUser, AppLanguage } from '../types/equiflow';
 import { hashPassword, verifyPassword } from '../utils/passwordHash';
 import { loginUserViaCloud } from '../services/cloudRegistrations';
+import { LOGIN_COPY } from '../i18n/pageCopy';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -12,6 +13,7 @@ interface LoginModalProps {
   onLogin: (session: UserSession) => void;
   onOpenRegister: () => void;
   registeredUsers?: RegisteredUser[];
+  lang?: AppLanguage;
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({
@@ -20,7 +22,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   onLogin,
   onOpenRegister,
   registeredUsers = [],
+  lang = 'pt',
 }) => {
+  const c = LOGIN_COPY[lang] || LOGIN_COPY.pt;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -141,10 +145,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             />
             <div>
               <h3 className="font-display font-semibold text-lg text-[#1e2420]">
-                Iniciar Sessão
+                {c.title}
               </h3>
               <p className="text-xs text-[#5c645e]">
-                Acede à tua área correspondente ao teu perfil.
+                {c.subtitle}
               </p>
             </div>
           </div>
@@ -168,21 +172,21 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         <form onSubmit={handleCustomLogin} className="space-y-3 pt-2">
           <div>
             <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-              Email *
+              {c.emailLabel}
             </label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="teu.email@exemplo.pt"
+              placeholder={c.emailPh}
               className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-              Palavra-passe *
+              {c.passLabel}
             </label>
             <input
               type="password"
@@ -199,12 +203,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             disabled={isLoading}
             className="w-full py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors cursor-pointer"
           >
-            {isLoading ? 'A validar credenciais...' : 'Entrar na Conta'}
+            {isLoading ? c.submitting : c.submit}
           </button>
         </form>
 
         <div className="text-center pt-2 text-xs text-[#5c645e]">
-          Ainda não tens perfil?{' '}
+          {c.noAccount}{' '}
           <button
             type="button"
             onClick={() => {
@@ -213,7 +217,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             }}
             className="font-semibold text-[#1c3a2d] hover:underline cursor-pointer"
           >
-            Fazer Novo Cadastro aqui
+            {c.registerLink}
           </button>
         </div>
       </div>

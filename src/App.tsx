@@ -45,6 +45,7 @@ import type {
 } from './types/equiflow';
 import { Navbar, type ActiveTab } from './components/Navbar';
 import { TRANSLATIONS } from './i18n/translations';
+import { FOOTER_COPY } from './i18n/pageCopy';
 import { ProfessionalCard } from './components/ProfessionalCard';
 import { MapExplorer } from './components/MapExplorer';
 import { ProfileAndBookingModal } from './components/ProfileAndBookingModal';
@@ -244,7 +245,23 @@ function registeredUserToProfessional(u: RegisteredUser): Professional | null {
 }
 
 export function App() {
-  const [lang, setLang] = useState<AppLanguage>('pt');
+  const [lang, setLangState] = useState<AppLanguage>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equiflow_lang');
+      if (saved === 'pt' || saved === 'es' || saved === 'en') return saved;
+    }
+    return 'pt';
+  });
+  const setLang = (next: AppLanguage) => {
+    setLangState(next);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('equiflow_lang', next);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
   const t = TRANSLATIONS[lang];
   const [userSession, setUserSession] = useState<UserSession>(() => {
     if (typeof window !== 'undefined') {
@@ -2493,6 +2510,7 @@ export function App() {
         {/* If user is an unauthenticated guest / visitor, display the Access Gate (except on Admin, Instagram Bio or Project Landing view) */}
         {userSession.role === 'visitante' && activeTab !== 'admin' && activeTab !== 'instagram' && activeTab !== 'landing' ? (
           <AccessGateView
+            lang={lang}
             onOpenRegister={() => setShowRegisterModal(true)}
             onOpenLogin={() => setShowLoginModal(true)}
             pendingUser={pendingUser}
@@ -3228,6 +3246,7 @@ export function App() {
         isOpen={showLoginModal}
         onClose={() => setShowLoginModal(false)}
         onLogin={handleLogin}
+        lang={lang}
         onOpenRegister={() => {
           setShowLoginModal(false);
           setShowRegisterModal(true);
@@ -3314,83 +3333,89 @@ export function App() {
       )}
 
       {/* Aviso Transparente de Armazenamento Essencial / Cookies (Diretiva ePrivacy UE) */}
-      {!cookieNoticeDismissed && activeTab !== 'admin' && (
-        <div className="fixed bottom-16 md:bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-40 bg-[#1c3a2d] text-[#f9f7f2] rounded-2xl shadow-2xl border border-white/15 p-3.5 text-xs animate-fade-in">
-          <p className="leading-relaxed text-white/90">
-            🔒 A <strong>EquiFlow</strong> utiliza apenas armazenamento local essencial para manter a tua sessão (sem cookies de publicidade ou tracking). Os dados são alojados na <strong>União Europeia (RGPD)</strong>.
-          </p>
-          <div className="mt-2.5 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setLegalModalTab('privacy')}
-              className="text-[11px] text-amber-300 hover:underline font-semibold cursor-pointer"
-            >
-              Política de Privacidade &amp; Cookies
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCookieNoticeDismissed(true);
-                try {
-                  localStorage.setItem('equiflow_cookie_notice_ack', '1');
-                } catch {
-                  // ignore
-                }
-              }}
-              className="px-3 py-1 rounded-lg bg-white text-[#1c3a2d] font-bold text-[11px] hover:bg-[#f1ede4] transition-colors cursor-pointer"
-            >
-              Compreendi
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Footer (Hidden on Admin & Instagram Bio) */}
-      {activeTab !== 'admin' && activeTab !== 'instagram' && (
-        <footer className="border-t border-[#e5dfd3] bg-white/60 py-6 mt-12 pb-24 md:pb-6">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5c645e]">
-            <span>
-              <strong className="text-[#1e2420]">EquiFlow</strong> — Portugal &amp; Espanha • Dados alojados na União Europeia (RGPD)
-            </span>
-            <div className="flex flex-wrap items-center justify-center gap-3">
+      {!cookieNoticeDismissed && activeTab !== 'admin' && (() => {
+        const fc = FOOTER_COPY[lang] || FOOTER_COPY.pt;
+        return (
+          <div className="fixed bottom-16 md:bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-40 bg-[#1c3a2d] text-[#f9f7f2] rounded-2xl shadow-2xl border border-white/15 p-3.5 text-xs animate-fade-in">
+            <p className="leading-relaxed text-white/90">
+              {fc.cookieBarPrefix}<strong>EquiFlow</strong>{fc.cookieBarMid}<strong>{fc.cookieBarEnd}</strong>.
+            </p>
+            <div className="mt-2.5 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setLegalModalTab('privacy')}
-                className="hover:text-[#1c3a2d] hover:underline font-medium cursor-pointer"
+                className="text-[11px] text-amber-300 hover:underline font-semibold cursor-pointer"
               >
-                Política de Privacidade (RGPD)
+                {fc.cookieBarLink}
               </button>
-              <span className="text-[#d6cfc2]">•</span>
               <button
                 type="button"
-                onClick={() => setLegalModalTab('terms')}
-                className="hover:text-[#1c3a2d] hover:underline font-medium cursor-pointer"
+                onClick={() => {
+                  setCookieNoticeDismissed(true);
+                  try {
+                    localStorage.setItem('equiflow_cookie_notice_ack', '1');
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="px-3 py-1 rounded-lg bg-white text-[#1c3a2d] font-bold text-[11px] hover:bg-[#f1ede4] transition-colors cursor-pointer"
               >
-                Termos e Condições
+                {fc.cookieBarOk}
               </button>
-              <span className="text-[#d6cfc2]">•</span>
-              <button
-                type="button"
-                onClick={() => setLegalModalTab('cookies')}
-                className="hover:text-[#1c3a2d] hover:underline font-medium cursor-pointer"
-              >
-                Cookies
-              </button>
-              <span className="text-[#d6cfc2]">•</span>
-              <a
-                href="https://www.livroreclamacoes.pt/Inicio/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#d6cfc2] hover:border-[#1c3a2d] text-[#1e2420] hover:text-[#1c3a2d] font-bold text-[11px] shadow-xs transition-colors"
-                title="Aceder ao Livro de Reclamações Eletrónico Oficial (Portugal)"
-              >
-                <span aria-hidden="true">📕</span>
-                <span>Livro de Reclamações Eletrónico</span>
-              </a>
             </div>
           </div>
-        </footer>
-      )}
+        );
+      })()}
+
+      {/* Footer (Hidden on Admin & Instagram Bio) */}
+      {activeTab !== 'admin' && activeTab !== 'instagram' && (() => {
+        const fc = FOOTER_COPY[lang] || FOOTER_COPY.pt;
+        return (
+          <footer className="border-t border-[#e5dfd3] bg-white/60 py-6 mt-12 pb-24 md:pb-6">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5c645e]">
+              <span>
+                <strong className="text-[#1e2420]">EquiFlow</strong> — {fc.brandLine}
+              </span>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setLegalModalTab('privacy')}
+                  className="hover:text-[#1c3a2d] hover:underline font-medium cursor-pointer"
+                >
+                  {fc.privacy}
+                </button>
+                <span className="text-[#d6cfc2]">•</span>
+                <button
+                  type="button"
+                  onClick={() => setLegalModalTab('terms')}
+                  className="hover:text-[#1c3a2d] hover:underline font-medium cursor-pointer"
+                >
+                  {fc.terms}
+                </button>
+                <span className="text-[#d6cfc2]">•</span>
+                <button
+                  type="button"
+                  onClick={() => setLegalModalTab('cookies')}
+                  className="hover:text-[#1c3a2d] hover:underline font-medium cursor-pointer"
+                >
+                  {fc.cookies}
+                </button>
+                <span className="text-[#d6cfc2]">•</span>
+                <a
+                  href="https://www.livroreclamacoes.pt/Inicio/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#d6cfc2] hover:border-[#1c3a2d] text-[#1e2420] hover:text-[#1c3a2d] font-bold text-[11px] shadow-xs transition-colors"
+                  title="Aceder ao Livro de Reclamações Eletrónico Oficial (Portugal)"
+                >
+                  <span aria-hidden="true">📕</span>
+                  <span>{fc.complaints}</span>
+                </a>
+              </div>
+            </div>
+          </footer>
+        );
+      })()}
     </div>
   );
 }

@@ -11,13 +11,15 @@ import {
   ArrowRight,
   RefreshCw,
 } from 'lucide-react';
-import type { RegisteredUser } from '../types/equiflow';
+import type { AppLanguage, RegisteredUser } from '../types/equiflow';
+import { ACCESS_GATE_COPY } from '../i18n/pageCopy';
 
 interface AccessGateViewProps {
   onOpenRegister: () => void;
   onOpenLogin: () => void;
   pendingUser?: RegisteredUser | null;
   onCheckPendingStatus?: () => void | Promise<void>;
+  lang?: AppLanguage;
 }
 
 export const AccessGateView: React.FC<AccessGateViewProps> = ({
@@ -25,7 +27,9 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
   onOpenLogin,
   pendingUser,
   onCheckPendingStatus,
+  lang = 'pt',
 }) => {
+  const c = ACCESS_GATE_COPY[lang] || ACCESS_GATE_COPY.pt;
   const [isChecking, setIsChecking] = useState(false);
 
   const handleCheckClick = async () => {
@@ -49,21 +53,22 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
               </div>
               <div>
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold uppercase tracking-wider mb-1">
-                  <span>⏳ Cadastro Sob Análise</span>
+                  <span>{c.pendingBadge}</span>
                 </div>
                 <h3 className="font-display text-xl font-bold text-[#142a20]">
-                  Olá, {pendingUser.name}! O teu pedido foi recebido.
+                  {c.pendingTitle(pendingUser.name)}
                 </h3>
                 <p className="text-sm text-[#4a554f] mt-1 max-w-xl leading-relaxed">
-                  Por motivos de segurança e integridade do setor equestre em Portugal e Espanha, 
-                  <strong> todos os novos membros são validados pelo Gestor da Plataforma</strong> antes de terem acesso total.
+                  {c.pendingBodyPrefix}
+                  <strong>{c.pendingBodyBold}</strong>
+                  {c.pendingBodySuffix}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[#5c645e]">
                   <span className="font-medium">📧 {pendingUser.email}</span>
                   <span>•</span>
                   <span className="font-medium">📍 {pendingUser.region}</span>
                   <span>•</span>
-                  <span className="font-semibold text-amber-800">Função: {pendingUser.role}</span>
+                  <span className="font-semibold text-amber-800">{c.roleLabel}: {pendingUser.role}</span>
                 </div>
               </div>
             </div>
@@ -76,7 +81,7 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer whitespace-nowrap self-start sm:self-center"
               >
                 <RefreshCw className={`w-4 h-4 ${isChecking ? 'animate-spin' : ''}`} />
-                <span>{isChecking ? 'A verificar...' : 'Verificar Aprovação'}</span>
+                <span>{isChecking ? c.checkingBtn : c.checkApprovalBtn}</span>
               </button>
             )}
           </div>
@@ -94,7 +99,7 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
           <div className="relative z-10 max-w-2xl mx-auto space-y-4">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-emerald-300 text-xs font-bold uppercase tracking-wider border border-white/15 shadow-xs">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Acesso Reservado • Comunidade Equestre Verificada</span>
+              <span>{c.reservedBadge}</span>
             </div>
 
             <div className="pt-2">
@@ -110,12 +115,12 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
             </h1>
 
             <p className="text-white/85 text-sm sm:text-base leading-relaxed">
-              A plataforma oficial de contratação e gestão para <strong>Cavaleiros, Grooms, Ferradores, Veterinários e Transporte</strong> em Portugal & Espanha.
+              {c.heroPrefix}<strong>{c.heroBold}</strong>{c.heroSuffix}
             </p>
 
             <div className="p-3 bg-white/10 rounded-2xl border border-white/15 text-xs text-white/90 max-w-lg mx-auto flex items-center justify-center gap-2">
               <Lock className="w-4 h-4 text-[#d4af37] shrink-0" />
-              <span>Para proteger os dados, contactos e valores da comunidade, o acesso ao catálogo exige cadastro prévio.</span>
+              <span>{c.lockNote}</span>
             </div>
           </div>
         </div>
@@ -132,19 +137,19 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-display font-black text-sm text-[#142a20]">
-                      Oferta Fundadores: 1 Mês VIP 100% Grátis!
+                      {c.foundersTitle}
                     </span>
                     <span className="text-[9px] bg-amber-500 text-black font-extrabold px-1.5 py-0.2 rounded uppercase">
-                      Vagas Limitadas
+                      {c.foundersTag}
                     </span>
                   </div>
                   <p className="text-xs text-[#5c645e] mt-0.5">
-                    Para os 1ºs 10 Cavaleiros, 10 Grooms, 5 Ferradores e 5 Veterinários inscritos.
+                    {c.foundersSub}
                   </p>
                 </div>
               </div>
               <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-300 shrink-0">
-                ⚡ Prioridade no Lançamento
+                {c.foundersPriority}
               </span>
             </div>
 
@@ -160,13 +165,13 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
                 </div>
                 <div>
                   <div className="font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
-                    <span>Fazer Cadastro / Criar Conta</span>
+                    <span>{c.registerBtnTitle}</span>
                     <span className="text-[10px] bg-[#b98b48] text-white px-2 py-0.5 rounded-full font-extrabold uppercase">
-                      Gratuito
+                      {c.freeTag}
                     </span>
                   </div>
                   <p className="text-xs text-white/75 mt-0.5">
-                    Registo para Cavaleiros, Tratadores, Veterinários, Ferradores e Coudelarias
+                    {c.registerBtnSub}
                   </p>
                 </div>
               </div>
@@ -185,10 +190,10 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
                 </div>
                 <div>
                   <div className="font-display font-bold text-sm sm:text-base text-[#1e2420]">
-                    Já tenho conta / Iniciar Sessão
+                    {c.loginBtnTitle}
                   </div>
                   <p className="text-xs text-[#5c645e]">
-                    Entra com o teu email e palavra-passe para acederes à plataforma
+                    {c.loginBtnSub}
                   </p>
                 </div>
               </div>
@@ -200,7 +205,7 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
         {/* Value Proposition Highlights */}
         <div className="border-t border-[#e5dfd3] bg-white p-6 sm:p-8">
           <h2 className="text-center font-display font-bold text-sm uppercase tracking-wider text-[#5c645e] mb-6">
-            Porquê fazer parte da EquiFlow?
+            {c.whyTitle}
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-center sm:text-left">
@@ -208,9 +213,9 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
               <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto sm:mx-0">
                 <ShieldCheck className="w-4 h-4" />
               </div>
-              <h3 className="font-bold text-xs text-[#1e2420]">100% Verificado</h3>
+              <h3 className="font-bold text-xs text-[#1e2420]">{c.card1Title}</h3>
               <p className="text-[11px] text-[#5c645e] leading-relaxed">
-                Cartão de Cidadão, referências e seguro validados pela administração.
+                {c.card1Desc}
               </p>
             </div>
 
@@ -218,9 +223,9 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
               <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center mx-auto sm:mx-0">
                 <Sparkles className="w-4 h-4" />
               </div>
-              <h3 className="font-bold text-xs text-[#1e2420]">Profissionais de Elite</h3>
+              <h3 className="font-bold text-xs text-[#1e2420]">{c.card2Title}</h3>
               <p className="text-[11px] text-[#5c645e] leading-relaxed">
-                Grooms de concurso, ferradores a quente e ortopédicos, veterinários 24h.
+                {c.card2Desc}
               </p>
             </div>
 
@@ -228,9 +233,9 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
               <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center mx-auto sm:mx-0">
                 <Truck className="w-4 h-4" />
               </div>
-              <h3 className="font-bold text-xs text-[#1e2420]">Transporte & DGAV</h3>
+              <h3 className="font-bold text-xs text-[#1e2420]">{c.card3Title}</h3>
               <p className="text-[11px] text-[#5c645e] leading-relaxed">
-                Partilha de vagas em camiões para Vilamoura, Golegã, Vejer e Madrid.
+                {c.card3Desc}
               </p>
             </div>
 
@@ -238,9 +243,9 @@ export const AccessGateView: React.FC<AccessGateViewProps> = ({
               <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-800 flex items-center justify-center mx-auto sm:mx-0">
                 <HeartHandshake className="w-4 h-4" />
               </div>
-              <h3 className="font-bold text-xs text-[#1e2420]">Pagamento Protegido</h3>
+              <h3 className="font-bold text-xs text-[#1e2420]">{c.card4Title}</h3>
               <p className="text-[11px] text-[#5c645e] leading-relaxed">
-                Sistema seguro com garantia de serviço executado antes da libertação.
+                {c.card4Desc}
               </p>
             </div>
           </div>
