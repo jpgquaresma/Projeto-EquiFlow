@@ -42,6 +42,9 @@ import {
 import type {
   Horse,
   CompetitionResult,
+  VaccineRecord,
+  MedicalRecord,
+  FarrierRecord,
   DailyLogEntry,
   TeamMember,
   CompetitionHubEvent,
@@ -181,6 +184,175 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
     const updatedHorse: Horse = {
       ...activeModalHorse,
       competitionHistory: (activeModalHorse.competitionHistory || []).filter((c) => c.id !== compId),
+    };
+    onUpdateHorse?.(updatedHorse);
+    setSelectedHorseForModal(updatedHorse);
+  };
+
+  // Editable Vet, Farrier, Vaccines, Treatments & Shoeings inside Horse Dossier
+  const [editingVet, setEditingVet] = useState(false);
+  const [vetNameInput, setVetNameInput] = useState('');
+  const [vetPhoneInput, setVetPhoneInput] = useState('');
+
+  const [editingFarrier, setEditingFarrier] = useState(false);
+  const [farrierNameInput, setFarrierNameInput] = useState('');
+  const [farrierPhoneInput, setFarrierPhoneInput] = useState('');
+
+  const [showAddVaccineForm, setShowAddVaccineForm] = useState(false);
+  const [vacName, setVacName] = useState('');
+  const [vacDate, setVacDate] = useState(new Date().toISOString().split('T')[0]);
+  const [vacNextDate, setVacNextDate] = useState('');
+  const [vacVet, setVacVet] = useState('');
+  const [vacStatus, setVacStatus] = useState<VaccineRecord['status']>('Válida');
+
+  const [showAddMedicalForm, setShowAddMedicalForm] = useState(false);
+  const [medDate, setMedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [medType, setMedType] = useState<MedicalRecord['type']>('Consulta');
+  const [medVet, setMedVet] = useState('');
+  const [medDiagnosis, setMedDiagnosis] = useState('');
+  const [medTreatment, setMedTreatment] = useState('');
+  const [medMedication, setMedMedication] = useState('');
+
+  const [showAddFarrierForm, setShowAddFarrierForm] = useState(false);
+  const [farDate, setFarDate] = useState(new Date().toISOString().split('T')[0]);
+  const [farNextDate, setFarNextDate] = useState('');
+  const [farNameRec, setFarNameRec] = useState('');
+  const [farShoeingType, setFarShoeingType] = useState('');
+  const [farHoofCondition, setFarHoofCondition] = useState('');
+  const [farNotes, setFarNotes] = useState('');
+
+  const flashDossierNotice = (msg: string) => {
+    setDossierShareNotice(msg);
+    setTimeout(() => setDossierShareNotice(null), 3200);
+  };
+
+  const handleSaveVetContact = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeModalHorse) return;
+    const updatedHorse: Horse = {
+      ...activeModalHorse,
+      vetName: vetNameInput.trim() || activeModalHorse.vetName,
+      vetPhone: vetPhoneInput.trim(),
+    };
+    onUpdateHorse?.(updatedHorse);
+    setSelectedHorseForModal(updatedHorse);
+    setEditingVet(false);
+    flashDossierNotice('Veterinário habitual atualizado e guardado na cloud!');
+  };
+
+  const handleSaveFarrierContact = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeModalHorse) return;
+    const updatedHorse: Horse = {
+      ...activeModalHorse,
+      farrierName: farrierNameInput.trim() || activeModalHorse.farrierName,
+      farrierPhone: farrierPhoneInput.trim(),
+    };
+    onUpdateHorse?.(updatedHorse);
+    setSelectedHorseForModal(updatedHorse);
+    setEditingFarrier(false);
+    flashDossierNotice('Ferrador habitual atualizado e guardado na cloud!');
+  };
+
+  const handleAddVaccine = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeModalHorse || !vacName.trim()) return;
+    const newVac: VaccineRecord = {
+      id: `vac-${Date.now()}`,
+      name: vacName.trim(),
+      dateAdministered: vacDate || new Date().toISOString().split('T')[0],
+      nextDueDate: vacNextDate || 'A definir',
+      veterinarian: vacVet.trim() || activeModalHorse.vetName || 'Veterinário',
+      status: vacStatus,
+    };
+    const updatedHorse: Horse = {
+      ...activeModalHorse,
+      vaccines: [newVac, ...(activeModalHorse.vaccines || [])],
+    };
+    onUpdateHorse?.(updatedHorse);
+    setSelectedHorseForModal(updatedHorse);
+    setVacName('');
+    setVacNextDate('');
+    setShowAddVaccineForm(false);
+    flashDossierNotice(`Vacina "${newVac.name}" registada na ficha de ${activeModalHorse.name}!`);
+  };
+
+  const handleRemoveVaccine = (vacId: string) => {
+    if (!activeModalHorse) return;
+    const updatedHorse: Horse = {
+      ...activeModalHorse,
+      vaccines: (activeModalHorse.vaccines || []).filter((v) => v.id !== vacId),
+    };
+    onUpdateHorse?.(updatedHorse);
+    setSelectedHorseForModal(updatedHorse);
+  };
+
+  const handleAddMedicalRecord = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeModalHorse || !medDiagnosis.trim() || !medTreatment.trim()) return;
+    const newMed: MedicalRecord = {
+      id: `med-${Date.now()}`,
+      date: medDate || new Date().toISOString().split('T')[0],
+      type: medType,
+      veterinarian: medVet.trim() || activeModalHorse.vetName || 'Veterinário',
+      diagnosis: medDiagnosis.trim(),
+      treatment: medTreatment.trim(),
+      currentMedication: medMedication.trim() || undefined,
+    };
+    const updatedHorse: Horse = {
+      ...activeModalHorse,
+      medicalHistory: [newMed, ...(activeModalHorse.medicalHistory || [])],
+    };
+    onUpdateHorse?.(updatedHorse);
+    setSelectedHorseForModal(updatedHorse);
+    setMedDiagnosis('');
+    setMedTreatment('');
+    setMedMedication('');
+    setShowAddMedicalForm(false);
+    flashDossierNotice(`Tratamento (${newMed.type}) guardado na ficha de ${activeModalHorse.name}!`);
+  };
+
+  const handleRemoveMedicalRecord = (medId: string) => {
+    if (!activeModalHorse) return;
+    const updatedHorse: Horse = {
+      ...activeModalHorse,
+      medicalHistory: (activeModalHorse.medicalHistory || []).filter((m) => m.id !== medId),
+    };
+    onUpdateHorse?.(updatedHorse);
+    setSelectedHorseForModal(updatedHorse);
+  };
+
+  const handleAddFarrierRecord = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeModalHorse || !farShoeingType.trim()) return;
+    const newFar: FarrierRecord = {
+      id: `far-${Date.now()}`,
+      date: farDate || new Date().toISOString().split('T')[0],
+      nextDate: farNextDate || 'Daqui a 6 semanas',
+      farrierName: farNameRec.trim() || activeModalHorse.farrierName || 'Ferrador',
+      shoeingType: farShoeingType.trim(),
+      hoofCondition: farHoofCondition.trim() || 'Boa',
+      notes: farNotes.trim() || undefined,
+    };
+    const updatedHorse: Horse = {
+      ...activeModalHorse,
+      farrierHistory: [newFar, ...(activeModalHorse.farrierHistory || [])],
+    };
+    onUpdateHorse?.(updatedHorse);
+    setSelectedHorseForModal(updatedHorse);
+    setFarShoeingType('');
+    setFarHoofCondition('');
+    setFarNotes('');
+    setFarNextDate('');
+    setShowAddFarrierForm(false);
+    flashDossierNotice(`Registo de ferragem guardado na ficha de ${activeModalHorse.name}!`);
+  };
+
+  const handleRemoveFarrierRecord = (farId: string) => {
+    if (!activeModalHorse) return;
+    const updatedHorse: Horse = {
+      ...activeModalHorse,
+      farrierHistory: (activeModalHorse.farrierHistory || []).filter((f) => f.id !== farId),
     };
     onUpdateHorse?.(updatedHorse);
     setSelectedHorseForModal(updatedHorse);
@@ -2836,101 +3008,522 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               )}
 
               {/* 2. VETERINÁRIA & SAÚDE */}
-              {activeHorseDossierTab === 'saude' && (
+              {activeHorseDossierTab === 'saude' && activeModalHorse && (
                 <div className="space-y-6">
-                  {/* Vet contact */}
-                  <div className="bg-[#f9f7f2] p-4 rounded-xl border border-[#e5dfd3] flex items-center justify-between">
-                    <div>
-                      <span className="text-[#5c645e] block">Veterinário Habitual:</span>
-                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.vetName}</span>
+                  {dossierShareNotice && (
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>{dossierShareNotice}</span>
                     </div>
-                    <a
-                      href={`tel:${selectedHorseForModal.vetPhone}`}
-                      className="px-3 py-1.5 bg-[#1c3a2d] text-white rounded-lg font-semibold flex items-center gap-1.5"
-                    >
-                      <Phone className="w-3.5 h-3.5" />
-                      <span>{selectedHorseForModal.vetPhone}</span>
-                    </a>
+                  )}
+
+                  {/* Vet contact (Editable) */}
+                  <div className="bg-[#f9f7f2] p-4 rounded-xl border border-[#e5dfd3] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[#5c645e] block">Veterinário Habitual:</span>
+                        <span className="font-semibold text-[#1e2420] text-sm">
+                          {activeModalHorse.vetName || 'Não definido'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {activeModalHorse.vetPhone && (
+                          <a
+                            href={`tel:${activeModalHorse.vetPhone}`}
+                            className="px-3 py-1.5 bg-[#1c3a2d] text-white rounded-lg font-semibold flex items-center gap-1.5"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span>{activeModalHorse.vetPhone}</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVetNameInput(activeModalHorse.vetName || '');
+                            setVetPhoneInput(activeModalHorse.vetPhone || '');
+                            setEditingVet((prev) => !prev);
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[#d8d2c5] hover:border-[#1c3a2d] text-[#1e2420] font-semibold cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 text-[#1c3a2d]" />
+                          <span>{editingVet ? 'Cancelar' : 'Alterar Veterinário'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {editingVet && (
+                      <form onSubmit={handleSaveVetContact} className="pt-2 border-t border-[#e5dfd3] grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          required
+                          value={vetNameInput}
+                          onChange={(e) => setVetNameInput(e.target.value)}
+                          placeholder="Nome do Veterinário / Clínica"
+                          className="px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                        />
+                        <input
+                          type="tel"
+                          value={vetPhoneInput}
+                          onChange={(e) => setVetPhoneInput(e.target.value)}
+                          placeholder="Telemóvel (+351 ...)"
+                          className="px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                        />
+                        <button
+                          type="submit"
+                          className="px-3 py-2 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold text-xs cursor-pointer"
+                        >
+                          Guardar Veterinário
+                        </button>
+                      </form>
+                    )}
                   </div>
 
                   {/* Vaccines */}
-                  <div>
-                    <h4 className="font-display font-semibold text-sm text-[#1e2420] mb-2">
-                      💉 Registo de Vacinas
-                    </h4>
-                    <div className="space-y-2">
-                      {selectedHorseForModal.vaccines.map((v) => (
-                        <div key={v.id} className="p-3 rounded-xl border border-[#e5dfd3] bg-white flex items-center justify-between">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-display font-semibold text-sm text-[#1e2420]">
+                        💉 Registo de Vacinas ({activeModalHorse.vaccines?.length || 0})
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVacVet(activeModalHorse.vetName || '');
+                          setShowAddVaccineForm((prev) => !prev);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{showAddVaccineForm ? 'Fechar' : 'Adicionar Vacina'}</span>
+                      </button>
+                    </div>
+
+                    {showAddVaccineForm && (
+                      <form onSubmit={handleAddVaccine} className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
-                            <span className="font-semibold text-[#1e2420] block">{v.name}</span>
-                            <span className="text-[#5c645e] text-[11px]">
-                              Administrada: {v.dateAdministered} • Veterinário: {v.veterinarian}
-                            </span>
+                            <label className="block text-[11px] font-bold mb-1">Nome da Vacina *</label>
+                            <input
+                              type="text"
+                              required
+                              value={vacName}
+                              onChange={(e) => setVacName(e.target.value)}
+                              placeholder="Ex: Gripe Equina + Tétano / Rinopneumonia"
+                              className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                            />
                           </div>
-                          <div className="text-right">
-                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                              v.status === 'Válida' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                            }`}>
-                              Próxima: {v.nextDueDate} ({v.status})
-                            </span>
+                          <div>
+                            <label className="block text-[11px] font-bold mb-1">Veterinário</label>
+                            <input
+                              type="text"
+                              value={vacVet}
+                              onChange={(e) => setVacVet(e.target.value)}
+                              placeholder="Nome do veterinário"
+                              className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold mb-1">Data Administrada *</label>
+                            <input
+                              type="date"
+                              required
+                              value={vacDate}
+                              onChange={(e) => setVacDate(e.target.value)}
+                              className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold mb-1">Próxima Dose</label>
+                            <input
+                              type="date"
+                              value={vacNextDate}
+                              onChange={(e) => setVacNextDate(e.target.value)}
+                              className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                            />
                           </div>
                         </div>
-                      ))}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <select
+                            value={vacStatus}
+                            onChange={(e) => setVacStatus(e.target.value as VaccineRecord['status'])}
+                            className="px-3 py-1.5 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                          >
+                            <option value="Válida">Válida</option>
+                            <option value="A expirar">A expirar</option>
+                            <option value="Expirada">Expirada</option>
+                          </select>
+                          <button
+                            type="submit"
+                            className="px-4 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold text-xs cursor-pointer"
+                          >
+                            Guardar Vacina
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    <div className="space-y-2">
+                      {(!activeModalHorse.vaccines || activeModalHorse.vaccines.length === 0) ? (
+                        <p className="text-[11px] text-[#5c645e] italic">Sem vacinas registadas.</p>
+                      ) : (
+                        activeModalHorse.vaccines.map((v) => (
+                          <div key={v.id} className="p-3 rounded-xl border border-[#e5dfd3] bg-white flex items-center justify-between gap-2">
+                            <div>
+                              <span className="font-semibold text-[#1e2420] block">{v.name}</span>
+                              <span className="text-[#5c645e] text-[11px]">
+                                Administrada: {v.dateAdministered} • Veterinário: {v.veterinarian}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                v.status === 'Válida' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                              }`}>
+                                Próxima: {v.nextDueDate} ({v.status})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveVaccine(v.id)}
+                                className="p-1 rounded-lg text-[#5c645e] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                title="Remover vacina"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
 
-                  {/* Medical History */}
-                  <div>
-                    <h4 className="font-display font-semibold text-sm text-[#1e2420] mb-2">
-                      🩺 Histórico Clínico & Exames
-                    </h4>
-                    <div className="space-y-2">
-                      {selectedHorseForModal.medicalHistory.map((m) => (
-                        <div key={m.id} className="p-3 rounded-xl border border-[#e5dfd3] bg-white space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-[#1c3a2d]">{m.type} — {m.date}</span>
-                            <span className="text-[#5c645e]">{m.veterinarian}</span>
+                  {/* Medical History & Treatments */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-display font-semibold text-sm text-[#1e2420]">
+                        🩺 Tratamentos, Exames &amp; Histórico Clínico ({activeModalHorse.medicalHistory?.length || 0})
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMedVet(activeModalHorse.vetName || '');
+                          setShowAddMedicalForm((prev) => !prev);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{showAddMedicalForm ? 'Fechar' : 'Adicionar Tratamento'}</span>
+                      </button>
+                    </div>
+
+                    {showAddMedicalForm && (
+                      <form onSubmit={handleAddMedicalRecord} className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-bold mb-1">Data *</label>
+                            <input
+                              type="date"
+                              required
+                              value={medDate}
+                              onChange={(e) => setMedDate(e.target.value)}
+                              className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                            />
                           </div>
-                          <p className="text-[#1e2420]"><strong>Diagnóstico:</strong> {m.diagnosis}</p>
-                          <p className="text-[#5c645e]"><strong>Tratamento:</strong> {m.treatment}</p>
+                          <div>
+                            <label className="block text-[11px] font-bold mb-1">Tipo *</label>
+                            <select
+                              value={medType}
+                              onChange={(e) => setMedType(e.target.value as MedicalRecord['type'])}
+                              className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                            >
+                              <option value="Consulta">Consulta</option>
+                              <option value="Desparasitação">Desparasitação</option>
+                              <option value="Exame / Raio-X">Exame / Raio-X</option>
+                              <option value="Lesão">Lesão / Infiltração</option>
+                              <option value="Cirurgia">Cirurgia</option>
+                              <option value="Outro">Outro Tratamento (Fisioterapia, Osteopatia, Dentista...)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold mb-1">Veterinário / Especialista</label>
+                            <input
+                              type="text"
+                              value={medVet}
+                              onChange={(e) => setMedVet(e.target.value)}
+                              placeholder="Nome do vet ou terapeuta"
+                              className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                            />
+                          </div>
                         </div>
-                      ))}
+                        <div>
+                          <label className="block text-[11px] font-bold mb-1">Diagnóstico / Motivo *</label>
+                          <input
+                            type="text"
+                            required
+                            value={medDiagnosis}
+                            onChange={(e) => setMedDiagnosis(e.target.value)}
+                            placeholder="Ex: Revisão dentária / Desparasitação / Tendinite membro anterior"
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold mb-1">Tratamento Feito *</label>
+                          <textarea
+                            rows={2}
+                            required
+                            value={medTreatment}
+                            onChange={(e) => setMedTreatment(e.target.value)}
+                            placeholder="Descreve o tratamento efetuado, ondas de choque, infiltração, osteopatia, repouso..."
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs resize-none"
+                          />
+                        </div>
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                          <input
+                            type="text"
+                            value={medMedication}
+                            onChange={(e) => setMedMedication(e.target.value)}
+                            placeholder="Medicação / dosagem (opcional)"
+                            className="flex-1 px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                          />
+                          <button
+                            type="submit"
+                            className="px-4 py-2 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold text-xs cursor-pointer shrink-0"
+                          >
+                            Guardar Tratamento
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    <div className="space-y-2">
+                      {(!activeModalHorse.medicalHistory || activeModalHorse.medicalHistory.length === 0) ? (
+                        <p className="text-[11px] text-[#5c645e] italic">
+                          Sem tratamentos registados ainda. Carrega em &quot;Adicionar Tratamento&quot; para guardar todo o histórico.
+                        </p>
+                      ) : (
+                        activeModalHorse.medicalHistory.map((m) => (
+                          <div key={m.id} className="p-3 rounded-xl border border-[#e5dfd3] bg-white space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[#1c3a2d]">{m.type} — {m.date}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-[#5c645e]">{m.veterinarian}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveMedicalRecord(m.id)}
+                                  className="p-1 rounded-lg text-[#5c645e] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                  title="Remover tratamento"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            <p className="text-[#1e2420]"><strong>Diagnóstico / Motivo:</strong> {m.diagnosis}</p>
+                            <p className="text-[#5c645e]"><strong>Tratamento feito:</strong> {m.treatment}</p>
+                            {m.currentMedication && (
+                              <p className="text-amber-800 bg-amber-50 px-2 py-1 rounded-lg text-[11px]">
+                                💊 <strong>Medicação:</strong> {m.currentMedication}
+                              </p>
+                            )}
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
                 </div>
               )}
 
               {/* 3. FERRADOR */}
-              {activeHorseDossierTab === 'ferrador' && (
+              {activeHorseDossierTab === 'ferrador' && activeModalHorse && (
                 <div className="space-y-4">
-                  <div className="bg-[#f9f7f2] p-4 rounded-xl border border-[#e5dfd3] flex items-center justify-between">
-                    <div>
-                      <span className="text-[#5c645e] block">Ferrador Responsável:</span>
-                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.farrierName}</span>
+                  {dossierShareNotice && (
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>{dossierShareNotice}</span>
                     </div>
-                    <a
-                      href={`tel:${selectedHorseForModal.farrierPhone}`}
-                      className="px-3 py-1.5 bg-[#1c3a2d] text-white rounded-lg font-semibold flex items-center gap-1.5"
-                    >
-                      <Phone className="w-3.5 h-3.5" />
-                      <span>{selectedHorseForModal.farrierPhone}</span>
-                    </a>
+                  )}
+
+                  {/* Farrier contact (Editable) */}
+                  <div className="bg-[#f9f7f2] p-4 rounded-xl border border-[#e5dfd3] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[#5c645e] block">Ferrador Responsável:</span>
+                        <span className="font-semibold text-[#1e2420] text-sm">
+                          {activeModalHorse.farrierName || 'Não definido'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {activeModalHorse.farrierPhone && (
+                          <a
+                            href={`tel:${activeModalHorse.farrierPhone}`}
+                            className="px-3 py-1.5 bg-[#1c3a2d] text-white rounded-lg font-semibold flex items-center gap-1.5"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span>{activeModalHorse.farrierPhone}</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFarrierNameInput(activeModalHorse.farrierName || '');
+                            setFarrierPhoneInput(activeModalHorse.farrierPhone || '');
+                            setEditingFarrier((prev) => !prev);
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[#d8d2c5] hover:border-[#1c3a2d] text-[#1e2420] font-semibold cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 text-[#1c3a2d]" />
+                          <span>{editingFarrier ? 'Cancelar' : 'Alterar Ferrador'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {editingFarrier && (
+                      <form onSubmit={handleSaveFarrierContact} className="pt-2 border-t border-[#e5dfd3] grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          required
+                          value={farrierNameInput}
+                          onChange={(e) => setFarrierNameInput(e.target.value)}
+                          placeholder="Nome do Ferrador"
+                          className="px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                        />
+                        <input
+                          type="tel"
+                          value={farrierPhoneInput}
+                          onChange={(e) => setFarrierPhoneInput(e.target.value)}
+                          placeholder="Telemóvel (+351 ...)"
+                          className="px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                        />
+                        <button
+                          type="submit"
+                          className="px-3 py-2 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold text-xs cursor-pointer"
+                        >
+                          Guardar Ferrador
+                        </button>
+                      </form>
+                    )}
                   </div>
 
-                  <div className="space-y-2">
-                    {selectedHorseForModal.farrierHistory.map((f) => (
-                      <div key={f.id} className="p-4 rounded-xl border border-[#e5dfd3] bg-white space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[#1e2420]">Última ferragem: {f.date}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-semibold">
-                            Próxima prevista: {f.nextDate}
-                          </span>
+                  {/* Farrier History & Shoeing Treatments */}
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-display font-semibold text-sm text-[#1e2420]">
+                      🔨 Histórico de Ferragens &amp; Cascos ({activeModalHorse.farrierHistory?.length || 0})
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFarNameRec(activeModalHorse.farrierName || '');
+                        setShowAddFarrierForm((prev) => !prev);
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{showAddFarrierForm ? 'Fechar' : 'Registar Ferragem'}</span>
+                    </button>
+                  </div>
+
+                  {showAddFarrierForm && (
+                    <form onSubmit={handleAddFarrierRecord} className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-bold mb-1">Data da Ferragem *</label>
+                          <input
+                            type="date"
+                            required
+                            value={farDate}
+                            onChange={(e) => setFarDate(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                          />
                         </div>
-                        <p className="text-[#1e2420]"><strong>Tipo de ferradura:</strong> {f.shoeingType}</p>
-                        <p className="text-[#5c645e]"><strong>Condição dos cascos:</strong> {f.hoofCondition}</p>
-                        {f.notes && <p className="text-amber-800 bg-amber-50 p-2 rounded-lg">⚠️ {f.notes}</p>}
+                        <div>
+                          <label className="block text-[11px] font-bold mb-1">Próxima Ferragem</label>
+                          <input
+                            type="date"
+                            value={farNextDate}
+                            onChange={(e) => setFarNextDate(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold mb-1">Ferrador</label>
+                          <input
+                            type="text"
+                            value={farNameRec}
+                            onChange={(e) => setFarNameRec(e.target.value)}
+                            placeholder="Nome do ferrador"
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                          />
+                        </div>
                       </div>
-                    ))}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-bold mb-1">Tipo de Ferradura / Trabalho *</label>
+                          <input
+                            type="text"
+                            required
+                            value={farShoeingType}
+                            onChange={(e) => setFarShoeingType(e.target.value)}
+                            placeholder="Ex: Ferragem a quente c/ palmilhas / Ortopédica / Aparagem"
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold mb-1">Condição dos Cascos</label>
+                          <input
+                            type="text"
+                            value={farHoofCondition}
+                            onChange={(e) => setFarHoofCondition(e.target.value)}
+                            placeholder="Ex: Cascos saudáveis / Secos / Fissura anterior direito"
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input
+                          type="text"
+                          value={farNotes}
+                          onChange={(e) => setFarNotes(e.target.value)}
+                          placeholder="Notas / recomendações (ex: aplicar óleo de cascos 3x/semana)"
+                          className="flex-1 px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                        />
+                        <button
+                          type="submit"
+                          className="px-4 py-2 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold text-xs cursor-pointer shrink-0"
+                        >
+                          Guardar Ferragem
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  <div className="space-y-2">
+                    {(!activeModalHorse.farrierHistory || activeModalHorse.farrierHistory.length === 0) ? (
+                      <p className="text-[11px] text-[#5c645e] italic">
+                        Sem ferragens registadas ainda. Carrega em &quot;Registar Ferragem&quot; acima.
+                      </p>
+                    ) : (
+                      activeModalHorse.farrierHistory.map((f) => (
+                        <div key={f.id} className="p-4 rounded-xl border border-[#e5dfd3] bg-white space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[#1e2420]">
+                              Ferragem: {f.date} • {f.farrierName}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-semibold">
+                                Próxima prevista: {f.nextDate}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveFarrierRecord(f.id)}
+                                className="p-1 rounded-lg text-[#5c645e] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                title="Remover ferragem"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-[#1e2420]"><strong>Tipo de ferradura:</strong> {f.shoeingType}</p>
+                          <p className="text-[#5c645e]"><strong>Condição dos cascos:</strong> {f.hoofCondition}</p>
+                          {f.notes && <p className="text-amber-800 bg-amber-50 p-2 rounded-lg">⚠️ {f.notes}</p>}
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
               )}

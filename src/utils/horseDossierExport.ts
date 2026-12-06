@@ -43,6 +43,26 @@ export function formatHorseShareText(horse: Horse): string {
     });
   }
 
+  if (horse.medicalHistory && horse.medicalHistory.length > 0) {
+    lines.push('', `🩺 *Tratamentos & Histórico Clínico (${horse.medicalHistory.length})*`);
+    horse.medicalHistory.forEach((m) => {
+      lines.push(
+        `• ${m.date} [${m.type}] ${m.diagnosis} — Tratamento: ${m.treatment}${
+          m.currentMedication ? ` | Medicação: ${m.currentMedication}` : ''
+        } (${m.veterinarian})`
+      );
+    });
+  }
+
+  if (horse.farrierHistory && horse.farrierHistory.length > 0) {
+    lines.push('', `🔨 *Ferragens (${horse.farrierHistory.length})*`);
+    horse.farrierHistory.forEach((f) => {
+      lines.push(
+        `• ${f.date}: ${f.shoeingType} | Cascos: ${f.hoofCondition} | Próxima: ${f.nextDate} (${f.farrierName})`
+      );
+    });
+  }
+
   lines.push('', `🏆 *Histórico de Concursos (${horse.competitionHistory?.length || 0})*`);
   if (!horse.competitionHistory || horse.competitionHistory.length === 0) {
     lines.push('• Sem concursos registados até ao momento.');
@@ -184,6 +204,25 @@ export function printHorseDossier(horse: Horse): boolean {
         </table>`
       : `<p class="muted">Sem ocorrências clínicas registadas.</p>`;
 
+  const farrierHtml =
+    horse.farrierHistory && horse.farrierHistory.length > 0
+      ? `<table>
+          <thead><tr><th>Data</th><th>Próxima</th><th>Ferrador</th><th>Tipo &amp; Cascos</th></tr></thead>
+          <tbody>
+            ${horse.farrierHistory
+              .map(
+                (f) => `<tr>
+                  <td>${escapeHtml(f.date)}</td>
+                  <td>${escapeHtml(f.nextDate)}</td>
+                  <td>${escapeHtml(f.farrierName)}</td>
+                  <td><strong>${escapeHtml(f.shoeingType)}</strong><div class="muted">${escapeHtml(f.hoofCondition)}${f.notes ? ` • ${escapeHtml(f.notes)}` : ''}</div></td>
+                </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>`
+      : `<p class="muted">Sem registos de ferragem.</p>`;
+
   const html = `<!doctype html>
 <html lang="pt">
 <head>
@@ -317,8 +356,11 @@ export function printHorseDossier(horse: Horse): boolean {
   <h2>4. Vacinação</h2>
   ${vaccinesHtml}
 
-  <h2>5. Histórico Veterinário</h2>
+  <h2>5. Tratamentos &amp; Histórico Veterinário</h2>
   ${medicalHtml}
+
+  <h2>6. Histórico de Ferragens</h2>
+  ${farrierHtml}
 
   <div class="footer">
     <span>EquiFlow — Plataforma Equestre Portugal &amp; Espanha (equiflow-pt.vercel.app)</span>
