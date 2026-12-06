@@ -946,14 +946,6 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               <span>{c.complaintsBook}</span>
             </a>
           </div>
-          <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 text-white/80 max-w-sm mx-auto">
-            <span className="text-[11px] block font-semibold text-amber-300 mb-1">
-              {c.bioLinkLabel}
-            </span>
-            <code className="text-white font-mono text-[11px] select-all bg-white/10 px-2 py-1 rounded block">
-              https://equiflow-pt.vercel.app?view=instagram
-            </code>
-          </div>
         </div>
 
       </div>

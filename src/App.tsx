@@ -3315,8 +3315,8 @@ export function App() {
         onClose={() => setLegalModalTab(null)}
       />
 
-      {/* Install App Banner (PWA / Mobile) */}
-      <InstallAppBanner />
+      {/* Install App Banner (PWA / Mobile — hidden on Instagram pre-launch registration page) */}
+      {activeTab !== 'instagram' && <InstallAppBanner />}
 
       {/* Mobile Native Bottom Navigation Bar (Hidden on Guest Gate, Admin & Instagram Bio) */}
       {userSession.role !== 'visitante' && activeTab !== 'admin' && activeTab !== 'instagram' && (
