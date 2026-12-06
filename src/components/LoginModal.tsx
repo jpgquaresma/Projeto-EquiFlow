@@ -82,6 +82,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           avatar: u.avatar,
           bio: u.bio,
           competencies: u.competencies,
+          profilePublished: u.profilePublished,
+          dailyRate: u.dailyRate,
+          rateUnit: u.rateUnit,
+          experienceYears: u.experienceYears,
+          headline: u.headline,
           isVip: u.isVip,
           accessStatus: 'aprovado',
         });

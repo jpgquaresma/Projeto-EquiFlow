@@ -21,6 +21,11 @@ const UPDATABLE_FIELDS = new Set([
   'avatar',
   'bio',
   'competencies',
+  'profilePublished',
+  'dailyRate',
+  'rateUnit',
+  'experienceYears',
+  'headline',
 ]);
 
 const SELF_PROFILE_FIELDS = new Set([
@@ -32,6 +37,11 @@ const SELF_PROFILE_FIELDS = new Set([
   'city',
   'region',
   'subTitle',
+  'profilePublished',
+  'dailyRate',
+  'rateUnit',
+  'experienceYears',
+  'headline',
 ]);
 
 const BOOLEAN_FIELDS = new Set([
@@ -39,6 +49,7 @@ const BOOLEAN_FIELDS = new Set([
   'experienceVerified',
   'paymentVerified',
   'isVip',
+  'profilePublished',
 ]);
 
 const HASH_KEY = 'equiflow:registrations:v1';
@@ -223,6 +234,20 @@ function buildPatch(body, { allowedFields = UPDATABLE_FIELDS } = {}) {
         return { error: 'Field horsesCount must be a positive integer' };
       }
       patch[key] = value;
+    } else if (key === 'dailyRate') {
+      const num = Number(value);
+      if (!Number.isFinite(num) || num < 0 || num > 10000) {
+        return { error: 'Field dailyRate must be a valid non-negative number' };
+      }
+      patch.dailyRate = Math.round(num * 100) / 100;
+    } else if (key === 'experienceYears') {
+      const num = Number(value);
+      if (!Number.isFinite(num) || num < 0 || num > 70) {
+        return { error: 'Field experienceYears must be between 0 and 70' };
+      }
+      patch.experienceYears = Math.floor(num);
+    } else if (key === 'headline') {
+      patch.headline = typeof value === 'string' ? value.trim().slice(0, 140) : '';
     } else if (key === 'name') {
       const trimmedName = typeof value === 'string' ? value.trim() : '';
       if (!trimmedName) {

@@ -123,6 +123,11 @@ export interface RegisteredUser {
   notes?: string;
   bio?: string;
   competencies?: string[];
+  profilePublished?: boolean;
+  dailyRate?: number;
+  rateUnit?: RateUnit;
+  experienceYears?: number;
+  headline?: string;
 }
 
 export interface VipSubscription {
@@ -168,6 +173,11 @@ export interface UserSession {
   phone?: string;
   city?: string;
   region?: Region;
+  profilePublished?: boolean;
+  dailyRate?: number;
+  rateUnit?: RateUnit;
+  experienceYears?: number;
+  headline?: string;
 }
 
 export type AccountType = 'cavaleiro' | 'groom' | 'ferrador' | 'veterinario';

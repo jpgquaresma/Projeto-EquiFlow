@@ -758,6 +758,11 @@ export async function updateSelfProfileInCloud(
     city?: string;
     region?: RegisteredUser['region'];
     subTitle?: string;
+    profilePublished?: boolean;
+    dailyRate?: number;
+    rateUnit?: RegisteredUser['rateUnit'];
+    experienceYears?: number;
+    headline?: string;
   }
 ): Promise<CloudSyncResult<RegisteredUser>> {
   const localUsers = readLocalUsers();

@@ -20,6 +20,7 @@ import type {
   OpenRequest,
   Professional,
   ProfessionalProfileUpdate,
+  RateUnit,
   Region,
   RegisteredUser,
   RiderProfile,
@@ -176,6 +177,8 @@ const MOCK_USER_IDS = new Set(INITIAL_REGISTERED_USERS.map((u) => u.id));
 function registeredUserToProfessional(u: RegisteredUser): Professional | null {
   if (u.accessStatus !== 'aprovado') return null;
   if (u.role === 'Cavaleiro' || u.role === 'Centro Hípico') return null;
+  // Opt-in publishing: ONLY show in the public catalog if the professional authorized it in their profile
+  if (u.profilePublished !== true) return null;
 
   const category: ServiceCategory =
     u.role === 'Ferrador'
@@ -186,21 +189,28 @@ function registeredUserToProfessional(u: RegisteredUser): Professional | null {
       ? 'Transporte'
       : 'Groom / Tratador';
 
-  const rateUnit =
+  const defaultRateUnit: RateUnit =
     category === 'Groom / Tratador'
       ? 'cavalo'
       : category === 'Transporte'
       ? 'km'
       : 'serviço';
 
-  const dailyRate =
+  const rateUnit: RateUnit = u.rateUnit || defaultRateUnit;
+
+  const defaultDailyRate =
     category === 'Groom / Tratador'
-      ? 60
+      ? 40
       : category === 'Ferrador'
       ? 90
       : category === 'Veterinário / Emergência'
       ? 120
       : 1.5;
+
+  const dailyRate =
+    typeof u.dailyRate === 'number' && Number.isFinite(u.dailyRate) && u.dailyRate >= 0
+      ? u.dailyRate
+      : defaultDailyRate;
 
   return {
     id: u.id,
@@ -208,14 +218,17 @@ function registeredUserToProfessional(u: RegisteredUser): Professional | null {
     email: u.email,
     phone: u.phone,
     category,
-    headline: u.subTitle || `${category} Verificado EquiFlow`,
+    headline: u.headline || u.subTitle || `${category} Verificado EquiFlow`,
     region: u.region || 'Lisboa & Tejo',
     city: u.city || 'Lisboa',
     coordinates: { x: 45, y: 55 },
     avatar: u.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
     dailyRate,
     rateUnit,
-    experienceYears: 2,
+    experienceYears:
+      typeof u.experienceYears === 'number' && Number.isFinite(u.experienceYears)
+        ? u.experienceYears
+        : 2,
     verifiedIdentity: Boolean(u.identityVerified),
     verifiedExperience: Boolean(u.experienceVerified),
     acceptingNewClients: true,
@@ -226,8 +239,11 @@ function registeredUserToProfessional(u: RegisteredUser): Professional | null {
     completedJobs: 0,
     responseTime: '< 1 hora',
     disciplines: ['Saltos de Obstáculos', 'Ensino'],
-    specialties: [category, 'Apoio em Concursos'],
-    bio: u.notes || `${u.name} — ${category} registado e aprovado na EquiFlow.`,
+    specialties:
+      Array.isArray(u.competencies) && u.competencies.length > 0
+        ? u.competencies
+        : [category, 'Apoio em Concursos'],
+    bio: u.bio || u.notes || `${u.name} — ${category} registado e aprovado na EquiFlow.`,
     languages: ['Português'],
     availabilityDays: [
       { day: 'seg', label: 'Seg', available: true },
@@ -1615,6 +1631,11 @@ export function App() {
       phone: updates.phone,
       city: updates.city,
       region: updates.region,
+      ...(updates.profilePublished !== undefined ? { profilePublished: updates.profilePublished } : {}),
+      ...(updates.dailyRate !== undefined ? { dailyRate: updates.dailyRate } : {}),
+      ...(updates.rateUnit !== undefined ? { rateUnit: updates.rateUnit } : {}),
+      ...(updates.experienceYears !== undefined ? { experienceYears: updates.experienceYears } : {}),
+      ...(updates.headline !== undefined ? { headline: updates.headline } : {}),
     };
     setUserSession(nextSession);
     if (typeof window !== 'undefined') {
@@ -1636,13 +1657,25 @@ export function App() {
               phone: updates.phone || u.phone,
               city: updates.city || u.city,
               region: updates.region || u.region,
+              ...(updates.profilePublished !== undefined ? { profilePublished: updates.profilePublished } : {}),
+              ...(updates.dailyRate !== undefined ? { dailyRate: updates.dailyRate } : {}),
+              ...(updates.rateUnit !== undefined ? { rateUnit: updates.rateUnit } : {}),
+              ...(updates.experienceYears !== undefined ? { experienceYears: updates.experienceYears } : {}),
+              ...(updates.headline !== undefined ? { headline: updates.headline } : {}),
             }
           : u;
       })
     );
 
-    setProfessionals((prev) =>
-      prev.map((p) => {
+    setProfessionals((prev) => {
+      if (updates.profilePublished === false) {
+        return prev.filter(
+          (p) =>
+            p.id !== userSession.id &&
+            !(emailNorm !== '' && (p.email || '').trim().toLowerCase() === emailNorm)
+        );
+      }
+      return prev.map((p) => {
         const match =
           p.id === userSession.id ||
           (emailNorm !== '' && (p.email || '').trim().toLowerCase() === emailNorm) ||
@@ -1657,10 +1690,14 @@ export function App() {
               phone: updates.phone || p.phone,
               city: updates.city || p.city,
               region: updates.region || p.region,
+              ...(updates.dailyRate !== undefined ? { dailyRate: updates.dailyRate } : {}),
+              ...(updates.rateUnit !== undefined ? { rateUnit: updates.rateUnit } : {}),
+              ...(updates.experienceYears !== undefined ? { experienceYears: updates.experienceYears } : {}),
+              ...(updates.headline ? { headline: updates.headline } : {}),
             }
           : p;
-      })
-    );
+      });
+    });
 
     const res = await updateSelfProfileInCloud(userSession.id, userSession.email, {
       name: updates.name,
@@ -1670,10 +1707,21 @@ export function App() {
       phone: updates.phone,
       city: updates.city,
       region: updates.region,
+      ...(updates.profilePublished !== undefined ? { profilePublished: updates.profilePublished } : {}),
+      ...(updates.dailyRate !== undefined ? { dailyRate: updates.dailyRate } : {}),
+      ...(updates.rateUnit !== undefined ? { rateUnit: updates.rateUnit } : {}),
+      ...(updates.experienceYears !== undefined ? { experienceYears: updates.experienceYears } : {}),
+      ...(updates.headline !== undefined ? { headline: updates.headline } : {}),
     });
 
     if (res.ok) {
-      showToast('Perfil atualizado e sincronizado na cloud!');
+      if (updates.profilePublished === true) {
+        showToast('Perfil publicado na app e guardado na base de dados!');
+      } else if (updates.profilePublished === false) {
+        showToast('Perfil guardado como privado (oculto do catálogo da app).');
+      } else {
+        showToast('Perfil atualizado e sincronizado na cloud!');
+      }
     } else {
       showToast('Perfil guardado localmente!');
     }
@@ -3344,6 +3392,12 @@ export function App() {
             phone: userSession.phone || matchedReg?.phone,
             city: userSession.city || matchedReg?.city,
             region: userSession.region || matchedReg?.region,
+            profilePublished: userSession.profilePublished ?? matchedReg?.profilePublished ?? false,
+            dailyRate: userSession.dailyRate ?? matchedReg?.dailyRate ?? currentPro?.dailyRate,
+            rateUnit: userSession.rateUnit ?? matchedReg?.rateUnit ?? currentPro?.rateUnit,
+            experienceYears:
+              userSession.experienceYears ?? matchedReg?.experienceYears ?? currentPro?.experienceYears,
+            headline: userSession.headline ?? matchedReg?.headline ?? currentPro?.headline,
           };
         })()}
         onSaveProfile={handleSaveUserProfile}

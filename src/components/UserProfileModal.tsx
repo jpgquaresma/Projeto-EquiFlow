@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   AlertTriangle,
 } from 'lucide-react';
-import type { Region, UserSession } from '../types/equiflow';
+import type { RateUnit, Region, UserSession } from '../types/equiflow';
 import {
   exportUserDataFromCloud,
   deleteOwnAccountFromCloud,
@@ -30,6 +30,11 @@ export interface UserProfileUpdates {
   phone: string;
   city: string;
   region: Region;
+  profilePublished?: boolean;
+  dailyRate?: number;
+  rateUnit?: RateUnit;
+  experienceYears?: number;
+  headline?: string;
 }
 
 interface UserProfileModalProps {
@@ -44,6 +49,11 @@ interface UserProfileModalProps {
     phone?: string;
     city?: string;
     region?: Region;
+    profilePublished?: boolean;
+    dailyRate?: number;
+    rateUnit?: RateUnit;
+    experienceYears?: number;
+    headline?: string;
   };
   onSaveProfile: (updates: UserProfileUpdates) => Promise<void> | void;
   onAccountDeleted?: () => void;
@@ -138,6 +148,26 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [region, setRegion] = useState<Region>(
     initialProfile?.region || userSession.region || 'Lisboa & Tejo'
   );
+  const isProRole = userSession.role === 'tratador';
+  const defaultRateUnit: RateUnit =
+    userSession.category === 'Ferrador' || userSession.category === 'Veterinário / Emergência'
+      ? 'serviço'
+      : 'cavalo';
+  const [profilePublished, setProfilePublished] = useState<boolean>(
+    Boolean(initialProfile?.profilePublished ?? userSession.profilePublished ?? false)
+  );
+  const [dailyRate, setDailyRate] = useState<number>(
+    initialProfile?.dailyRate ?? userSession.dailyRate ?? (defaultRateUnit === 'cavalo' ? 40 : 80)
+  );
+  const [rateUnit, setRateUnit] = useState<RateUnit>(
+    initialProfile?.rateUnit ?? userSession.rateUnit ?? defaultRateUnit
+  );
+  const [experienceYears, setExperienceYears] = useState<number>(
+    initialProfile?.experienceYears ?? userSession.experienceYears ?? 3
+  );
+  const [headline, setHeadline] = useState<string>(
+    initialProfile?.headline ?? userSession.headline ?? ''
+  );
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -156,6 +186,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       setPhone(initialProfile?.phone || userSession.phone || '');
       setCity(initialProfile?.city || userSession.city || '');
       setRegion(initialProfile?.region || userSession.region || 'Lisboa & Tejo');
+      setProfilePublished(Boolean(initialProfile?.profilePublished ?? userSession.profilePublished ?? false));
+      setDailyRate(
+        initialProfile?.dailyRate ?? userSession.dailyRate ?? (defaultRateUnit === 'cavalo' ? 40 : 80)
+      );
+      setRateUnit(initialProfile?.rateUnit ?? userSession.rateUnit ?? defaultRateUnit);
+      setExperienceYears(initialProfile?.experienceYears ?? userSession.experienceYears ?? 3);
+      setHeadline(initialProfile?.headline ?? userSession.headline ?? '');
       setPhotoError(null);
       setSavedNotice(false);
       setNewCompetency('');
@@ -219,6 +256,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         phone: phone.trim(),
         city: city.trim(),
         region,
+        ...(isProRole
+          ? {
+              profilePublished,
+              dailyRate: Math.max(0, Number(dailyRate) || 0),
+              rateUnit,
+              experienceYears: Math.max(0, Math.floor(Number(experienceYears) || 0)),
+              headline: headline.trim(),
+            }
+          : {}),
       });
       setSavedNotice(true);
       setTimeout(() => {
@@ -445,6 +491,115 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               />
             </div>
           </div>
+
+          {/* 2.5 Visibilidade no Catálogo & Preço (Profissionais — Opt-in) */}
+          {isProRole && (
+            <div
+              className={`p-4 rounded-2xl border-2 space-y-3.5 transition-colors ${
+                profilePublished
+                  ? 'bg-emerald-50/70 border-emerald-300'
+                  : 'bg-[#f9f7f2] border-[#e5dfd3]'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-bold text-[#1e2420] flex items-center gap-1.5">
+                    <span>{profilePublished ? '🟢' : '🔒'}</span>
+                    <span>Publicar Perfil &amp; Disponibilidade na App</span>
+                  </div>
+                  <p className="text-[11px] text-[#5c645e] mt-0.5 leading-relaxed">
+                    {profilePublished
+                      ? 'O teu perfil está público no catálogo da EquiFlow com o preço que definiste abaixo.'
+                      : 'O teu perfil está privado (oculto do catálogo). Ativa abaixo quando estiveres disponível para receber pedidos e aparecer na app.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={profilePublished}
+                  onClick={() => setProfilePublished((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer ${
+                    profilePublished ? 'bg-emerald-600' : 'bg-[#c7bfb0]'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition ${
+                      profilePublished ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#1e2420] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={profilePublished}
+                  onChange={(e) => setProfilePublished(e.target.checked)}
+                  className="w-4 h-4 rounded accent-emerald-600 cursor-pointer"
+                />
+                <span>Estou disponível — autorizo publicar o meu perfil na app EquiFlow</span>
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                    O Teu Preço (€ / {defaultRateUnit === 'cavalo' ? 'cavalo' : rateUnit}) *
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={5}
+                    value={dailyRate}
+                    onChange={(e) => setDailyRate(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-[#e5dfd3] bg-white text-sm font-bold text-[#1c3a2d] focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                    Cobrança
+                  </label>
+                  <select
+                    value={rateUnit}
+                    onChange={(e) => setRateUnit(e.target.value as RateUnit)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#e5dfd3] bg-white text-xs font-semibold text-[#1e2420] focus:outline-none focus:border-[#1c3a2d]"
+                  >
+                    <option value="cavalo">Por cavalo (€/cavalo)</option>
+                    <option value="serviço">Por serviço (€/serviço)</option>
+                    <option value="dia">Por dia (€/dia)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                    Anos de Experiência
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={60}
+                    value={experienceYears}
+                    onChange={(e) => setExperienceYears(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-[#e5dfd3] bg-white text-sm text-[#1e2420] focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                  Título / Especialidade no Catálogo
+                </label>
+                <input
+                  type="text"
+                  value={headline}
+                  onChange={(e) => setHeadline(e.target.value)}
+                  maxLength={140}
+                  placeholder="Ex: Groom de Concurso CSI/CSN • Tranças e Preparação em Vilamoura"
+                  className="w-full px-3 py-2 rounded-xl border border-[#e5dfd3] bg-white text-xs text-[#1e2420] focus:outline-none focus:border-[#1c3a2d]"
+                />
+              </div>
+            </div>
+          )}
 
           {/* 3. Competencies / Skills Editor */}
           <div className="space-y-2.5 p-4 rounded-2xl bg-[#fdfcf9] border border-[#e5dfd3]">
