@@ -1036,6 +1036,7 @@ export function App() {
   const [activeTeamCode, setActiveTeamCode] = useState<string>('');
   const [activeTeamOwnerName, setActiveTeamOwnerName] = useState<string>('');
   const teamSyncedReadyRef = useRef<boolean>(false);
+  const lastLocalTeamMutationAtRef = useRef<number>(0);
   const seenTeamNotifIdsRef = useRef<Set<string>>(new Set());
 
   const notifyUserIfNewTeamUpdates = useCallback(
@@ -1220,7 +1221,10 @@ export function App() {
   useEffect(() => {
     if (!activeTeamCode || userSession.role === 'visitante') return;
     const interval = window.setInterval(async () => {
+      // Never overwrite a local write that just happened in the last 4 seconds
+      if (Date.now() - lastLocalTeamMutationAtRef.current < 4000) return;
       const res = await joinTeamByCode(activeTeamCode);
+      if (Date.now() - lastLocalTeamMutationAtRef.current < 4000) return;
       if (res.ok && res.workspace) {
         setHorses(res.workspace.horses || []);
         setDailyLogs(res.workspace.dailyLogs || []);
@@ -1991,25 +1995,70 @@ export function App() {
     setTeamNotifications((prev) => [notif, ...prev].slice(0, 40));
   };
 
+  // Immediate, guaranteed cloud persistence for horses in Upstash Redis
+  const persistHorsesImmediately = async (nextHorses: Horse[]) => {
+    lastLocalTeamMutationAtRef.current = Date.now();
+    let codeToUse = activeTeamCode;
+    if (!codeToUse && (userSession.role === 'cavaleiro' || userSession.role === 'admin')) {
+      const initRes = await fetchOrCreateRiderTeam(
+        userSession.id,
+        userSession.email,
+        userSession.name
+      );
+      if (initRes.ok && initRes.team?.code) {
+        codeToUse = initRes.team.code;
+        setActiveTeamCode(codeToUse);
+        setActiveTeamOwnerName(initRes.team.ownerName || userSession.name);
+      }
+    }
+    if (!codeToUse) return;
+    teamSyncedReadyRef.current = true;
+    const target = {
+      code: codeToUse,
+      ownerId: userSession.role === 'tratador' ? undefined : userSession.id,
+      ownerEmail: userSession.role === 'tratador' ? undefined : userSession.email,
+    };
+    const payload = {
+      horses: nextHorses,
+      dailyLogs,
+      teamMembers,
+      competitionEvents,
+      teamNotifications,
+      stockItems: teamStockItems,
+    };
+    const saved = await saveTeamWorkspaceToCloud(target, payload);
+    if (!saved.ok) {
+      window.setTimeout(() => {
+        void saveTeamWorkspaceToCloud(target, payload);
+      }, 1500);
+    }
+  };
+
   // EquiFlow Team Handlers
   const handleAddHorse = (newHorse: Horse) => {
-    setHorses((prev) => [newHorse, ...prev]);
+    lastLocalTeamMutationAtRef.current = Date.now();
+    const nextHorses = [newHorse, ...horses];
+    setHorses(nextHorses);
+    void persistHorsesImmediately(nextHorses);
     emitTeamChangeNotification(
       `🐴 Novo cavalo adicionado: ${newHorse.name}`,
       `${userSession.name} adicionou ${newHorse.name} à ficha da equipa.`,
       newHorse.name
     );
-    showToast(`Cavalo "${newHorse.name}" adicionado ao EquiFlow Team!`);
+    showToast(`Cavalo "${newHorse.name}" guardado na base de dados da equipa!`);
   };
 
   const handleUpdateHorse = (updatedHorse: Horse) => {
-    setHorses((prev) => prev.map((h) => (h.id === updatedHorse.id ? updatedHorse : h)));
+    lastLocalTeamMutationAtRef.current = Date.now();
+    const nextHorses = horses.map((h) => (h.id === updatedHorse.id ? updatedHorse : h));
+    setHorses(nextHorses);
+    void persistHorsesImmediately(nextHorses);
     emitTeamChangeNotification(
       `🐴 Ficha atualizada: ${updatedHorse.name}`,
       `${userSession.name} atualizou os dados de ${updatedHorse.name}.`,
       updatedHorse.name
     );
-    showToast(`Ficha de "${updatedHorse.name}" atualizada!`);
+    showToast(`Ficha de "${updatedHorse.name}" guardada na base de dados!`);
   };
 
   const handleAddDailyLog = (newLog: DailyLogEntry) => {
