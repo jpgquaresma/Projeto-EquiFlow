@@ -629,7 +629,7 @@ export function App() {
     }
   }, [customProfessionals]);
 
-  // Merge real custom/registered professionals with approved cloud users (zero fake people)
+  // Build catalog strictly from approved, opt-in published cloud users (never resurrect deleted/local-only ghost profiles)
   const professionals = useMemo<Professional[]>(() => {
     const byId = new Map<string, Professional>();
     for (const u of registeredUsers) {
@@ -640,7 +640,9 @@ export function App() {
     }
     for (const p of customProfessionals) {
       const existing = byId.get(p.id);
-      byId.set(p.id, existing ? { ...existing, ...p } : p);
+      if (existing) {
+        byId.set(p.id, { ...existing, ...p });
+      }
     }
     return Array.from(byId.values());
   }, [registeredUsers, customProfessionals]);
