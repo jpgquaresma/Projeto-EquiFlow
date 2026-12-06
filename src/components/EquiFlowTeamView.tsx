@@ -30,10 +30,18 @@ import {
   Boxes,
   Bell,
   CreditCard,
+  Printer,
+  MessageCircle,
 } from 'lucide-react';
 import { EquiFlowStockManagementView } from './EquiFlowStockManagementView';
+import {
+  printHorseDossier,
+  shareHorseDossier,
+  openHorseWhatsAppShare,
+} from '../utils/horseDossierExport';
 import type {
   Horse,
+  CompetitionResult,
   DailyLogEntry,
   TeamMember,
   CompetitionHubEvent,
@@ -84,6 +92,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   stockItems,
   onChangeStockItems,
   onAddHorse,
+  onUpdateHorse,
   onAddDailyLog,
   onUpdateDailyLog,
   onDeleteDailyLog,
@@ -107,6 +116,75 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
     if (onSelectSubTab) onSelectSubTab(tab);
   };
   const [selectedHorseForModal, setSelectedHorseForModal] = useState<Horse | null>(null);
+  const activeModalHorse = selectedHorseForModal
+    ? horses.find((h) => h.id === selectedHorseForModal.id) || selectedHorseForModal
+    : null;
+  const [showAddHorseCompForm, setShowAddHorseCompForm] = useState(false);
+  const [hcEventName, setHcEventName] = useState('');
+  const [hcDate, setHcDate] = useState(new Date().toISOString().split('T')[0]);
+  const [hcLocation, setHcLocation] = useState('');
+  const [hcCategory, setHcCategory] = useState('');
+  const [hcRiderName, setHcRiderName] = useState('');
+  const [hcFaults, setHcFaults] = useState<number>(0);
+  const [hcTime, setHcTime] = useState('');
+  const [hcRanking, setHcRanking] = useState('');
+  const [hcNotes, setHcNotes] = useState('');
+  const [dossierShareNotice, setDossierShareNotice] = useState<string | null>(null);
+
+  const triggerShareHorse = async (horse: Horse) => {
+    const res = await shareHorseDossier(horse);
+    if (res.ok) {
+      setDossierShareNotice(
+        res.method === 'clipboard'
+          ? `Ficha completa de ${horse.name} copiada! Cola no WhatsApp, email ou onde quiseres.`
+          : `Ficha completa de ${horse.name} pronta a partilhar!`
+      );
+      setTimeout(() => setDossierShareNotice(null), 3500);
+    }
+  };
+
+  const handleAddHorseCompetition = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeModalHorse || !hcEventName.trim() || !hcCategory.trim()) return;
+    const newResult: CompetitionResult = {
+      id: `comp-res-${Date.now()}`,
+      eventName: hcEventName.trim(),
+      date: hcDate || new Date().toISOString().split('T')[0],
+      location: hcLocation.trim() || undefined,
+      classCategory: hcCategory.trim(),
+      riderName: hcRiderName.trim() || activeModalHorse.riderName || userSession.name,
+      faults: Number.isFinite(Number(hcFaults)) ? Math.max(0, Number(hcFaults)) : 0,
+      time: hcTime.trim() || undefined,
+      ranking: hcRanking.trim() || undefined,
+      notes: hcNotes.trim() || undefined,
+    };
+    const updatedHorse: Horse = {
+      ...activeModalHorse,
+      competitionHistory: [newResult, ...(activeModalHorse.competitionHistory || [])],
+    };
+    onUpdateHorse?.(updatedHorse);
+    setSelectedHorseForModal(updatedHorse);
+    setHcEventName('');
+    setHcLocation('');
+    setHcCategory('');
+    setHcFaults(0);
+    setHcTime('');
+    setHcRanking('');
+    setHcNotes('');
+    setShowAddHorseCompForm(false);
+    setDossierShareNotice(`Concurso "${newResult.eventName}" guardado na ficha de ${activeModalHorse.name}!`);
+    setTimeout(() => setDossierShareNotice(null), 3000);
+  };
+
+  const handleRemoveHorseCompetition = (compId: string) => {
+    if (!activeModalHorse) return;
+    const updatedHorse: Horse = {
+      ...activeModalHorse,
+      competitionHistory: (activeModalHorse.competitionHistory || []).filter((c) => c.id !== compId),
+    };
+    onUpdateHorse?.(updatedHorse);
+    setSelectedHorseForModal(updatedHorse);
+  };
   const [showNewHorseModal, setShowNewHorseModal] = useState(false);
   const [showNewLogModal, setShowNewLogModal] = useState(false);
   const [showNewMemberModal, setShowNewMemberModal] = useState(false);
@@ -1318,6 +1396,12 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                           {horse.farrierHistory[0]?.nextDate || 'Por agendar'}
                         </span>
                       </div>
+                      <div className="flex items-center justify-between pb-2 border-b border-[#f1ede4]">
+                        <span className="text-[#5c645e]">Concursos registados:</span>
+                        <span className="font-bold text-[#1c3a2d]">
+                          🏆 {horse.competitionHistory?.length || 0} concurso(s)
+                        </span>
+                      </div>
                       <div className="flex items-center justify-between">
                         <span className="text-[#5c645e]">Microchip:</span>
                         <span className="font-mono text-[#5c645e]">{horse.microchip}</span>
@@ -1325,17 +1409,50 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                     </div>
 
                     {/* Actions */}
-                    <div className="pt-3 border-t border-[#f1ede4] flex items-center gap-2">
+                    <div className="pt-3 border-t border-[#f1ede4] flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
                           setSelectedHorseForModal(horse);
                           setActiveHorseDossierTab('identificacao');
+                          setShowAddHorseCompForm(false);
                         }}
                         className="flex-1 py-2 px-3 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <FileText className="w-3.5 h-3.5" />
-                        <span>Ver Ficha Completa</span>
+                        <span>Ver Ficha</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedHorseForModal(horse);
+                          setActiveHorseDossierTab('treino');
+                          setHcRiderName(horse.riderName || userSession.name);
+                          setShowAddHorseCompForm(true);
+                        }}
+                        className="p-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                        title="Registar Concurso do Cavalo"
+                      >
+                        <Award className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => printHorseDossier(horse)}
+                        className="p-2 bg-[#f1ede4] hover:bg-[#e5dfd3] text-[#1c3a2d] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                        title="Imprimir / Guardar PDF da Ficha Completa"
+                      >
+                        <Printer className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => triggerShareHorse(horse)}
+                        className="p-2 bg-[#f1ede4] hover:bg-[#e5dfd3] text-[#1c3a2d] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                        title="Partilhar Ficha Completa do Cavalo"
+                      >
+                        <Share2 className="w-4 h-4" />
                       </button>
 
                       <button
@@ -2596,7 +2713,10 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 { id: 'saude', label: '2. Veterinária & Saúde' },
                 { id: 'ferrador', label: '3. Ferrador' },
                 { id: 'alimentacao', label: '4. Alimentação' },
-                { id: 'treino', label: '5. Treino & Provas' },
+                {
+                  id: 'treino',
+                  label: `5. Concursos & Provas (${activeModalHorse?.competitionHistory?.length || 0})`,
+                },
                 { id: 'documentos', label: '6. Documentos' },
               ].map((tab) => (
                 <button
@@ -2777,31 +2897,225 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 </div>
               )}
 
-              {/* 5. TREINO & PROVAS */}
-              {activeHorseDossierTab === 'treino' && (
+              {/* 5. CONCURSOS & PROVAS (PALMARÉS DO CAVALO) */}
+              {activeHorseDossierTab === 'treino' && activeModalHorse && (
                 <div className="space-y-4">
-                  <h4 className="font-display font-semibold text-sm text-[#1e2420]">
-                    Resultados & Classificações em Concurso
-                  </h4>
-                  <div className="space-y-2">
-                    {selectedHorseForModal.competitionHistory.map((c) => (
-                      <div key={c.id} className="p-3.5 rounded-xl border border-[#e5dfd3] bg-white flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display font-semibold text-sm text-[#1e2420]">
+                        🏆 Histórico &amp; Palmarés de Concursos
+                      </h4>
+                      <p className="text-[11px] text-[#5c645e]">
+                        Regista todos os concursos feitos com {activeModalHorse.name} — ficam guardados na nuvem e incluídos ao imprimir ou partilhar a ficha.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHcRiderName(activeModalHorse.riderName || userSession.name);
+                        setShowAddHorseCompForm((prev) => !prev);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold cursor-pointer shadow-xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{showAddHorseCompForm ? 'Fechar Formulário' : 'Registar Concurso'}</span>
+                    </button>
+                  </div>
+
+                  {dossierShareNotice && (
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>{dossierShareNotice}</span>
+                    </div>
+                  )}
+
+                  {showAddHorseCompForm && (
+                    <form
+                      onSubmit={handleAddHorseCompetition}
+                      className="p-4 rounded-2xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-3"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <span className="font-bold text-[#1e2420] block">{c.eventName} ({c.date})</span>
-                          <span className="text-[#5c645e]">{c.classCategory} • Cavaleiro: {c.riderName}</span>
-                          {c.notes && <p className="text-[11px] text-[#5c645e] mt-1">{c.notes}</p>}
+                          <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                            Nome do Concurso *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={hcEventName}
+                            onChange={(e) => setHcEventName(e.target.value)}
+                            placeholder="Ex: CSN-A Vilamoura / CSI2* Vejer"
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                          />
                         </div>
-                        <div className="text-right">
-                          <span className="font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg block">
-                            {c.ranking || 'Concluído'}
-                          </span>
-                          <span className="text-[11px] text-[#5c645e] mt-0.5 block">
-                            {c.faults} faltas {c.time ? `• ${c.time}` : ''}
-                          </span>
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                            Data *
+                          </label>
+                          <input
+                            type="date"
+                            required
+                            value={hcDate}
+                            onChange={(e) => setHcDate(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                            Local / Centro Hípico
+                          </label>
+                          <input
+                            type="text"
+                            value={hcLocation}
+                            onChange={(e) => setHcLocation(e.target.value)}
+                            placeholder="Ex: Vilamoura Equestrian Centre / SHP"
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                            Prova / Altura / Categoria *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={hcCategory}
+                            onChange={(e) => setHcCategory(e.target.value)}
+                            placeholder="Ex: 1,20m / 1,30m / Grande Prémio / Dressage"
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                            Classificação / Resultado
+                          </label>
+                          <input
+                            type="text"
+                            value={hcRanking}
+                            onChange={(e) => setHcRanking(e.target.value)}
+                            placeholder="Ex: 1.º Lugar • Sem Faltas / 68,5%"
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                            Cavaleiro
+                          </label>
+                          <input
+                            type="text"
+                            value={hcRiderName}
+                            onChange={(e) => setHcRiderName(e.target.value)}
+                            placeholder="Nome do cavaleiro"
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                            Faltas / Penalizações
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={hcFaults}
+                            onChange={(e) => setHcFaults(Number(e.target.value))}
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                            Tempo (opcional)
+                          </label>
+                          <input
+                            type="text"
+                            value={hcTime}
+                            onChange={(e) => setHcTime(e.target.value)}
+                            placeholder="Ex: 64.20s"
+                            className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                          />
                         </div>
                       </div>
-                    ))}
-                  </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#1e2420] mb-1">
+                          Notas da Prova (opcional)
+                        </label>
+                        <input
+                          type="text"
+                          value={hcNotes}
+                          onChange={(e) => setHcNotes(e.target.value)}
+                          placeholder="Ex: Excelente resposta na água e oxer final"
+                          className="w-full px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs focus:outline-none focus:border-[#1c3a2d]"
+                        />
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowAddHorseCompForm(false)}
+                          className="px-3 py-1.5 rounded-lg border border-[#e5dfd3] bg-white text-[#5c645e] text-xs font-semibold cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          className="px-4 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold cursor-pointer"
+                        >
+                          Guardar Concurso
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {(!activeModalHorse.competitionHistory ||
+                    activeModalHorse.competitionHistory.length === 0) ? (
+                    <div className="p-6 rounded-2xl border border-dashed border-[#d8d2c5] bg-[#fdfcf9] text-center space-y-2">
+                      <Award className="w-7 h-7 text-[#9a5b32] mx-auto opacity-70" />
+                      <p className="text-xs font-semibold text-[#1e2420]">
+                        Ainda não há concursos registados para {activeModalHorse.name}.
+                      </p>
+                      <p className="text-[11px] text-[#5c645e]">
+                        Carrega em &quot;Registar Concurso&quot; acima para adicionar o histórico de provas e classificações.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {activeModalHorse.competitionHistory.map((c) => (
+                        <div
+                          key={c.id}
+                          className="p-3.5 rounded-xl border border-[#e5dfd3] bg-white flex items-start justify-between gap-3"
+                        >
+                          <div className="space-y-0.5">
+                            <span className="font-bold text-[#1e2420] block">
+                              {c.eventName} ({c.date})
+                            </span>
+                            <span className="text-[#5c645e] block">
+                              {c.classCategory}
+                              {c.location ? ` • ${c.location}` : ''} • Cavaleiro: {c.riderName}
+                            </span>
+                            {c.notes && (
+                              <p className="text-[11px] text-[#5c645e] mt-1 italic">{c.notes}</p>
+                            )}
+                          </div>
+                          <div className="flex items-start gap-2 shrink-0">
+                            <div className="text-right">
+                              <span className="font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg block">
+                                {c.ranking || 'Concluído'}
+                              </span>
+                              <span className="text-[11px] text-[#5c645e] mt-0.5 block">
+                                {c.faults} faltas {c.time ? `• ${c.time}` : ''}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveHorseCompetition(c.id)}
+                              className="p-1.5 rounded-lg text-[#5c645e] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Remover concurso"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2822,11 +3136,39 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 bg-[#f9f7f2] border-t border-[#e5dfd3] flex justify-end shrink-0">
+            <div className="p-4 bg-[#f9f7f2] border-t border-[#e5dfd3] flex flex-wrap items-center justify-between gap-2 shrink-0">
+              {activeModalHorse && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => printHorseDossier(activeModalHorse)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#1c3a2d]/30 text-[#1c3a2d] hover:bg-[#1c3a2d] hover:text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Imprimir / PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerShareHorse(activeModalHorse)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#e5dfd3] text-[#1e2420] hover:bg-[#f1ede4] text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <Share2 className="w-3.5 h-3.5 text-[#1c3a2d]" />
+                    <span>Partilhar Ficha</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openHorseWhatsAppShare(activeModalHorse)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp</span>
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedHorseForModal(null)}
-                className="px-5 py-2 bg-[#1c3a2d] text-white font-semibold rounded-xl text-xs hover:bg-[#142a20] cursor-pointer"
+                className="px-5 py-2 bg-[#1c3a2d] text-white font-semibold rounded-xl text-xs hover:bg-[#142a20] cursor-pointer ml-auto"
               >
                 Fechar Ficha
               </button>

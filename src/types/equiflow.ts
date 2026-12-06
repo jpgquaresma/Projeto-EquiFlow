@@ -332,6 +332,7 @@ export interface CompetitionResult {
   id: string;
   eventName: string;
   date: string;
+  location?: string;
   classCategory: string; // ex: '1.30m', 'Grande Prémio', 'Critérium'
   riderName: string;
   faults: number;
