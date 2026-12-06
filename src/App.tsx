@@ -3376,6 +3376,17 @@ export function App() {
               >
                 Cookies
               </button>
+              <span className="text-[#d6cfc2]">•</span>
+              <a
+                href="https://www.livroreclamacoes.pt/Inicio/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#d6cfc2] hover:border-[#1c3a2d] text-[#1e2420] hover:text-[#1c3a2d] font-bold text-[11px] shadow-xs transition-colors"
+                title="Aceder ao Livro de Reclamações Eletrónico Oficial (Portugal)"
+              >
+                <span aria-hidden="true">📕</span>
+                <span>Livro de Reclamações Eletrónico</span>
+              </a>
             </div>
           </div>
         </footer>

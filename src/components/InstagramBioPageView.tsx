@@ -900,9 +900,36 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
         </div>
 
         {/* Footer */}
-        <div className="pt-6 pb-4 text-center text-xs text-white/50 border-t border-white/10 space-y-2">
+        <div className="pt-6 pb-4 text-center text-xs text-white/50 border-t border-white/10 space-y-3">
           <p className="font-semibold text-white/70">EquiFlow © 2026</p>
-          <p className="text-[11px]">Plataforma Equestre Portugal & Espanha</p>
+          <p className="text-[11px]">Plataforma Equestre Portugal &amp; Espanha</p>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px]">
+            <button
+              type="button"
+              onClick={() => onOpenLegal?.('privacy')}
+              className="text-white/75 hover:text-white underline cursor-pointer"
+            >
+              Política de Privacidade (RGPD)
+            </button>
+            <span className="text-white/30">•</span>
+            <button
+              type="button"
+              onClick={() => onOpenLegal?.('terms')}
+              className="text-white/75 hover:text-white underline cursor-pointer"
+            >
+              Termos
+            </button>
+            <span className="text-white/30">•</span>
+            <a
+              href="https://www.livroreclamacoes.pt/Inicio/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold transition-colors"
+            >
+              <span aria-hidden="true">📕</span>
+              <span>Livro de Reclamações Eletrónico</span>
+            </a>
+          </div>
           <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 text-white/80 max-w-sm mx-auto">
             <span className="text-[11px] block font-semibold text-amber-300 mb-1">
               Link para colocares na Bio do Instagram:

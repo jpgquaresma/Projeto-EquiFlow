@@ -275,6 +275,36 @@ export const LegalPrivacyModal: React.FC<LegalPrivacyModalProps> = ({
                   confiança, podendo gerar um novo código a qualquer momento.
                 </p>
               </section>
+
+              <section className="space-y-1.5">
+                <h3 className="font-bold text-[#1e2420] text-sm">
+                  5. Livro de Reclamações Eletrónico e Resolução de Litígios (RAL)
+                </h3>
+                <p>
+                  Nos termos do Decreto-Lei n.º 156/2005 (alterado pelo DL n.º 74/2017), os
+                  utilizadores podem apresentar reclamações através do{' '}
+                  <a
+                    href="https://www.livroreclamacoes.pt/Inicio/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#1c3a2d] font-bold underline"
+                  >
+                    Livro de Reclamações Eletrónico (livroreclamacoes.pt)
+                  </a>
+                  . Em caso de litígio de consumo em Portugal (Lei n.º 144/2015), o consumidor pode
+                  recorrer a uma Entidade de Resolução Alternativa de Litígios de Consumo (RAL),
+                  consultável no Portal do Consumidor (
+                  <a
+                    href="https://www.consumidor.gov.pt"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#1c3a2d] font-semibold underline"
+                  >
+                    consumidor.gov.pt
+                  </a>
+                  ).
+                </p>
+              </section>
             </>
           )}
 
