@@ -1116,7 +1116,42 @@ export function App() {
         return;
       }
 
-      if (userSession.role === 'cavaleiro' || userSession.role === 'admin') {
+      // 1. If ANY user (Cavaleiro OR Tratador) joined a team via code, load that shared team
+      const urlCode =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('code')?.trim().toUpperCase() || ''
+          : '';
+      const codeToJoin = (userSession.teamCodeJoined || urlCode || '').trim().toUpperCase();
+
+      if (codeToJoin) {
+        const res = await joinTeamByCode(codeToJoin);
+        if (cancelled) return;
+        if (res.ok && res.team && res.workspace) {
+          setActiveTeamCode(res.team.code);
+          setActiveTeamOwnerName(res.team.ownerName);
+          setHorses(res.workspace.horses || []);
+          setDailyLogs(res.workspace.dailyLogs || []);
+          setTeamMembers(res.workspace.teamMembers || []);
+          setCompetitionEvents(res.workspace.competitionEvents || []);
+          setTeamNotifications(res.workspace.teamNotifications || []);
+          setTeamStockItems(res.workspace.stockItems || []);
+          teamSyncedReadyRef.current = true;
+          if (!userSession.teamCodeJoined && urlCode) {
+            const updatedSession: UserSession = { ...userSession, teamCodeJoined: res.team.code };
+            setUserSession(updatedSession);
+            localStorage.setItem('equiflow_session', JSON.stringify(updatedSession));
+          }
+          return;
+        }
+      }
+
+      // 2. Otherwise, ANY VIP user (Cavaleiro OR Tratador) or Admin gets their own unique personal code & isolated workspace
+      const hasOwnVip =
+        userSession.role === 'admin' ||
+        userSession.isVip === true ||
+        userSession.vipSubscription?.active === true;
+
+      if (hasOwnVip) {
         const fallbackCode = buildLocalFallbackTeamCode(
           userSession.email || userSession.id,
           userSession.name
@@ -1150,56 +1185,29 @@ export function App() {
         return;
       }
 
-      // Tratador: can ONLY access a Cavaleiro's team after entering their unique code
-      const urlCode =
-        typeof window !== 'undefined'
-          ? new URLSearchParams(window.location.search).get('code')?.trim().toUpperCase() || ''
-          : '';
-      const codeToJoin = (userSession.teamCodeJoined || urlCode || '').trim().toUpperCase();
-      if (!codeToJoin) {
-        setActiveTeamCode('');
-        setActiveTeamOwnerName('');
-        setHorses([]);
-        setDailyLogs([]);
-        setTeamMembers([]);
-        setCompetitionEvents([]);
-        setTeamNotifications([]);
-        return;
-      }
-
-      const res = await joinTeamByCode(codeToJoin);
-      if (cancelled) return;
-      if (res.ok && res.team && res.workspace) {
-        setActiveTeamCode(res.team.code);
-        setActiveTeamOwnerName(res.team.ownerName);
-        setHorses(res.workspace.horses || []);
-        setDailyLogs(res.workspace.dailyLogs || []);
-        setTeamMembers(res.workspace.teamMembers || []);
-        setCompetitionEvents(res.workspace.competitionEvents || []);
-        setTeamNotifications(res.workspace.teamNotifications || []);
-        setTeamStockItems(res.workspace.stockItems || []);
-        teamSyncedReadyRef.current = true;
-        if (!userSession.teamCodeJoined && urlCode) {
-          const updatedSession: UserSession = { ...userSession, teamCodeJoined: res.team.code };
-          setUserSession(updatedSession);
-          localStorage.setItem('equiflow_session', JSON.stringify(updatedSession));
-        }
-      } else {
-        setActiveTeamCode('');
-        setActiveTeamOwnerName('');
-        setHorses([]);
-        setDailyLogs([]);
-        setTeamMembers([]);
-        setCompetitionEvents([]);
-        setTeamNotifications([]);
-      }
+      // 3. Non-VIP user without a joined code yet
+      setActiveTeamCode('');
+      setActiveTeamOwnerName('');
+      setHorses([]);
+      setDailyLogs([]);
+      setTeamMembers([]);
+      setCompetitionEvents([]);
+      setTeamNotifications([]);
+      setTeamStockItems([]);
     };
 
     void loadTeam();
     return () => {
       cancelled = true;
     };
-  }, [userSession.id, userSession.email, userSession.role, userSession.teamCodeJoined]);
+  }, [
+    userSession.id,
+    userSession.email,
+    userSession.role,
+    userSession.isVip,
+    userSession.vipSubscription?.active,
+    userSession.teamCodeJoined,
+  ]);
 
   // Persist isolated team workspace changes to Upstash Redis (debounced 400ms)
   useEffect(() => {
@@ -1208,8 +1216,8 @@ export function App() {
       void saveTeamWorkspaceToCloud(
         {
           code: activeTeamCode,
-          ownerId: userSession.role === 'tratador' ? undefined : userSession.id,
-          ownerEmail: userSession.role === 'tratador' ? undefined : userSession.email,
+          ownerId: userSession.teamCodeJoined ? undefined : userSession.id,
+          ownerEmail: userSession.teamCodeJoined ? undefined : userSession.email,
         },
         {
           horses,
@@ -2049,7 +2057,8 @@ export function App() {
   const persistHorsesImmediately = async (nextHorses: Horse[]) => {
     lastLocalTeamMutationAtRef.current = Date.now();
     let codeToUse = activeTeamCode;
-    if (!codeToUse && (userSession.role === 'cavaleiro' || userSession.role === 'admin')) {
+    const isJoinedMember = Boolean(userSession.teamCodeJoined);
+    if (!codeToUse && !isJoinedMember && userSession.role !== 'visitante') {
       const initRes = await fetchOrCreateRiderTeam(
         userSession.id,
         userSession.email,
@@ -2065,8 +2074,8 @@ export function App() {
     teamSyncedReadyRef.current = true;
     const target = {
       code: codeToUse,
-      ownerId: userSession.role === 'tratador' ? undefined : userSession.id,
-      ownerEmail: userSession.role === 'tratador' ? undefined : userSession.email,
+      ownerId: isJoinedMember ? undefined : userSession.id,
+      ownerEmail: isJoinedMember ? undefined : userSession.email,
     };
     const payload = {
       horses: nextHorses,
