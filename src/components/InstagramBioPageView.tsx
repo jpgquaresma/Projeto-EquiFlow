@@ -304,6 +304,16 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
               <span className="text-[10px] text-white/70">Concursos 2026</span>
             </div>
           </div>
+
+          {/* EU RGPD Trust Pill */}
+          <button
+            type="button"
+            onClick={() => onOpenLegal?.('privacy')}
+            className="mt-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-semibold text-emerald-200 transition-colors cursor-pointer"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+            <span>🇪🇺 Dados protegidos segundo as normas da União Europeia (RGPD)</span>
+          </button>
         </div>
 
         {/* 👑 EXCLUSIVE FOUNDERS CLUB & EARLY ACCESS VIP BADGE (auto-hidden when promo is OFF or full) */}
@@ -796,9 +806,15 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                 <span>{isSubmitting ? 'A submeter cadastro...' : 'Submeter Cadastro Oficial (Gratuito)'}</span>
               </button>
 
-              <p className="text-[11px] text-[#5c645e] text-center pt-1">
-                🔒 Os teus dados estão protegidos e são analisados apenas pela administração da EquiFlow.
-              </p>
+              <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-start gap-2.5 text-[11px] text-emerald-950 leading-relaxed">
+                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <div>
+                  <strong className="block text-emerald-900">
+                    🇪🇺 Dados protegidos segundo as normas da União Europeia (RGPD)
+                  </strong>
+                  Os teus dados pessoais e NIF ficam encriptados e alojados na União Europeia, nunca são expostos publicamente e podes exportá-los ou eliminá-los a qualquer momento.
+                </div>
+              </div>
             </form>
           )}
         </div>
