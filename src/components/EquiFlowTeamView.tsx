@@ -189,6 +189,34 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   const [showNewLogModal, setShowNewLogModal] = useState(false);
   const [showNewMemberModal, setShowNewMemberModal] = useState(false);
   const [showNewCompetitionModal, setShowNewCompetitionModal] = useState(false);
+  const [newCompSelectedHorseIds, setNewCompSelectedHorseIds] = useState<string[]>([]);
+  const [newCompCustomHorses, setNewCompCustomHorses] = useState<string[]>([]);
+  const [newCompCustomHorseInput, setNewCompCustomHorseInput] = useState('');
+  const [newCompClassesInput, setNewCompClassesInput] = useState('1.20m, 1.30m');
+  const [newCompPackItems, setNewCompPackItems] = useState<
+    Array<{ item: string; category: ChecklistItem['category'] }>
+  >([
+    { item: 'Passaportes FEI e vacinas atualizadas', category: 'Documentos' },
+    { item: 'Selas, cabeçadas e proteções de concurso', category: 'Selas & Arreios' },
+    { item: 'Fardos de feno, ração e eletrólitos', category: 'Alimentação' },
+  ]);
+  const [newCompPackInput, setNewCompPackInput] = useState('');
+  const [newCompPackCategory, setNewCompPackCategory] = useState<ChecklistItem['category']>('Selas & Arreios');
+
+  const openNewCompetitionModal = () => {
+    setNewCompSelectedHorseIds(horses.map((h) => h.id));
+    setNewCompCustomHorses([]);
+    setNewCompCustomHorseInput('');
+    setNewCompClassesInput('1.20m, 1.30m');
+    setNewCompPackItems([
+      { item: 'Passaportes FEI e vacinas atualizadas', category: 'Documentos' },
+      { item: 'Selas, cabeçadas e proteções de concurso', category: 'Selas & Arreios' },
+      { item: 'Fardos de feno, ração e eletrólitos', category: 'Alimentação' },
+    ]);
+    setNewCompPackInput('');
+    setNewCompPackCategory('Selas & Arreios');
+    setShowNewCompetitionModal(true);
+  };
   const [activeHorseDossierTab, setActiveHorseDossierTab] = useState<
     'identificacao' | 'saude' | 'ferrador' | 'alimentacao' | 'treino' | 'documentos'
   >('identificacao');
@@ -999,7 +1027,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
           {activeSubTab === 'competitions' && (
             <button
               type="button"
-              onClick={() => handleInterceptAction(() => setShowNewCompetitionModal(true))}
+              onClick={() => handleInterceptAction(openNewCompetitionModal)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shadow-xs"
             >
               <Plus className="w-4 h-4" />
@@ -1894,11 +1922,42 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 Competition Hub & Checklist de Material
               </h2>
               <p className="text-xs sm:text-sm text-[#5c645e]">
-                Tratadores e Cavaleiros podem adicionar o que falta levar para o concurso e acompanhar o carregamento.
+                Adiciona o concurso a que vais, escolhe os cavalos e prepara a lista completa do que levar com a tua equipa.
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => handleInterceptAction(openNewCompetitionModal)}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-sm shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Adicionar Concurso &amp; O que levar</span>
+            </button>
           </div>
 
+          {competitionEvents.length === 0 ? (
+            <div className="bg-white rounded-2xl border-2 border-dashed border-[#d8d2c5] p-10 text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mx-auto">
+                <Award className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="font-display font-bold text-base text-[#1e2420]">
+                  Ainda não tens nenhum concurso planeado
+                </h3>
+                <p className="text-xs text-[#5c645e] max-w-md mx-auto">
+                  Adiciona o próximo concurso, seleciona os cavalos que vão e cria a checklist do material que o tratador e o cavaleiro têm de levar.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleInterceptAction(openNewCompetitionModal)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold rounded-xl cursor-pointer shadow-xs"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Adicionar Concurso, Cavalos &amp; O que levar</span>
+              </button>
+            </div>
+          ) : (
           <div className="space-y-6">
             {competitionEvents.map((evt) => {
               const currentFilter = competitionChecklistFilter[evt.id] || 'todos';
@@ -2145,6 +2204,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               );
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -3476,12 +3536,17 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
 
       {/* MODAL: NOVO CONCURSO / COMPETITION HUB */}
       {showNewCompetitionModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-[#e5dfd3]">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 space-y-4 shadow-2xl border border-[#e5dfd3] my-auto max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
-              <h3 className="font-display font-bold text-base text-[#1e2420]">
-                🏆 Novo Evento / Concurso no Hub
-              </h3>
+              <div>
+                <h3 className="font-display font-bold text-base text-[#1e2420]">
+                  🏆 Novo Concurso &amp; Lista do que Levar
+                </h3>
+                <p className="text-[11px] text-[#5c645e]">
+                  Define o concurso, os cavalos que vão e todo o material a preparar.
+                </p>
+              </div>
               <button type="button" onClick={() => setShowNewCompetitionModal(false)} className="cursor-pointer">
                 <X className="w-5 h-5 text-[#5c645e]" />
               </button>
@@ -3492,56 +3557,302 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 e.preventDefault();
                 const form = e.target as HTMLFormElement;
                 const fd = new FormData(form);
-                const code = `EF-${(fd.get('name') as string).substring(0, 4).toUpperCase()}-${Math.floor(10 + Math.random() * 89)}`;
-                const newEvt: CompetitionHubEvent = {
-                  id: `che-${Date.now()}`,
-                  name: (fd.get('name') as string) || 'Concurso Nacional',
-                  location: (fd.get('location') as string) || 'Portugal',
-                  startDate: (fd.get('startDate') as string) || '2026-12-01',
-                  endDate: (fd.get('endDate') as string) || '2026-12-04',
-                  accessCode: code,
-                  status: 'Próximo',
-                  horses: horses.slice(0, 2).map((h) => ({
+                const eventName = String(fd.get('name') || '').trim() || 'Concurso Nacional';
+                const location = String(fd.get('location') || '').trim() || 'Portugal';
+                const startDate = String(fd.get('startDate') || '') || new Date().toISOString().split('T')[0];
+                const endDate = String(fd.get('endDate') || '') || startDate;
+                const code = `EF-${eventName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase() || 'COMP'}-${Math.floor(10 + Math.random() * 89)}`;
+
+                const parsedClasses = newCompClassesInput
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                const classesList = parsedClasses.length > 0 ? parsedClasses : ['1.20m'];
+
+                const selectedTeamHorses = horses
+                  .filter((h) => newCompSelectedHorseIds.includes(h.id))
+                  .map((h) => ({
                     horseId: h.id,
                     horseName: h.name,
-                    classes: ['1.20m', '1.30m'],
+                    classes: classesList,
+                    riderName: h.riderName || userSession.name,
+                  }));
+
+                const extraCustomHorses = newCompCustomHorses.map((horseName, idx) => ({
+                  horseId: `custom-horse-${Date.now()}-${idx}`,
+                  horseName,
+                  classes: classesList,
+                  riderName: userSession.name,
+                }));
+
+                const pendingCustomHorse = newCompCustomHorseInput.trim();
+                if (pendingCustomHorse) {
+                  extraCustomHorses.push({
+                    horseId: `custom-horse-${Date.now()}-last`,
+                    horseName: pendingCustomHorse,
+                    classes: classesList,
                     riderName: userSession.name,
-                  })),
+                  });
+                }
+
+                const finalPackList = [...newCompPackItems];
+                if (newCompPackInput.trim()) {
+                  finalPackList.push({
+                    item: newCompPackInput.trim(),
+                    category: newCompPackCategory,
+                  });
+                }
+
+                const newEvt: CompetitionHubEvent = {
+                  id: `che-${Date.now()}`,
+                  name: eventName,
+                  location,
+                  startDate,
+                  endDate,
+                  accessCode: code,
+                  status: 'Próximo',
+                  horses: [...selectedTeamHorses, ...extraCustomHorses],
                   teamMembers: [userSession.name],
-                  checklist: [
-                    { id: `chk-${Date.now()}-1`, item: 'Passaportes FEI e vacinas atualizadas', category: 'Documentos', assignedTo: userSession.name, status: 'Pendente' },
-                    { id: `chk-${Date.now()}-2`, item: 'Selas e cabeçadas de concurso', category: 'Selas & Arreios', assignedTo: userSession.name, status: 'Pendente' },
-                    { id: `chk-${Date.now()}-3`, item: 'Fardos de feno e ração desportiva', category: 'Alimentação', assignedTo: userSession.name, status: 'Pendente' },
-                  ],
+                  checklist: finalPackList.map((entry, idx) => ({
+                    id: `chk-${Date.now()}-${idx + 1}`,
+                    item: entry.item,
+                    category: entry.category,
+                    assignedTo: userSession.name,
+                    status: 'Pendente',
+                  })),
                 };
                 onCreateCompetitionEvent(newEvt);
                 setShowNewCompetitionModal(false);
               }}
-              className="space-y-3 text-xs"
+              className="space-y-4 text-xs"
             >
-              <div>
-                <label className="block font-semibold mb-1">Nome do Concurso *</label>
-                <input name="name" required placeholder="Ex: CSN-A Sociedade Hípica Portuguesa" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Localização *</label>
-                <input name="location" required placeholder="Ex: Hipódromo Campo Grande, Lisboa" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-semibold mb-1">Data Início</label>
-                  <input name="startDate" type="date" required className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+              {/* 1. Dados do Concurso */}
+              <div className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-2.5">
+                <div className="font-bold text-[#1c3a2d] uppercase tracking-wider text-[11px]">
+                  1. Concurso que vais
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Data Fim</label>
-                  <input name="endDate" type="date" required className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                  <label className="block font-semibold mb-1">Nome do Concurso *</label>
+                  <input
+                    name="name"
+                    required
+                    placeholder="Ex: CSN-A Vilamoura / CSI2* Vejer / SHP"
+                    className="w-full p-2 border border-[#e5dfd3] rounded-lg bg-white focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Localização *</label>
+                  <input
+                    name="location"
+                    required
+                    placeholder="Ex: Vilamoura Equestrian Centre / Campo Grande, Lisboa"
+                    className="w-full p-2 border border-[#e5dfd3] rounded-lg bg-white focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1">Data Início *</label>
+                    <input
+                      name="startDate"
+                      type="date"
+                      required
+                      defaultValue={new Date().toISOString().split('T')[0]}
+                      className="w-full p-2 border border-[#e5dfd3] rounded-lg bg-white focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Data Fim *</label>
+                    <input
+                      name="endDate"
+                      type="date"
+                      required
+                      defaultValue={new Date().toISOString().split('T')[0]}
+                      className="w-full p-2 border border-[#e5dfd3] rounded-lg bg-white focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
                 </div>
               </div>
+
+              {/* 2. Cavalos que vão */}
+              <div className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-2.5">
+                <div className="font-bold text-[#1c3a2d] uppercase tracking-wider text-[11px]">
+                  2. Cavalos que vão ao concurso
+                </div>
+                {horses.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {horses.map((h) => {
+                      const checked = newCompSelectedHorseIds.includes(h.id);
+                      return (
+                        <button
+                          key={h.id}
+                          type="button"
+                          onClick={() =>
+                            setNewCompSelectedHorseIds((prev) =>
+                              prev.includes(h.id) ? prev.filter((id) => id !== h.id) : [...prev, h.id]
+                            )
+                          }
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                            checked
+                              ? 'bg-[#1c3a2d] text-white border-[#1c3a2d]'
+                              : 'bg-white text-[#1e2420] border-[#e5dfd3] hover:border-[#1c3a2d]'
+                          }`}
+                        >
+                          <span>{checked ? '✓' : '+'}</span>
+                          <span>🐴 {h.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Adicionar outro cavalo manualmente */}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newCompCustomHorseInput}
+                    onChange={(e) => setNewCompCustomHorseInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && newCompCustomHorseInput.trim()) {
+                        e.preventDefault();
+                        setNewCompCustomHorses((prev) => [...prev, newCompCustomHorseInput.trim()]);
+                        setNewCompCustomHorseInput('');
+                      }
+                    }}
+                    placeholder="Escreve o nome de outro cavalo (ex: Relâmpago)"
+                    className="flex-1 p-2 border border-[#e5dfd3] rounded-lg bg-white focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newCompCustomHorseInput.trim()) return;
+                      setNewCompCustomHorses((prev) => [...prev, newCompCustomHorseInput.trim()]);
+                      setNewCompCustomHorseInput('');
+                    }}
+                    className="px-3 py-2 rounded-lg bg-[#9a5b32] hover:bg-[#824b28] text-white font-bold cursor-pointer shrink-0"
+                  >
+                    + Cavalo
+                  </button>
+                </div>
+
+                {newCompCustomHorses.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {newCompCustomHorses.map((hName, idx) => (
+                      <span
+                        key={`${hName}-${idx}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-950 font-semibold text-[11px]"
+                      >
+                        🐴 {hName}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewCompCustomHorses((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-amber-700 hover:text-rose-600 cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block font-semibold mb-1 text-[11px] text-[#5c645e]">
+                    Provas / Alturas (separadas por vírgula)
+                  </label>
+                  <input
+                    type="text"
+                    value={newCompClassesInput}
+                    onChange={(e) => setNewCompClassesInput(e.target.value)}
+                    placeholder="Ex: 1.20m, 1.30m, Grande Prémio"
+                    className="w-full p-2 border border-[#e5dfd3] rounded-lg bg-white focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                </div>
+              </div>
+
+              {/* 3. O que levar (Checklist) */}
+              <div className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-2.5">
+                <div className="font-bold text-[#1c3a2d] uppercase tracking-wider text-[11px]">
+                  3. O que levar ({newCompPackItems.length} itens)
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={newCompPackInput}
+                    onChange={(e) => setNewCompPackInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && newCompPackInput.trim()) {
+                        e.preventDefault();
+                        setNewCompPackItems((prev) => [
+                          ...prev,
+                          { item: newCompPackInput.trim(), category: newCompPackCategory },
+                        ]);
+                        setNewCompPackInput('');
+                      }
+                    }}
+                    placeholder="Ex: Casaca de concurso, caneleiras, baldes, kit vet..."
+                    className="flex-1 p-2 border border-[#e5dfd3] rounded-lg bg-white focus:outline-none focus:border-[#1c3a2d]"
+                  />
+                  <select
+                    value={newCompPackCategory}
+                    onChange={(e) => setNewCompPackCategory(e.target.value as ChecklistItem['category'])}
+                    className="p-2 border border-[#e5dfd3] rounded-lg bg-white text-xs"
+                  >
+                    <option value="Selas & Arreios">Selas &amp; Arreios</option>
+                    <option value="Têxtil & Mantas">Têxtil &amp; Mantas</option>
+                    <option value="Higiene & Farmácia">Higiene &amp; Farmácia</option>
+                    <option value="Alimentação">Alimentação</option>
+                    <option value="Documentos">Documentos</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newCompPackInput.trim()) return;
+                      setNewCompPackItems((prev) => [
+                        ...prev,
+                        { item: newCompPackInput.trim(), category: newCompPackCategory },
+                      ]);
+                      setNewCompPackInput('');
+                    }}
+                    className="px-3 py-2 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white font-bold cursor-pointer shrink-0"
+                  >
+                    + Item
+                  </button>
+                </div>
+
+                <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                  {newCompPackItems.map((entry, idx) => (
+                    <div
+                      key={`${entry.item}-${idx}`}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-[#e5dfd3]"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="px-1.5 py-0.5 rounded bg-[#f1ede4] text-[#5c645e] text-[10px] font-semibold shrink-0">
+                          {entry.category}
+                        </span>
+                        <span className="text-[#1e2420] font-medium truncate">{entry.item}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewCompPackItems((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="text-[#5c645e] hover:text-rose-600 p-0.5 cursor-pointer shrink-0"
+                        title="Remover item"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               <button
                 type="submit"
-                className="w-full py-2.5 bg-[#1c3a2d] text-white font-semibold rounded-xl text-xs hover:bg-[#142a20] cursor-pointer mt-2"
+                className="w-full py-3 bg-[#1c3a2d] text-white font-bold rounded-xl text-xs sm:text-sm hover:bg-[#142a20] cursor-pointer shadow-sm"
               >
-                Criar Concurso & Gerar Código de Partilha
+                Guardar Concurso, Cavalos &amp; Lista do que Levar
               </button>
             </form>
           </div>
