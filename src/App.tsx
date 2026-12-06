@@ -58,6 +58,7 @@ import { AccessGateView } from './components/AccessGateView';
 import { GroomJobBoardView } from './components/GroomJobBoardView';
 import { RegistrationModal } from './components/RegistrationModal';
 import { UserProfileModal, type UserProfileUpdates } from './components/UserProfileModal';
+import { LegalPrivacyModal, type LegalTab } from './components/LegalPrivacyModal';
 import {
   buildLocalFallbackTeamCode,
   fetchOrCreateRiderTeam,
@@ -900,6 +901,14 @@ export function App() {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showVipModal, setShowVipModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
+  const [cookieNoticeDismissed, setCookieNoticeDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('equiflow_cookie_notice_ack') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   // Cloud Store Hydration & Auto-Sync for ALL shared app collections (Upstash Redis)
   const cloudStoreReadyRef = useRef<boolean>(false);
@@ -1659,6 +1668,7 @@ export function App() {
       phone: rider.phone,
       nif: rider.nif,
       passwordHash: rider.passwordHash,
+      gdprConsentAt: rider.gdprConsentAt,
       city: rider.city,
       region: rider.region,
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
@@ -1718,6 +1728,7 @@ export function App() {
       phone: pro.phone || '+351 912 000 111',
       nif: pro.nif,
       passwordHash: pro.passwordHash,
+      gdprConsentAt: pro.gdprConsentAt,
       city: pro.city,
       region: pro.region,
       avatar: pro.avatar,
@@ -1895,6 +1906,7 @@ export function App() {
     email: string;
     nif?: string;
     passwordHash?: string;
+    gdprConsentAt?: string;
     role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador';
     region: string;
     city: string;
@@ -1909,6 +1921,7 @@ export function App() {
       phone: lead.phone,
       nif: lead.nif,
       passwordHash: lead.passwordHash,
+      gdprConsentAt: lead.gdprConsentAt,
       city: lead.city,
       region: lead.region as Region,
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
@@ -3072,6 +3085,7 @@ export function App() {
             lang={lang}
             onChangeLang={setLang}
             onDirectRegisterLead={handleDirectRegisterLead}
+            onOpenLegal={(tab) => setLegalModalTab(tab)}
           />
         )}
           </>
@@ -3113,6 +3127,7 @@ export function App() {
         onRegisterRider={handleRegisterRider}
         onRegisterPro={handleRegisterPro}
         lang={lang}
+        onOpenLegal={(tab) => setLegalModalTab(tab)}
       />
 
       {/* Registration Success / Pending Approval Modal */}
@@ -3264,6 +3279,21 @@ export function App() {
           };
         })()}
         onSaveProfile={handleSaveUserProfile}
+        onOpenLegal={(tab) => setLegalModalTab(tab)}
+        onAccountDeleted={() => {
+          const deletedId = userSession.id;
+          setRegisteredUsers((prev) => prev.filter((u) => u.id !== deletedId));
+          setUserSession({ id: 'guest', name: 'Visitante', role: 'visitante' });
+          setActiveTab('discover');
+          showToast('A tua conta e os teus dados pessoais foram eliminados permanentemente (RGPD).');
+        }}
+      />
+
+      {/* Política de Privacidade (RGPD), Termos e Cookies Modal */}
+      <LegalPrivacyModal
+        isOpen={legalModalTab !== null}
+        initialTab={legalModalTab || 'privacy'}
+        onClose={() => setLegalModalTab(null)}
       />
 
       {/* Install App Banner (PWA / Mobile) */}
@@ -3283,14 +3313,70 @@ export function App() {
         />
       )}
 
+      {/* Aviso Transparente de Armazenamento Essencial / Cookies (Diretiva ePrivacy UE) */}
+      {!cookieNoticeDismissed && activeTab !== 'admin' && (
+        <div className="fixed bottom-16 md:bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-40 bg-[#1c3a2d] text-[#f9f7f2] rounded-2xl shadow-2xl border border-white/15 p-3.5 text-xs animate-fade-in">
+          <p className="leading-relaxed text-white/90">
+            🔒 A <strong>EquiFlow</strong> utiliza apenas armazenamento local essencial para manter a tua sessão (sem cookies de publicidade ou tracking). Os dados são alojados na <strong>União Europeia (RGPD)</strong>.
+          </p>
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setLegalModalTab('privacy')}
+              className="text-[11px] text-amber-300 hover:underline font-semibold cursor-pointer"
+            >
+              Política de Privacidade &amp; Cookies
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCookieNoticeDismissed(true);
+                try {
+                  localStorage.setItem('equiflow_cookie_notice_ack', '1');
+                } catch {
+                  // ignore
+                }
+              }}
+              className="px-3 py-1 rounded-lg bg-white text-[#1c3a2d] font-bold text-[11px] hover:bg-[#f1ede4] transition-colors cursor-pointer"
+            >
+              Compreendi
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Footer (Hidden on Admin & Instagram Bio) */}
       {activeTab !== 'admin' && activeTab !== 'instagram' && (
         <footer className="border-t border-[#e5dfd3] bg-white/60 py-6 mt-12 pb-24 md:pb-6">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#5c645e]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5c645e]">
             <span>
-              <strong className="text-[#1e2420]">EquiFlow</strong> — Encontrar → Filtrar → Confiar → Comparar → Contactar → Reservar → Resolver
+              <strong className="text-[#1e2420]">EquiFlow</strong> — Portugal &amp; Espanha • Dados alojados na União Europeia (RGPD)
             </span>
-            <span>MVP • Setor Equestre Portugal</span>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('privacy')}
+                className="hover:text-[#1c3a2d] hover:underline font-medium cursor-pointer"
+              >
+                Política de Privacidade (RGPD)
+              </button>
+              <span className="text-[#d6cfc2]">•</span>
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('terms')}
+                className="hover:text-[#1c3a2d] hover:underline font-medium cursor-pointer"
+              >
+                Termos e Condições
+              </button>
+              <span className="text-[#d6cfc2]">•</span>
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('cookies')}
+                className="hover:text-[#1c3a2d] hover:underline font-medium cursor-pointer"
+              >
+                Cookies
+              </button>
+            </div>
           </div>
         </footer>
       )}

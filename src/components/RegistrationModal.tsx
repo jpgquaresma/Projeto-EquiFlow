@@ -30,6 +30,7 @@ interface RegistrationModalProps {
   onRegisterRider: (rider: RiderProfile) => void | Promise<void>;
   onRegisterPro: (pro: Professional) => void | Promise<void>;
   lang?: AppLanguage;
+  onOpenLegal?: (tab: 'privacy' | 'terms' | 'cookies') => void;
 }
 
 const REGIONS: Region[] = [
@@ -91,6 +92,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   onRegisterRider,
   onRegisterPro,
   lang = 'pt',
+  onOpenLegal,
 }) => {
   const t = TRANSLATIONS[lang];
   const [selectedType, setSelectedType] = useState<AccountType>('cavaleiro');
@@ -103,6 +105,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [nif, setNif] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [gdprAccepted, setGdprAccepted] = useState(false);
   const [region, setRegion] = useState<Region>('Lisboa & Tejo');
   const [city, setCity] = useState('');
   const [bio, setBio] = useState('');
@@ -213,6 +216,11 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       return;
     }
 
+    if (!gdprAccepted) {
+      setFormError('Para concluir o registo tens de aceitar a Política de Privacidade (RGPD) e os Termos e Condições.');
+      return;
+    }
+
     // Validate Mandatory Payment Method
     if (paymentType === 'mbway') {
       const cleanPhone = (mbWayPhone || phone).replace(/[^0-9]/g, '');
@@ -260,6 +268,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
     setIsSubmitting(true);
     try {
       const passwordHash = await hashPassword(password);
+      const gdprConsentAt = new Date().toISOString();
       if (selectedType === 'cavaleiro') {
         await onRegisterRider({
           name: name.trim(),
@@ -267,6 +276,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
           phone: phone.trim(),
           nif: nifCheck.normalized,
           passwordHash,
+          gdprConsentAt,
           riderType,
           discipline,
           region,
@@ -298,6 +308,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         phone: phone.trim(),
         nif: nifCheck.normalized,
         passwordHash,
+        gdprConsentAt,
         category,
         headline: headline.trim() || `${category} na zona de ${region}`,
         region,
@@ -1194,6 +1205,38 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   <strong>Validação Obrigatória:</strong> Nenhuma cobrança é efetuada no ato do registo. O método é guardado com segurança para faturas, caução e reservas na rede EquiFlow.
                 </span>
               </div>
+            </div>
+
+            {/* RGPD Consent Checkbox (Mandatory — Art. 6.º e 7.º RGPD) */}
+            <div className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3]">
+              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-[#353d37] leading-relaxed">
+                <input
+                  type="checkbox"
+                  checked={gdprAccepted}
+                  onChange={(e) => setGdprAccepted(e.target.checked)}
+                  required
+                  className="mt-0.5 w-4 h-4 rounded border-[#c7bfb0] accent-[#1c3a2d] shrink-0 cursor-pointer"
+                />
+                <span>
+                  Li e aceito a{' '}
+                  <button
+                    type="button"
+                    onClick={() => onOpenLegal?.('privacy')}
+                    className="font-semibold text-[#1c3a2d] underline hover:text-[#9a5b32] cursor-pointer"
+                  >
+                    Política de Privacidade (RGPD)
+                  </button>{' '}
+                  e os{' '}
+                  <button
+                    type="button"
+                    onClick={() => onOpenLegal?.('terms')}
+                    className="font-semibold text-[#1c3a2d] underline hover:text-[#9a5b32] cursor-pointer"
+                  >
+                    Termos e Condições
+                  </button>{' '}
+                  da EquiFlow, autorizando o tratamento dos meus dados (incluindo NIF/DNI) alojados na União Europeia para gestão da minha conta. *
+                </span>
+              </label>
             </div>
 
             {/* Action Buttons */}

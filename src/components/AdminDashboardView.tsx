@@ -163,13 +163,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         setIsPinUnlocked(true);
         showNotification('Acesso do Gestor Autorizado com Sucesso! 🔓');
         flushPendingSyncQueue(next)
-          .then((res) => {
-            if (res.flushed > 0 && onRefreshCloudUsers) {
+          .then(() => {
+            if (onRefreshCloudUsers) {
               return onRefreshCloudUsers();
             }
             return undefined;
           })
-          .catch(() => {});
+          .catch(() => {
+            if (onRefreshCloudUsers) {
+              onRefreshCloudUsers();
+            }
+          });
       } else {
         setPinError('Código PIN incorreto. Tente novamente.');
         setTimeout(() => setPinDigits(''), 700);

@@ -3,7 +3,8 @@ import {
   X,
 } from 'lucide-react';
 import type { UserSession, RegisteredUser } from '../types/equiflow';
-import { verifyPassword } from '../utils/passwordHash';
+import { hashPassword, verifyPassword } from '../utils/passwordHash';
+import { loginUserViaCloud } from '../services/cloudRegistrations';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -23,11 +24,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
   if (!isOpen) return null;
 
   const handleCustomLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setError(null);
 
     if (!email.trim()) {
@@ -49,41 +52,81 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       return;
     }
 
-    // Check registered users list for approval status & password
-    const existing = registeredUsers.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (existing) {
-      if (existing.accessStatus === 'pendente') {
-        setError('⏳ O teu registo foi submetido com sucesso mas ainda está a aguardar aprovação pelo Gestor da EquiFlow. Assim que o Gestor validar o teu perfil, terás acesso imediato.');
-        return;
-      }
-      if (existing.accessStatus === 'bloqueado') {
-        setError('🔒 O acesso a esta conta foi suspenso pela administração da EquiFlow.');
+    setIsLoading(true);
+    try {
+      const passwordHash = password ? await hashPassword(password) : '';
+      const cloudRes = await loginUserViaCloud(email.trim(), passwordHash);
+
+      if (cloudRes.ok && cloudRes.user) {
+        const u = cloudRes.user;
+        onLogin({
+          id: u.id,
+          name: u.name,
+          role: u.role === 'Cavaleiro' ? 'cavaleiro' : 'tratador',
+          category:
+            u.role === 'Groom'
+              ? 'Groom / Tratador'
+              : u.role === 'Ferrador'
+              ? 'Ferrador'
+              : u.role === 'Veterinário'
+              ? 'Veterinário / Emergência'
+              : undefined,
+          email: u.email,
+          phone: u.phone,
+          city: u.city,
+          region: u.region,
+          avatar: u.avatar,
+          bio: u.bio,
+          competencies: u.competencies,
+          isVip: u.isVip,
+          accessStatus: 'aprovado',
+        });
+        onClose();
         return;
       }
 
-      if (existing.passwordHash) {
-        const validPass = await verifyPassword(password, existing.passwordHash);
-        if (!validPass) {
-          setError('❌ Palavra-passe incorreta. Verifica a palavra-passe que criaste no cadastro e tenta novamente.');
+      if (!cloudRes.networkError) {
+        setError(cloudRes.error || 'Não foi possível iniciar sessão. Verifica os teus dados.');
+        return;
+      }
+
+      // Offline fallback to local registeredUsers cache
+      const existing = registeredUsers.find(
+        (u) => u.email && u.email.toLowerCase() === email.trim().toLowerCase()
+      );
+      if (existing) {
+        if (existing.accessStatus === 'pendente') {
+          setError('⏳ O teu registo foi submetido com sucesso mas ainda está a aguardar aprovação pelo Gestor da EquiFlow.');
           return;
         }
+        if (existing.accessStatus === 'bloqueado') {
+          setError('🔒 O acesso a esta conta foi suspenso pela administração da EquiFlow.');
+          return;
+        }
+        if (existing.passwordHash) {
+          const validPass = await verifyPassword(password, existing.passwordHash);
+          if (!validPass) {
+            setError('❌ Palavra-passe incorreta. Verifica a palavra-passe que criaste no cadastro e tenta novamente.');
+            return;
+          }
+        }
+        onLogin({
+          id: existing.id,
+          name: existing.name,
+          role: existing.role === 'Cavaleiro' ? 'cavaleiro' : 'tratador',
+          category: existing.role === 'Groom' ? 'Groom / Tratador' : existing.role === 'Ferrador' ? 'Ferrador' : existing.role === 'Veterinário' ? 'Veterinário / Emergência' : undefined,
+          email: existing.email,
+          isVip: existing.isVip,
+          accessStatus: 'aprovado',
+        });
+        onClose();
+        return;
       }
 
-      onLogin({
-        id: existing.id,
-        name: existing.name,
-        role: existing.role === 'Cavaleiro' ? 'cavaleiro' : 'tratador',
-        category: existing.role === 'Groom' ? 'Groom / Tratador' : existing.role === 'Ferrador' ? 'Ferrador' : existing.role === 'Veterinário' ? 'Veterinário / Emergência' : undefined,
-        email: existing.email,
-        isVip: existing.isVip,
-        accessStatus: 'aprovado',
-      });
-      onClose();
-      return;
+      setError('Este email ainda não tem conta criada na EquiFlow. Por favor faz primeiro o teu cadastro no botão abaixo.');
+    } finally {
+      setIsLoading(false);
     }
-
-    // New unknown user email without registration
-    setError('Este email ainda não tem conta criada na EquiFlow. Por favor faz primeiro o teu cadastro no botão abaixo.');
   };
 
   return (
@@ -153,9 +196,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
           <button
             type="submit"
-            className="w-full py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+            disabled={isLoading}
+            className="w-full py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors cursor-pointer"
           >
-            Entrar na Conta
+            {isLoading ? 'A validar credenciais...' : 'Entrar na Conta'}
           </button>
         </form>
 

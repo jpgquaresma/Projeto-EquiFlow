@@ -280,21 +280,27 @@ export async function flushPendingSyncQueue(
  * Authoritative fetch from /api/registrations.
  */
 export async function fetchRegistrationsFromCloud(
-  initialFallback: RegisteredUser[] = []
+  initialFallback: RegisteredUser[] = [],
+  explicitAdminPin?: string
 ): Promise<CloudFetchResult> {
   if (readPendingQueue().length > 0) {
-    await flushPendingSyncQueue();
+    await flushPendingSyncQueue(explicitAdminPin);
   }
 
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
+    const pin = getAdminPinHeader(explicitAdminPin);
+    const reqHeaders: Record<string, string> = {
+      'Cache-Control': 'no-cache',
+    };
+    if (pin) {
+      reqHeaders['x-admin-pin'] = pin;
+    }
     const res = await fetch(API_BASE, {
       method: 'GET',
       cache: 'no-store',
-      headers: {
-        'Cache-Control': 'no-cache',
-      },
+      headers: reqHeaders,
       signal: controller.signal,
     });
     clearTimeout(timeout);
@@ -848,6 +854,100 @@ export async function updatePromoCampaignStatus(
     return {
       ok: false,
       synced: false,
+      error: err instanceof Error ? err.message : 'Sem ligação ao servidor',
+    };
+  }
+}
+
+
+export interface CloudLoginResult {
+  ok: boolean;
+  user?: RegisteredUser;
+  code?: string;
+  error?: string;
+  networkError?: boolean;
+}
+
+export async function loginUserViaCloud(
+  email: string,
+  passwordHash: string
+): Promise<CloudLoginResult> {
+  try {
+    const res = await fetch(`${API_BASE}?action=login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), passwordHash }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.user) {
+      return { ok: true, user: data.user as RegisteredUser };
+    }
+    return {
+      ok: false,
+      code: typeof data?.code === 'string' ? data.code : undefined,
+      error: typeof data?.error === 'string' ? data.error : `Erro HTTP ${res.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      networkError: true,
+      error: err instanceof Error ? err.message : 'Sem ligação ao servidor',
+    };
+  }
+}
+
+export async function exportUserDataFromCloud(params: {
+  userId?: string;
+  email?: string;
+  passwordHash?: string;
+}): Promise<{ ok: boolean; payload?: unknown; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}?action=export`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data) {
+      return { ok: true, payload: data };
+    }
+    return {
+      ok: false,
+      error: typeof data?.error === 'string' ? data.error : `Erro HTTP ${res.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Sem ligação ao servidor',
+    };
+  }
+}
+
+export async function deleteOwnAccountFromCloud(params: {
+  userId?: string;
+  email?: string;
+  passwordHash?: string;
+}): Promise<{ ok: boolean; deletedId?: string; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}?action=delete-self`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.success) {
+      if (params.userId) {
+        writeLocalUsers(readLocalUsers().filter((u) => u.id !== params.userId));
+      }
+      return { ok: true, deletedId: data.deletedId };
+    }
+    return {
+      ok: false,
+      error: typeof data?.error === 'string' ? data.error : `Erro HTTP ${res.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
       error: err instanceof Error ? err.message : 'Sem ligação ao servidor',
     };
   }

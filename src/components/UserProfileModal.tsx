@@ -11,8 +11,16 @@ import {
   Award,
   FileText,
   Trash2,
+  Download,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import type { Region, UserSession } from '../types/equiflow';
+import {
+  exportUserDataFromCloud,
+  deleteOwnAccountFromCloud,
+} from '../services/cloudRegistrations';
+import { hashPassword } from '../utils/passwordHash';
 
 export interface UserProfileUpdates {
   name: string;
@@ -38,6 +46,8 @@ interface UserProfileModalProps {
     region?: Region;
   };
   onSaveProfile: (updates: UserProfileUpdates) => Promise<void> | void;
+  onAccountDeleted?: () => void;
+  onOpenLegal?: (tab: 'privacy' | 'terms' | 'cookies') => void;
 }
 
 const REGIONS: Region[] = [
@@ -113,6 +123,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   userSession,
   initialProfile,
   onSaveProfile,
+  onAccountDeleted,
+  onOpenLegal,
 }) => {
   const [name, setName] = useState(initialProfile?.name || userSession.name || '');
   const [avatar, setAvatar] = useState(initialProfile?.avatar || userSession.avatar || '');
@@ -129,6 +141,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [gdprPassword, setGdprPassword] = useState('');
+  const [gdprMessage, setGdprMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [gdprBusy, setGdprBusy] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -143,6 +159,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       setPhotoError(null);
       setSavedNotice(false);
       setNewCompetency('');
+      setGdprPassword('');
+      setGdprMessage(null);
+      setConfirmDeleteOpen(false);
     }
   }, [isOpen, initialProfile, userSession]);
 
@@ -208,6 +227,67 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       }, 900);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleExportMyData = async () => {
+    setGdprBusy(true);
+    setGdprMessage(null);
+    try {
+      const passwordHash = gdprPassword ? await hashPassword(gdprPassword) : '';
+      const res = await exportUserDataFromCloud({
+        userId: userSession.id,
+        email: userSession.email,
+        passwordHash,
+      });
+      if (!res.ok) {
+        setGdprMessage({
+          type: 'err',
+          text: res.error || 'Confirma a tua palavra-passe abaixo para exportar os teus dados.',
+        });
+        return;
+      }
+      const blob = new Blob([JSON.stringify(res.payload, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `equiflow-dados-rgpd-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setGdprMessage({
+        type: 'ok',
+        text: 'Os teus dados pessoais foram descarregados em formato JSON (Art. 15.º e 20.º RGPD).',
+      });
+    } finally {
+      setGdprBusy(false);
+    }
+  };
+
+  const handleDeleteMyAccount = async () => {
+    setGdprBusy(true);
+    setGdprMessage(null);
+    try {
+      const passwordHash = gdprPassword ? await hashPassword(gdprPassword) : '';
+      const res = await deleteOwnAccountFromCloud({
+        userId: userSession.id,
+        email: userSession.email,
+        passwordHash,
+      });
+      if (!res.ok) {
+        setGdprMessage({
+          type: 'err',
+          text: res.error || 'Não foi possível eliminar a conta. Confirma a tua palavra-passe.',
+        });
+        return;
+      }
+      onClose();
+      onAccountDeleted?.();
+    } finally {
+      setGdprBusy(false);
     }
   };
 
@@ -464,6 +544,103 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               <span>Perfil atualizado e guardado na cloud!</span>
+            </div>
+          )}
+
+          {/* 5. Privacidade & Direitos RGPD (UE) */}
+          {userSession.role !== 'admin' && (
+            <div className="p-4 rounded-2xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#1e2420]">
+                  <ShieldCheck className="w-4 h-4 text-[#1c3a2d]" />
+                  <span>Privacidade &amp; Direitos RGPD (União Europeia)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal?.('privacy')}
+                  className="text-[11px] font-semibold text-[#1c3a2d] underline hover:text-[#9a5b32] cursor-pointer"
+                >
+                  Ler Política RGPD
+                </button>
+              </div>
+              <p className="text-[11px] text-[#5c645e] leading-relaxed">
+                Ao abrigo do RGPD (UE 2016/679), podes descarregar uma cópia dos teus dados ou eliminar permanentemente a tua conta da base de dados.
+              </p>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#1e2420] mb-1">
+                  Confirma a tua palavra-passe (para exportar ou eliminar conta)
+                </label>
+                <input
+                  type="password"
+                  value={gdprPassword}
+                  onChange={(e) => setGdprPassword(e.target.value)}
+                  placeholder="Introduz a tua palavra-passe atual"
+                  className="w-full px-3 py-1.5 rounded-lg border border-[#e5dfd3] bg-white text-xs text-[#1e2420] focus:outline-none focus:border-[#1c3a2d]"
+                />
+              </div>
+
+              {gdprMessage && (
+                <div
+                  className={`p-2.5 rounded-xl text-[11px] font-medium ${
+                    gdprMessage.type === 'ok'
+                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                      : 'bg-rose-50 border border-rose-200 text-rose-700'
+                  }`}
+                >
+                  {gdprMessage.text}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={gdprBusy}
+                  onClick={handleExportMyData}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#1c3a2d]/30 text-[#1c3a2d] hover:bg-[#1c3a2d] hover:text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Exportar os Meus Dados (JSON)</span>
+                </button>
+
+                {!confirmDeleteOpen ? (
+                  <button
+                    type="button"
+                    disabled={gdprBusy}
+                    onClick={() => setConfirmDeleteOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Eliminar a Minha Conta</span>
+                  </button>
+                ) : (
+                  <div className="w-full p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                    <div className="flex items-start gap-2 text-[11px] text-rose-800">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Ação irreversível:</strong> a tua conta e dados pessoais serão apagados permanentemente da base de dados da EquiFlow.
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={gdprBusy}
+                        onClick={handleDeleteMyAccount}
+                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        {gdprBusy ? 'A eliminar...' : 'Confirmar Eliminação Permanente'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteOpen(false)}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-[#e5dfd3] text-[#5c645e] text-xs font-medium cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

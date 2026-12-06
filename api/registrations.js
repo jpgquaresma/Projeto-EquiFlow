@@ -13,6 +13,7 @@ const UPDATABLE_FIELDS = new Set([
   'phone',
   'nif',
   'passwordHash',
+  'gdprConsentAt',
   'city',
   'region',
   'notes',
@@ -62,6 +63,38 @@ function stripUnsafeKeys(obj) {
     clean[key] = value;
   }
   return clean;
+}
+
+/**
+ * RGPD / GDPR Data Minimization (Art. 5.º n.º 1 c & f, Art. 32.º):
+ * - Public GET never leaks PII (NIF, email, phone, private notes) or passwordHash.
+ * - Admin & self responses never expose raw passwordHash.
+ */
+function sanitizeUserForPublic(user) {
+  if (!user || typeof user !== 'object') return user;
+  const {
+    passwordHash: _ph,
+    nif: _nif,
+    email: _email,
+    phone: _phone,
+    notes: _notes,
+    gdprConsentAt: _consent,
+    ...publicFields
+  } = user;
+  return {
+    ...publicFields,
+    email: '',
+    phone: '',
+  };
+}
+
+function sanitizeUserForAdminOrSelf(user) {
+  if (!user || typeof user !== 'object') return user;
+  const { passwordHash, ...safeFields } = user;
+  return {
+    ...safeFields,
+    hasPassword: Boolean(passwordHash),
+  };
 }
 
 export function normalizeEmail(email) {
@@ -1272,12 +1305,115 @@ export function createRegistrationsHandler({
 
     if (req.method === 'GET') {
       try {
+        const expectedPin = String(env.ADMIN_PIN || '1304').trim();
+        const providedPin = String(req.headers?.['x-admin-pin'] || '').trim();
+        const isAdmin = Boolean(providedPin && providedPin === expectedPin);
         const { initialized, users } = await adapter.list();
         res.setHeader('X-EquiFlow-Store-Initialized', initialized ? 'true' : 'false');
-        return sendJson(res, 200, sortUsersNewestFirst(users));
+        const sorted = sortUsersNewestFirst(users);
+        const payload = isAdmin
+          ? sorted.map(sanitizeUserForAdminOrSelf)
+          : sorted.map(sanitizeUserForPublic);
+        return sendJson(res, 200, payload);
       } catch (err) {
         return sendJson(res, 500, {
           error: err instanceof Error ? err.message : 'Storage read failed',
+          code: 'STORAGE_ERROR',
+        });
+      }
+    }
+
+    const action = String(parsedReqUrl.searchParams.get('action') || req.query?.action || '').trim().toLowerCase();
+
+    if (req.method === 'POST' && (action === 'login' || action === 'export' || action === 'delete-self')) {
+      let body;
+      try {
+        body = await readJsonBody(req);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON payload' });
+      }
+      const reqEmail = normalizeEmail(body?.email);
+      const reqUserId = typeof body?.userId === 'string' ? body.userId.trim() : '';
+      const reqPasswordHash = typeof body?.passwordHash === 'string' ? body.passwordHash.trim() : '';
+
+      if (!reqEmail && !reqUserId) {
+        return sendJson(res, 400, { error: 'Email ou ID de utilizador obrigatório.' });
+      }
+
+      try {
+        const { users } = await adapter.list();
+        const existing = users.find((u) => {
+          if (reqUserId && u.id === reqUserId) {
+            return !reqEmail || normalizeEmail(u.email) === reqEmail;
+          }
+          return Boolean(reqEmail && normalizeEmail(u.email) === reqEmail);
+        });
+
+        if (!existing) {
+          return sendJson(res, 404, {
+            code: 'NOT_FOUND',
+            error: 'Este email ainda não tem conta criada na EquiFlow. Faz primeiro o teu cadastro.',
+          });
+        }
+
+        if (action === 'login') {
+          if (existing.accessStatus === 'pendente') {
+            return sendJson(res, 403, {
+              code: 'PENDING',
+              error:
+                '⏳ O teu registo foi submetido com sucesso mas ainda está a aguardar aprovação pelo Gestor da EquiFlow. Assim que o Gestor validar o teu perfil, terás acesso imediato.',
+            });
+          }
+          if (existing.accessStatus === 'bloqueado') {
+            return sendJson(res, 403, {
+              code: 'BLOCKED',
+              error: '🔒 O acesso a esta conta foi suspenso pela administração da EquiFlow.',
+            });
+          }
+          if (existing.passwordHash) {
+            if (!reqPasswordHash || existing.passwordHash !== reqPasswordHash) {
+              return sendJson(res, 401, {
+                code: 'INVALID_PASSWORD',
+                error:
+                  '❌ Palavra-passe incorreta. Verifica a palavra-passe que criaste no cadastro e tenta novamente.',
+              });
+            }
+          }
+          return sendJson(res, 200, {
+            success: true,
+            user: sanitizeUserForAdminOrSelf(existing),
+          });
+        }
+
+        // For export and delete-self, verify password if the account has one
+        if (existing.passwordHash && (!reqPasswordHash || existing.passwordHash !== reqPasswordHash)) {
+          return sendJson(res, 401, {
+            code: 'INVALID_PASSWORD',
+            error: 'Palavra-passe incorreta. Confirma a tua palavra-passe para continuar.',
+          });
+        }
+
+        if (action === 'export') {
+          return sendJson(res, 200, {
+            success: true,
+            exportedAt: new Date().toISOString(),
+            regulation: 'RGPD (UE) 2016/679 — Direito de Acesso e Portabilidade (Art. 15.º e 20.º)',
+            controller: 'EquiFlow (Portugal / União Europeia)',
+            dataHosting: 'União Europeia (Irlanda — Upstash Redis / França — Brevo)',
+            user: sanitizeUserForAdminOrSelf(existing),
+          });
+        }
+
+        // action === 'delete-self' (Art. 17.º RGPD — Direito ao Apagamento)
+        await adapter.remove(existing.id);
+        return sendJson(res, 200, {
+          success: true,
+          deletedId: existing.id,
+          message: 'Conta e dados pessoais eliminados permanentemente da base de dados.',
+        });
+      } catch (err) {
+        return sendJson(res, 500, {
+          error: err instanceof Error ? err.message : 'Operation failed',
           code: 'STORAGE_ERROR',
         });
       }
@@ -1332,7 +1468,11 @@ export function createRegistrationsHandler({
           }
         }
         const welcomeEmail = await sendInstagramWelcomeEmail(user, env, fetchImpl, notify, { promoActive });
-        return sendJson(res, created ? 201 : 200, { success: true, user, welcomeEmail });
+        return sendJson(res, created ? 201 : 200, {
+          success: true,
+          user: sanitizeUserForAdminOrSelf(user),
+          welcomeEmail,
+        });
       } catch (err) {
         return sendJson(res, 500, {
           error: err instanceof Error ? err.message : 'Storage write failed',

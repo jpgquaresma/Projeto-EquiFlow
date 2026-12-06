@@ -34,11 +34,13 @@ interface InstagramBioPageViewProps {
     email: string;
     nif?: string;
     passwordHash?: string;
+    gdprConsentAt?: string;
     role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador';
     region: string;
     city: string;
     notes?: string;
   }) => Promise<CloudSyncResult | void> | void;
+  onOpenLegal?: (tab: 'privacy' | 'terms' | 'cookies') => void;
 }
 
 export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
@@ -49,6 +51,7 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
   lang,
   onChangeLang,
   onDirectRegisterLead,
+  onOpenLegal,
 }) => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
@@ -76,6 +79,7 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
   const [nif, setNif] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [gdprAccepted, setGdprAccepted] = useState(false);
   const [role, setRole] = useState<'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador'>('Cavaleiro');
   const [city, setCity] = useState('');
   const [region, setRegion] = useState('Lisboa & Tejo');
@@ -125,6 +129,11 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
       return;
     }
 
+    if (!gdprAccepted) {
+      setFormError('Tens de aceitar a Política de Privacidade (RGPD) e os Termos e Condições para concluir o cadastro.');
+      return;
+    }
+
     const groomDetails =
       role === 'Groom'
         ? `Disponibilidade: ${groomAvailabilityType} (Dias: ${groomDays.join(', ') || 'Flexível'}) • Viatura Própria: ${
@@ -139,6 +148,7 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
     setIsSubmitting(true);
     try {
       const passwordHash = await hashPassword(password);
+      const gdprConsentAt = new Date().toISOString();
       if (onDirectRegisterLead) {
         const res = await onDirectRegisterLead({
           name: name.trim(),
@@ -146,6 +156,7 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
           email: email.trim(),
           nif: nifCheck.normalized,
           passwordHash,
+          gdprConsentAt,
           role,
           region,
           city: city.trim() || region,
@@ -742,6 +753,38 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                   placeholder="Ex: Procuro groom para CSN de Vilamoura / Tenho disponibilidade para fins de semana"
                   className="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d] bg-[#fdfcf9]"
                 />
+              </div>
+
+              {/* RGPD Consent Checkbox (Mandatory — Art. 6.º e 7.º RGPD) */}
+              <div className="p-3 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3]">
+                <label className="flex items-start gap-2.5 cursor-pointer text-[11px] text-[#353d37] leading-relaxed">
+                  <input
+                    type="checkbox"
+                    checked={gdprAccepted}
+                    onChange={(e) => setGdprAccepted(e.target.checked)}
+                    required
+                    className="mt-0.5 w-4 h-4 rounded border-[#c7bfb0] accent-[#1c3a2d] shrink-0 cursor-pointer"
+                  />
+                  <span>
+                    Li e aceito a{' '}
+                    <button
+                      type="button"
+                      onClick={() => onOpenLegal?.('privacy')}
+                      className="font-bold text-[#1c3a2d] underline hover:text-[#9a5b32] cursor-pointer"
+                    >
+                      Política de Privacidade (RGPD)
+                    </button>{' '}
+                    e os{' '}
+                    <button
+                      type="button"
+                      onClick={() => onOpenLegal?.('terms')}
+                      className="font-bold text-[#1c3a2d] underline hover:text-[#9a5b32] cursor-pointer"
+                    >
+                      Termos e Condições
+                    </button>{' '}
+                    da EquiFlow (dados alojados na União Europeia). *
+                  </span>
+                </label>
               </div>
 
               <button
