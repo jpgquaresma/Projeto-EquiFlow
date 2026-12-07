@@ -1615,17 +1615,39 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1">
-                          <a
-                            href={`https://wa.me/${user.phone?.replace(/\D/g, '') || '351939210794'}?text=${encodeURIComponent(
-                              `Olá ${user.name}! Sou o Gestor da EquiFlow (+351 939 210 794). O teu registo de ${user.role} foi recebido e analisado com sucesso!`
-                            )}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-2 py-1.5 text-xs bg-[#25D366]/15 hover:bg-[#25D366]/25 text-emerald-900 border border-emerald-400/40 rounded-lg flex items-center gap-1 transition-all"
-                            title="Enviar WhatsApp direto ao utilizador"
-                          >
-                            <span>📲 WhatsApp</span>
-                          </a>
+                          {(() => {
+                            const rawDigits = (user.phone || '').replace(/\D/g, '');
+                            let waNumber = rawDigits.startsWith('00') ? rawDigits.slice(2) : rawDigits;
+                            if (waNumber.length === 9) {
+                              const isSpain =
+                                (user.region || '').toLowerCase().includes('espanha') ||
+                                /^[67]/.test(waNumber);
+                              waNumber = `${isSpain ? '34' : '351'}${waNumber}`;
+                            }
+                            if (!waNumber) {
+                              return (
+                                <span
+                                  className="px-2 py-1.5 text-xs bg-[#f1ede4] text-[#5c645e] border border-[#e5dfd3] rounded-lg flex items-center gap-1 opacity-60 cursor-not-allowed"
+                                  title="Cliente sem número de telemóvel registado"
+                                >
+                                  <span>📲 Sem nº</span>
+                                </span>
+                              );
+                            }
+                            return (
+                              <a
+                                href={`https://wa.me/${waNumber}?text=${encodeURIComponent(
+                                  `Olá ${user.name}! Sou o Gestor da EquiFlow (+351 939 210 794). O teu registo de ${user.role} foi recebido e analisado com sucesso!`
+                                )}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2 py-1.5 text-xs bg-[#25D366]/15 hover:bg-[#25D366]/25 text-emerald-900 border border-emerald-400/40 rounded-lg flex items-center gap-1 transition-all"
+                                title={`Enviar WhatsApp direto para ${user.name} (+${waNumber})`}
+                              >
+                                <span>📲 WhatsApp</span>
+                              </a>
+                            );
+                          })()}
 
                           {user.accessStatus === 'pendente' ? (
                             <>
