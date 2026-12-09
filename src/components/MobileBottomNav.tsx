@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Briefcase,
   Truck,
-  AlertTriangle,
   Sparkles,
   Trophy,
   Wrench,
@@ -27,7 +26,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   bookingsCount,
   userRole = 'cavaleiro',
   hasVip = false,
-  onEmergencyClick,
+  onEmergencyClick: _onEmergencyClick,
 }) => {
   const groomsTarget: ActiveTab =
     userRole === 'admin'
@@ -145,18 +144,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         </button>
       )}
 
-      {/* Floating SOS Emergency Button on Mobile */}
-      {onEmergencyClick && (
-        <button
-          type="button"
-          onClick={onEmergencyClick}
-          className="md:hidden fixed bottom-20 right-3.5 z-40 bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-full shadow-lg border-2 border-white flex items-center gap-1.5 active:scale-95 transition-all text-xs font-bold"
-          title="SOS Emergência Veterinária"
-        >
-          <AlertTriangle className="w-4 h-4 animate-pulse text-amber-200" />
-          <span className="text-[11px] font-bold">SOS Vet</span>
-        </button>
-      )}
+      {/* Floating SOS button moved to prominent sticky top header in Navbar.tsx */}
 
       <nav
         aria-label="Navegação Móvel"

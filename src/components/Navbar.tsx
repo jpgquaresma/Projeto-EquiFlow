@@ -375,7 +375,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Right Tools: Session / Profile + Language + Urgência 24h */}
-          <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2 shrink-0">
             {/* Live Team Notifications Bell */}
             {(userSession.role === 'cavaleiro' || userSession.role === 'tratador' || userSession.role === 'admin') && (
               <button
@@ -554,7 +554,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     type="button"
                     onClick={() => onChangeLang(code)}
                     aria-label={label}
-                    className={`inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-0.5 px-1 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       isActive
                         ? 'bg-[#1c3a2d] text-white shadow-xs'
                         : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f1ede4]'
@@ -584,17 +584,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {/* Emergency Vet 24h Action (Desktop/Tablet - on mobile handled by floating action button) */}
+            {/* Emergency Vet 24h Action — always prominently visible on Mobile & Desktop */}
             <button
               type="button"
               id="btn-emergency-vet"
               onClick={onEmergencyClick}
-              className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#9a5b32]/40 bg-[#9a5b32]/10 text-[#9a5b32] hover:bg-[#9a5b32] hover:text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              className="flex items-center gap-1 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[10px] md:text-xs font-extrabold shadow-sm transition-colors cursor-pointer shrink-0 active:scale-95"
               title="Apoio veterinário de urgência 24h"
             >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 animate-pulse text-amber-200" />
               <span className="hidden 2xl:inline">Urgência Vet</span>
-              <span className="2xl:hidden">SOS Vet</span>
+              <span className="2xl:hidden whitespace-nowrap">SOS Vet</span>
             </button>
           </div>
         </div>
