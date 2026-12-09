@@ -222,6 +222,18 @@ export type CompetitionLevel =
   | 'CEI'   // Raide Internacional FEI (100km a 160km)
   | 'Outro';
 
+export interface CompetitionGroomCandidate {
+  id: string;
+  groomId: string;
+  groomName: string;
+  phone: string;
+  email?: string;
+  pricePerHorse: number;
+  maxHorses: number;
+  notes?: string;
+  createdAtIso: string;
+}
+
 export interface Competition {
   id: string;
   name: string;
@@ -237,12 +249,15 @@ export interface Competition {
   region: Region;
   dates: string;
   organizer: string;
+  contactPhone?: string;
+  contactEmail?: string;
   availableProsCount: number;
   featured: boolean;
   description?: string;
   website?: string;
   prizeMoney?: string;
   status?: 'Agendado' | 'A decorrer' | 'Concluído';
+  groomCandidates?: CompetitionGroomCandidate[];
 }
 
 export interface RequestProposal {

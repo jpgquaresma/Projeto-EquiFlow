@@ -13,12 +13,28 @@ import {
   Send,
   Check,
   X,
+  Phone,
+  Mail,
 } from 'lucide-react';
-import type { Competition, OpenRequest, Region, ServiceCategory, CompetitionDiscipline } from '../types/equiflow';
+import type {
+  Competition,
+  OpenRequest,
+  Region,
+  ServiceCategory,
+  CompetitionDiscipline,
+  UserSession,
+} from '../types/equiflow';
+import {
+  fetchCompetitionsFromCloud,
+  applyGroomToCompetitionInCloud,
+  removeGroomFromCompetitionInCloud,
+} from '../services/cloudCompetitions';
 
 interface RequestsAndCompetitionsViewProps {
   requests: OpenRequest[];
   competitions: Competition[];
+  userSession?: UserSession;
+  onCompetitionsUpdated?: (list: Competition[]) => void;
   onPublishRequest: (req: OpenRequest) => void;
   onFilterByRegion: (region: Region) => void;
   onApplyToRequest?: (requestId: string, proposal: { rateProposed: string; message: string }) => void;
@@ -52,6 +68,8 @@ const REGIONS: Region[] = [
 export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewProps> = ({
   requests,
   competitions,
+  userSession,
+  onCompetitionsUpdated,
   onPublishRequest,
   onFilterByRegion,
   onApplyToRequest,
@@ -82,15 +100,66 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState('Hoje, 13:00');
 
-  const handleTriggerSync = () => {
+  // Candidatura direta de Tratador / Groom a um Concurso FEP/FEI
+  const [applyingCompId, setApplyingCompId] = useState<string | null>(null);
+  const [groomCompPhone, setGroomCompPhone] = useState(userSession?.phone || '');
+  const [groomCompPrice, setGroomCompPrice] = useState<number>(userSession?.dailyRate || 35);
+  const [groomCompMaxHorses, setGroomCompMaxHorses] = useState<number>(3);
+  const [groomCompNotes, setGroomCompNotes] = useState('');
+  const [isSavingGroomComp, setIsSavingGroomComp] = useState(false);
+
+  const handleSubmitGroomCompetition = async (e: React.FormEvent, compId: string) => {
+    e.preventDefault();
+    if (!userSession || userSession.role === 'visitante') return;
+    setIsSavingGroomComp(true);
+    try {
+      const res = await applyGroomToCompetitionInCloud(compId, {
+        groomId: userSession.id,
+        groomName: userSession.name,
+        phone: groomCompPhone.trim() || userSession.phone || '',
+        email: userSession.email,
+        pricePerHorse: Math.max(0, Number(groomCompPrice) || 35),
+        maxHorses: Math.max(1, Math.floor(Number(groomCompMaxHorses) || 3)),
+        notes: groomCompNotes.trim(),
+      });
+      if (res.ok && res.competitions && onCompetitionsUpdated) {
+        onCompetitionsUpdated(res.competitions);
+        setSyncNotice('✅ Candidatura registada neste concurso! Os cavaleiros já te podem ver e contactar.');
+        setTimeout(() => setSyncNotice(null), 5000);
+        setApplyingCompId(null);
+        setGroomCompNotes('');
+      }
+    } finally {
+      setIsSavingGroomComp(false);
+    }
+  };
+
+  const handleWithdrawGroomCompetition = async (compId: string) => {
+    if (!userSession) return;
+    const res = await removeGroomFromCompetitionInCloud(compId, userSession.id);
+    if (res.ok && res.competitions && onCompetitionsUpdated) {
+      onCompetitionsUpdated(res.competitions);
+      setSyncNotice('Candidatura retirada deste concurso.');
+      setTimeout(() => setSyncNotice(null), 3500);
+    }
+  };
+
+  const handleTriggerSync = async () => {
     setIsSyncing(true);
     setSyncNotice(null);
-    setTimeout(() => {
+    try {
+      const res = await fetchCompetitionsFromCloud();
+      if (res.ok && onCompetitionsUpdated) {
+        onCompetitionsUpdated(res.competitions);
+        setLastSyncTime('Agora mesmo');
+        setSyncNotice(`✅ Calendário FEP / FEI 2027 sincronizado (${res.competitions.length} provas oficiais)!`);
+      } else {
+        setSyncNotice('Não foi possível atualizar agora. Tenta novamente em instantes.');
+      }
+    } finally {
       setIsSyncing(false);
-      setLastSyncTime('Agora mesmo');
-      setSyncNotice('✅ Calendário atualizado com as últimas provas oficiais da FEP e RFHE!');
-      setTimeout(() => setSyncNotice(null), 4000);
-    }, 1200);
+      setTimeout(() => setSyncNotice(null), 4500);
+    }
   };
 
   const filteredCompetitions = competitions.filter((comp) => {
@@ -641,19 +710,191 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
                     <MapPin className="w-3.5 h-3.5 text-[#9a5b32]" />
                     {comp.location}
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <CalendarDays className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#1e2420]">
+                    <CalendarDays className="w-3.5 h-3.5 text-[#1c3a2d]" />
                     {comp.dates}
                   </span>
                 </div>
 
+                {/* Contactos Oficiais do Concurso (Secretariado / Organização) */}
+                {(comp.contactPhone || comp.contactEmail) && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] bg-[#f9f7f2] px-2.5 py-2 rounded-lg border border-[#e5dfd3] text-[#353d37]">
+                    <span className="font-bold text-[#1c3a2d]">Contactos do Concurso:</span>
+                    {comp.contactPhone && (
+                      <a
+                        href={`tel:${comp.contactPhone.replace(/\s+/g, '')}`}
+                        className="inline-flex items-center gap-1 hover:text-[#1c3a2d] font-semibold underline"
+                      >
+                        <Phone className="w-3 h-3 text-[#9a5b32]" />
+                        {comp.contactPhone}
+                      </a>
+                    )}
+                    {comp.contactEmail && (
+                      <a
+                        href={`mailto:${comp.contactEmail}`}
+                        className="inline-flex items-center gap-1 hover:text-[#1c3a2d] font-semibold underline"
+                      >
+                        <Mail className="w-3 h-3 text-[#1c3a2d]" />
+                        {comp.contactEmail}
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {/* Lista de Tratadores Candidatos a Este Concurso (Visível para Cavaleiros) */}
+                {comp.groomCandidates && comp.groomCandidates.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                    <div className="text-[11px] font-bold text-emerald-900 flex items-center justify-between">
+                      <span>🧰 Tratadores disponíveis neste concurso ({comp.groomCandidates.length})</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {comp.groomCandidates.map((cand) => {
+                        const rawPhone = (cand.phone || '').replace(/\D/g, '');
+                        const waNum =
+                          rawPhone.length === 9
+                            ? `${/^[67]/.test(rawPhone) ? '34' : '351'}${rawPhone}`
+                            : rawPhone.startsWith('00')
+                            ? rawPhone.slice(2)
+                            : rawPhone;
+                        const isMe = userSession && cand.groomId === userSession.id;
+                        return (
+                          <div
+                            key={cand.id}
+                            className="p-2 rounded-lg bg-white border border-emerald-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                          >
+                            <div>
+                              <span className="font-bold text-[#1e2420]">{cand.groomName}</span>
+                              <span className="ml-1.5 font-bold text-emerald-700">
+                                {cand.pricePerHorse} € / cavalo
+                              </span>
+                              <span className="text-[#5c645e] ml-1.5">
+                                (até {cand.maxHorses} cavalo{cand.maxHorses > 1 ? 's' : ''})
+                              </span>
+                              {cand.notes && (
+                                <p className="text-[#5c645e] mt-0.5 italic">{cand.notes}</p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {waNum && (
+                                <a
+                                  href={`https://wa.me/${waNum}?text=${encodeURIComponent(
+                                    `Olá ${cand.groomName}! Vi na EquiFlow que estás disponível como tratador para o concurso "${comp.name}" (${comp.dates}). Ainda tens vaga?`
+                                  )}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2.5 py-1 rounded-lg bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-[10px]"
+                                >
+                                  📲 Contactar
+                                </a>
+                              )}
+                              {isMe && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleWithdrawGroomCompetition(comp.id)}
+                                  className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-semibold text-[10px] cursor-pointer"
+                                >
+                                  Retirar
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Formulário Inline de Candidatura de Tratador ao Concurso */}
+                {applyingCompId === comp.id && (
+                  <form
+                    onSubmit={(e) => handleSubmitGroomCompetition(e, comp.id)}
+                    className="p-3 rounded-xl bg-[#f9f7f2] border border-[#1c3a2d]/30 space-y-2.5 text-xs"
+                  >
+                    <div className="font-bold text-[#1c3a2d]">
+                      🧰 Candidatar-me como Tratador para {comp.name}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-bold mb-0.5">Preço (€ / cavalo) *</label>
+                        <input
+                          type="number"
+                          min={0}
+                          required
+                          value={groomCompPrice}
+                          onChange={(e) => setGroomCompPrice(Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#e5dfd3] bg-white text-xs font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold mb-0.5">Máx. Cavalos *</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={20}
+                          required
+                          value={groomCompMaxHorses}
+                          onChange={(e) => setGroomCompMaxHorses(Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold mb-0.5">Telemóvel / WhatsApp *</label>
+                        <input
+                          type="tel"
+                          required
+                          value={groomCompPhone}
+                          onChange={(e) => setGroomCompPhone(e.target.value)}
+                          placeholder="+351 9XX XXX XXX"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                        />
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      value={groomCompNotes}
+                      onChange={(e) => setGroomCompNotes(e.target.value)}
+                      placeholder="Notas (ex: experiência CSI, faço tranças, tenho viatura própria...)"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#e5dfd3] bg-white text-xs"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setApplyingCompId(null)}
+                        className="px-3 py-1.5 rounded-lg border border-[#e5dfd3] bg-white text-[#5c645e] text-xs font-semibold cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSavingGroomComp}
+                        className="px-4 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        {isSavingGroomComp ? 'A guardar...' : 'Confirmar Disponibilidade'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
                 <div className="flex items-center justify-between pt-2 border-t border-[#e5dfd3] flex-wrap gap-2">
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1c3a2d]">
                     <Users className="w-3.5 h-3.5" />
-                    {comp.availableProsCount} profissionais disponíveis
+                    {comp.groomCandidates?.length || 0} tratador(es) disponível(is)
                   </span>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {userSession && userSession.role !== 'visitante' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGroomCompPhone(userSession.phone || '');
+                          setGroomCompPrice(userSession.dailyRate || 35);
+                          setApplyingCompId((prev) => (prev === comp.id ? null : comp.id));
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-[11px] font-bold cursor-pointer shadow-2xs"
+                      >
+                        <span>🧰 Candidatar-me (Tratador)</span>
+                      </button>
+                    )}
                     {comp.officialUrl && (
                       <a
                         href={comp.officialUrl}

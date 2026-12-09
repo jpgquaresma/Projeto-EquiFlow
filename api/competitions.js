@@ -3,109 +3,337 @@ const REGISTRATIONS_HASH_KEY = 'equiflow:registrations:v1';
 
 const OFFICIAL_FEP_FEI_2027_FEED = [
   {
+    id: 'fep-2027-met-spring-1',
+    name: 'Mediterranean Equestrian Tour — Spring MET I 2027 (CSI3*)',
+    discipline: 'Saltos de Obstáculos (CSI3*)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSI',
+    levelLabel: 'CSI3* / CSI2* / CSIYH*',
+    country: 'Espanha',
+    federation: 'FEI / RFHE',
+    location: 'Centro Ecuestre Oliva Nova, Valência',
+    region: 'Espanha — Valência (Oliva Nova)',
+    dates: '12 Jan – 31 Jan 2027',
+    organizer: 'MET Oliva Nova / FEI',
+    contactPhone: '+34 962 963 909',
+    contactEmail: 'metshowoffice@olivanova.com',
+    prizeMoney: 'Prémios oficiais FEI',
+    website: 'https://metolivanova.com',
+    officialUrl: 'https://metolivanova.com',
+    description:
+      'Arranque do circuito Spring MET I 2027 em Oliva Nova (Valência) com provas CSI1*, CSI2*, CSI3* e Cavalos Novos.',
+    featured: true,
+    availableProsCount: 0,
+    status: 'Agendado',
+  },
+  {
     id: 'fep-2027-sunshine-tour',
     name: 'Andalucía Sunshine Tour 2027 (XXXIII Edição — CSI4* / CSIO)',
     discipline: 'Saltos de Obstáculos (CSI / RFHE)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSI',
+    levelLabel: 'CSI4* / CSIO / CSIYH*',
+    country: 'Espanha',
+    federation: 'FEI / RFHE',
     location: 'Dehesa de Montenmedio, Vejer de la Frontera',
     region: 'Espanha — Andaluzia (Vejer / Sunshine Tour)',
     dates: '14 Jan – 21 Mar 2027',
     organizer: 'Andalucía Sunshine Tour / RFHE / FEI',
+    contactPhone: '+34 956 447 125',
+    contactEmail: 'sunshinetour@sunshinetour.net',
     prizeMoney: 'Prémios oficiais FEI',
     website: 'https://www.sunshinetour.net',
+    officialUrl: 'https://www.sunshinetour.net',
     description:
-      'O maior circuito de inverno da Europa (CSI1*, CSI2*, CSI3*, CSI4*, CSIYH* e CSIO). Forte participação de cavaleiros e tratadores portugueses.',
+      'XXXIII edição do maior circuito de inverno da Europa (CSI1* a CSI4*, CSIO e Jovens Cavaleiros). Forte procura de grooms portugueses.',
     featured: true,
-    openGroomRequestsCount: 0,
+    availableProsCount: 0,
+    status: 'Agendado',
   },
   {
-    id: 'fep-2027-met-spring-1',
-    name: 'Mediterranean Equestrian Tour — Spring MET I & II 2027 (CSI3*)',
+    id: 'fep-2027-met-spring-2',
+    name: 'Mediterranean Equestrian Tour — Spring MET II 2027 (CSI3*)',
     discipline: 'Saltos de Obstáculos (CSI3*)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSI',
+    levelLabel: 'CSI3* / CSI2* / CSIYH*',
+    country: 'Espanha',
+    federation: 'FEI / RFHE',
     location: 'Centro Ecuestre Oliva Nova, Valência',
     region: 'Espanha — Valência (Oliva Nova)',
-    dates: '12 Jan – 28 Fev 2027',
+    dates: '09 Fev – 28 Fev 2027',
     organizer: 'MET Oliva Nova / FEI',
+    contactPhone: '+34 962 963 909',
+    contactEmail: 'metshowoffice@olivanova.com',
     prizeMoney: 'Prémios oficiais FEI',
     website: 'https://metolivanova.com',
+    officialUrl: 'https://metolivanova.com',
     description:
-      'Blocos de inverno Spring MET I (12–31 Jan) e Spring MET II (09–28 Fev) em Oliva Nova com provas CSI1*, CSI2*, CSI3* e Cavalos Novos.',
-    featured: true,
-    openGroomRequestsCount: 0,
+      'Segundo bloco internacional Spring MET II 2027 em Oliva Nova.',
+    featured: false,
+    availableProsCount: 0,
+    status: 'Agendado',
   },
   {
-    id: 'fep-2027-vilamoura-classic-1',
-    name: 'Algarve Vilamoura Classic — Tour I 2027 (CSI3* / CSI1* / CSIYH*)',
-    discipline: 'Saltos de Obstáculos (CSI / FEP)',
+    id: 'fep-2027-vilamoura-master-w1',
+    name: 'Algarve Vilamoura Classic — Master Tour I Semana 1 (CSI5* / CSI3*)',
+    discipline: 'Saltos de Obstáculos (CSI5* / FEP)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSI',
+    levelLabel: 'CSI5* / CSI3* / CSI1* / CSIYH*',
+    country: 'Portugal',
+    federation: 'FEP / FEI',
     location: 'Vilamoura Equestrian Centre, Quarteira',
     region: 'Algarve / Vilamoura',
-    dates: 'Fev – Mar 2027',
+    dates: '02 Mar – 07 Mar 2027',
     organizer: 'GRANDPRIX Events / Vilamoura Equestrian Centre / FEP',
-    prizeMoney: 'Prémios oficiais FEI',
+    contactPhone: '+351 960 308 299',
+    contactEmail: 'showoffice@grandprixgroup.com',
+    prizeMoney: 'GP CSI5* 1,60m — €308.600',
     website: 'https://www.fep.pt',
+    officialUrl: 'https://www.fep.pt',
     description:
-      'Arranque oficial do novo circuito internacional Algarve Vilamoura Classic 2027 em solo português.',
+      'Regresso histórico do CSI5* a Portugal! Semana 1 do Algarve Vilamoura Classic com Grande Prémio CSI5* no domingo, 7 de Março.',
     featured: true,
-    openGroomRequestsCount: 0,
+    availableProsCount: 0,
+    status: 'Agendado',
   },
   {
-    id: 'fep-2027-vilamoura-master',
-    name: 'Algarve Vilamoura Classic — Master Tour 2027 (CSI5* / CSI4*)',
-    discipline: 'Saltos de Obstáculos (CSI5* / FEI)',
+    id: 'fep-2027-vilamoura-master-w23',
+    name: 'Algarve Vilamoura Classic — Master Tour I Semanas 2 & 3 (CSI4*)',
+    discipline: 'Saltos de Obstáculos (CSI4* / FEP)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSI',
+    levelLabel: 'CSI4* / CSI1* / CSIYH*',
+    country: 'Portugal',
+    federation: 'FEP / FEI',
     location: 'Vilamoura Equestrian Centre, Quarteira',
     region: 'Algarve / Vilamoura',
-    dates: 'Mar 2027',
-    organizer: 'GRANDPRIX Events / FEP / FEI',
-    prizeMoney: 'Grande Prémio CSI5*',
+    dates: '09 Mar – 21 Mar 2027',
+    organizer: 'GRANDPRIX Events / Vilamoura Equestrian Centre / FEP',
+    contactPhone: '+351 960 308 299',
+    contactEmail: 'showoffice@grandprixgroup.com',
+    prizeMoney: 'Prémios oficiais CSI4*',
     website: 'https://www.fep.pt',
+    officialUrl: 'https://www.fep.pt',
     description:
-      'Regresso do nível 5 estrelas (CSI5* e CSI4*) a Portugal no Vilamoura Equestrian Centre.',
+      'Semanas 2 (09–14 Mar) e 3 (16–21 Mar) do Master Tour I em Vilamoura com CSI4*, CSI1* e Cavalos Novos.',
     featured: true,
-    openGroomRequestsCount: 0,
+    availableProsCount: 0,
+    status: 'Agendado',
   },
   {
     id: 'fep-2027-met-spring-3',
-    name: 'Mediterranean Equestrian Tour — Spring MET III & IV 2027 (CSI3*)',
+    name: 'Mediterranean Equestrian Tour — Spring MET III 2027 (CSI3*)',
     discipline: 'Saltos de Obstáculos (CSI3*)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSI',
+    levelLabel: 'CSI3* / CSI2* / CSIYH*',
+    country: 'Espanha',
+    federation: 'FEI / RFHE',
     location: 'Centro Ecuestre Oliva Nova, Valência',
     region: 'Espanha — Valência (Oliva Nova)',
-    dates: '09 Mar – 25 Abr 2027',
+    dates: '09 Mar – 28 Mar 2027',
     organizer: 'MET Oliva Nova / FEI',
+    contactPhone: '+34 962 963 909',
+    contactEmail: 'metshowoffice@olivanova.com',
     prizeMoney: 'Prémios oficiais FEI',
     website: 'https://metolivanova.com',
-    description:
-      'Spring MET III (09–28 Mar) e Spring MET IV (06–25 Abr) no circuito internacional de primavera.',
+    officialUrl: 'https://metolivanova.com',
+    description: 'Terceiro bloco internacional Spring MET III 2027 em Oliva Nova.',
     featured: false,
-    openGroomRequestsCount: 0,
+    availableProsCount: 0,
+    status: 'Agendado',
+  },
+  {
+    id: 'fep-2027-met-spring-4',
+    name: 'Mediterranean Equestrian Tour — Spring MET IV 2027 (CSI3*)',
+    discipline: 'Saltos de Obstáculos (CSI3*)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSI',
+    levelLabel: 'CSI3* / CSI2* / CSIYH*',
+    country: 'Espanha',
+    federation: 'FEI / RFHE',
+    location: 'Centro Ecuestre Oliva Nova, Valência',
+    region: 'Espanha — Valência (Oliva Nova)',
+    dates: '06 Abr – 25 Abr 2027',
+    organizer: 'MET Oliva Nova / FEI',
+    contactPhone: '+34 962 963 909',
+    contactEmail: 'metshowoffice@olivanova.com',
+    prizeMoney: 'Prémios oficiais FEI',
+    website: 'https://metolivanova.com',
+    officialUrl: 'https://metolivanova.com',
+    description: 'Encerramento da temporada de primavera Spring MET IV 2027 em Oliva Nova.',
+    featured: false,
+    availableProsCount: 0,
+    status: 'Agendado',
   },
   {
     id: 'fep-2027-shp-ranking',
     name: 'SHP Ranking Tour & CSN-A Sociedade Hípica Portuguesa 2027',
     discipline: 'Saltos de Obstáculos (CSN-A / FEP)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSN-A',
+    levelLabel: 'CSN-A / CSN-C / Dressage',
+    country: 'Portugal',
+    federation: 'FEP',
     location: 'Hipódromo do Campo Grande, Lisboa',
     region: 'Lisboa & Tejo',
-    dates: 'Primavera 2027 (Calendário FEP)',
+    dates: 'Calendário Oficial FEP 2027 (Primavera)',
     organizer: 'Sociedade Hípica Portuguesa / FEP',
+    contactPhone: '+351 217 817 410',
+    contactEmail: 'geral@sociedadehipica.pt',
     prizeMoney: 'Calendário Oficial FEP',
     website: 'https://www.sociedadehipica.pt',
+    officialUrl: 'https://www.fep.pt',
     description:
-      'Provas nacionais CSN-A e CSN-C no Hipódromo do Campo Grande em Lisboa (obstáculos e dressage).',
+      'Concursos nacionais CSN-A, CSN-C e Dressage no Hipódromo do Campo Grande (Lisboa). Contacta o secretariado ou candidata-te como tratador abaixo.',
     featured: true,
-    openGroomRequestsCount: 0,
+    availableProsCount: 0,
+    status: 'Agendado',
   },
   {
-    id: 'fep-2027-vilamoura-autumn',
-    name: 'Algarve Vilamoura Classic — Autumn Tour II & III 2027 (CSI3*)',
-    discipline: 'Saltos de Obstáculos (CSI / FEP)',
+    id: 'fep-2027-beloura',
+    name: 'Centro Hípico da Beloura — CSN-A & Provas FEP 2027',
+    discipline: 'Saltos de Obstáculos (CSN-A / FEP)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSN-A',
+    levelLabel: 'CSN-A / CSN-B',
+    country: 'Portugal',
+    federation: 'FEP',
+    location: 'Quinta da Beloura II, Sintra',
+    region: 'Lisboa & Tejo',
+    dates: 'Calendário Oficial FEP 2027',
+    organizer: 'Centro Hípico da Beloura / FEP',
+    contactPhone: '+351 219 234 159',
+    contactEmail: 'co.belouracentrohipico@gmail.com',
+    prizeMoney: 'Calendário Oficial FEP',
+    website: 'https://www.fep.pt',
+    officialUrl: 'https://www.fep.pt',
+    description: 'Provas oficiais de Saltos de Obstáculos FEP na Quinta da Beloura (Sintra).',
+    featured: false,
+    availableProsCount: 0,
+    status: 'Agendado',
+  },
+  {
+    id: 'fep-2027-chp-matosinhos',
+    name: 'Centro Hípico do Porto e Matosinhos (CHP) — CSN / CDN FEP 2027',
+    discipline: 'Saltos de Obstáculos & Dressage (FEP)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSN-A',
+    levelLabel: 'CSN-A / CDN',
+    country: 'Portugal',
+    federation: 'FEP',
+    location: 'Leça da Palmeira, Matosinhos',
+    region: 'Porto & Norte',
+    dates: 'Calendário Oficial FEP 2027',
+    organizer: 'Centro Hípico do Porto e Matosinhos / FEP',
+    contactPhone: '+351 229 952 133',
+    contactEmail: 'geral@chp.pt',
+    prizeMoney: 'Calendário Oficial FEP',
+    website: 'https://www.chp.pt',
+    officialUrl: 'https://www.fep.pt',
+    description:
+      'Provas oficiais FEP de Obstáculos e Dressage no Norte de Portugal (Leça da Palmeira).',
+    featured: false,
+    availableProsCount: 0,
+    status: 'Agendado',
+  },
+  {
+    id: 'fep-2027-barroca-cce',
+    name: "CCE Internacional de Barroca d'Alva — Concurso Completo FEP 2027",
+    discipline: 'Concurso Completo de Equitação (CCE / CCI)',
+    mainCategory: 'Concurso Completo (CCE)',
+    level: 'CCE',
+    levelLabel: 'CCI3*-S / CNC',
+    country: 'Portugal',
+    federation: 'FEP / FEI',
+    location: "Herdade da Barroca d'Alva, Alcochete",
+    region: 'Lisboa & Tejo',
+    dates: 'Calendário Oficial FEP 2027',
+    organizer: "Centro Hípico Barroca d'Alva / FEP",
+    contactPhone: '+351 212 309 160',
+    contactEmail: 'rita.moura@fep.pt',
+    prizeMoney: 'Calendário Oficial FEP / FEI',
+    website: 'https://www.fep.pt',
+    officialUrl: 'https://www.fep.pt',
+    description:
+      "Concurso Completo Internacional e Nacional na Herdade da Barroca d'Alva (Ensino, Cross e Obstáculos).",
+    featured: false,
+    availableProsCount: 0,
+    status: 'Agendado',
+  },
+  {
+    id: 'fep-2027-vilamoura-master-2',
+    name: 'Algarve Vilamoura Classic — Master Tour II 2027 (CSI5* / CSI4* / CSI3*)',
+    discipline: 'Saltos de Obstáculos (CSI5* / FEP)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSI',
+    levelLabel: 'CSI5* / CSI4* / CSI3*',
+    country: 'Portugal',
+    federation: 'FEP / FEI',
     location: 'Vilamoura Equestrian Centre, Quarteira',
     region: 'Algarve / Vilamoura',
-    dates: 'Out – Dez 2027',
-    organizer: 'GRANDPRIX Events / FEP / FEI',
+    dates: '05 Out – 24 Out 2027',
+    organizer: 'GRANDPRIX Events / Vilamoura Equestrian Centre / FEP',
+    contactPhone: '+351 960 308 299',
+    contactEmail: 'showoffice@grandprixgroup.com',
+    prizeMoney: 'Prémios oficiais FEI 5*',
+    website: 'https://www.fep.pt',
+    officialUrl: 'https://www.fep.pt',
+    description:
+      'Etapa de outono do Algarve Vilamoura Classic com 3 semanas internacionais (CSI5*, CSI3* e CSI4*).',
+    featured: true,
+    availableProsCount: 0,
+    status: 'Agendado',
+  },
+  {
+    id: 'fep-2027-vilamoura-classic-3',
+    name: 'Algarve Vilamoura Classic — Classic Tour III 2027 (CSI4* / CSI3*)',
+    discipline: 'Saltos de Obstáculos (CSI4* / FEP)',
+    mainCategory: 'Saltos de Obstáculos',
+    level: 'CSI',
+    levelLabel: 'CSI4* / CSI3*',
+    country: 'Portugal',
+    federation: 'FEP / FEI',
+    location: 'Vilamoura Equestrian Centre, Quarteira',
+    region: 'Algarve / Vilamoura',
+    dates: '02 Nov – 21 Nov 2027',
+    organizer: 'GRANDPRIX Events / Vilamoura Equestrian Centre / FEP',
+    contactPhone: '+351 960 308 299',
+    contactEmail: 'showoffice@grandprixgroup.com',
     prizeMoney: 'Prémios oficiais FEI',
     website: 'https://www.fep.pt',
+    officialUrl: 'https://www.fep.pt',
     description:
-      'Circuitos internacionais de outono em Vilamoura com várias semanas CSI1*, CSI3* e Cavalos Novos.',
+      'Encerramento da época internacional em Vilamoura com 2 semanas CSI3* e semana final CSI4*.',
     featured: false,
-    openGroomRequestsCount: 0,
+    availableProsCount: 0,
+    status: 'Agendado',
+  },
+  {
+    id: 'fep-2027-golega-fnc',
+    name: 'Golegã — Feira Nacional do Cavalo & Taça Dressage (CDN-A / FEP 2027)',
+    discipline: 'Dressage / Ensino & Equitação de Trabalho (FEP)',
+    mainCategory: 'Dressage',
+    level: 'CDN',
+    levelLabel: 'CDN-A / Equitação de Trabalho',
+    country: 'Portugal',
+    federation: 'FEP',
+    location: 'Hippos Golegã / Largo do Arneiro, Golegã',
+    region: 'Ribatejo / Golegã',
+    dates: 'Nov 2027 (Feira Nacional do Cavalo)',
+    organizer: 'Município da Golegã / Hippos / FEP',
+    contactPhone: '+351 249 979 122',
+    contactEmail: 'hippos@cm-golega.pt',
+    prizeMoney: 'Taça de Portugal FEP',
+    website: 'https://www.fep.pt',
+    officialUrl: 'https://www.fep.pt',
+    description:
+      'Provas oficiais de Dressage, Equitação de Trabalho e eventos equestres na Capital do Cavalo.',
+    featured: true,
+    availableProsCount: 0,
+    status: 'Agendado',
   },
 ];
 
@@ -176,6 +404,18 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+async function loadCompetitions(env) {
+  const [getRes] = await redisPipeline(env, [['GET', COMPETITIONS_KEY]]);
+  if (!getRes?.result) return { initialized: false, list: [] };
+  try {
+    const parsed = typeof getRes.result === 'string' ? JSON.parse(getRes.result) : getRes.result;
+    const list = Array.isArray(parsed) ? parsed.filter((c) => !isRaide(c)) : [];
+    return { initialized: true, list };
+  } catch {
+    return { initialized: true, list: [] };
+  }
+}
+
 async function sendCompetitionsEmailDigest(env, competitionsList) {
   const brevoKey = String(env.BREVO_API_KEY || '').trim();
   if (!brevoKey) {
@@ -207,19 +447,20 @@ async function sendCompetitionsEmailDigest(env, competitionsList) {
 
   const senderEmail = String(env.EMAIL_FROM || 'carolquaresminha@gmail.com').trim();
   const senderName = String(env.EMAIL_FROM_NAME || 'EquiFlow Oficial').trim();
-  const topComps = competitionsList.slice(0, 12);
+  const topComps = competitionsList.slice(0, 14);
 
   const compRowsHtml = topComps
     .map(
       (c) => `
       <li style="margin-bottom:10px;padding:10px 12px;background:#f9f7f2;border:1px solid #e5dfd3;border-radius:10px;list-style:none;">
         <strong style="color:#1c3a2d;font-size:14px;">🏆 ${escapeHtml(c.name)}</strong><br/>
-        <span style="color:#5c645e;font-size:12px;">📅 ${escapeHtml(c.dates)} • 📍 ${escapeHtml(c.location)} (${escapeHtml(c.discipline)})</span>
+        <span style="color:#5c645e;font-size:12px;">📅 ${escapeHtml(c.dates)} • 📍 ${escapeHtml(c.location)}</span><br/>
+        ${c.contactPhone || c.contactEmail ? `<span style="color:#1c3a2d;font-size:11px;">📞 ${escapeHtml(c.contactPhone || '—')} • ✉️ ${escapeHtml(c.contactEmail || '—')}</span>` : ''}
       </li>`
     )
     .join('');
 
-  const subject = `🏆 Calendário Atualizado de Concursos FEP / FEI (${topComps.length} provas) — EquiFlow`;
+  const subject = `🏆 Calendário Desportivo FEP / FEI 2027 (${topComps.length} provas) — EquiFlow`;
 
   let sentCount = 0;
   let failedCount = 0;
@@ -228,16 +469,16 @@ async function sendCompetitionsEmailDigest(env, competitionsList) {
     const htmlContent = `
       <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e2420;background:#ffffff;border:1px solid #e5dfd3;border-radius:16px;overflow:hidden;">
         <div style="background:#1c3a2d;color:#ffffff;padding:24px;text-align:center;">
-          <h1 style="margin:0;font-size:22px;color:#d4af37;">EquiFlow — Concursos FEP / FEI</h1>
-          <p style="margin:6px 0 0;font-size:13px;color:#e5dfd3;">Calendário Oficial Atualizado • Portugal &amp; Espanha</p>
+          <h1 style="margin:0;font-size:22px;color:#d4af37;">EquiFlow — Calendário FEP / FEI 2027</h1>
+          <p style="margin:6px 0 0;font-size:13px;color:#e5dfd3;">Datas oficiais, contactos e candidaturas de tratadores</p>
         </div>
         <div style="padding:24px;font-size:14px;line-height:1.55;">
           <p>Olá <strong>${escapeHtml(recipient.name)}</strong>,</p>
-          <p>Atualizámos o calendário oficial de concursos na <strong>EquiFlow</strong>! Já podes consultar as datas, reservar grooms/tratadores por cavalo e combinar transporte partilhado:</p>
+          <p>O <strong>Calendário Desportivo FEP / FEI 2027</strong> já está disponível na EquiFlow com datas oficiais e contactos das organizações. Os tratadores já se podem candidatar diretamente a cada concurso para que os cavaleiros os encontrem!</p>
           <ul style="padding:0;margin:16px 0;">${compRowsHtml}</ul>
           <div style="text-align:center;margin:24px 0 12px;">
             <a href="https://equiflow-pt.vercel.app" style="display:inline-block;padding:12px 24px;background:#1c3a2d;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:bold;font-size:14px;">
-              Abrir App EquiFlow
+              Abrir Calendário na EquiFlow
             </a>
           </div>
           <p style="font-size:11px;color:#5c645e;margin-top:20px;border-top:1px solid #e5dfd3;padding-top:12px;">
@@ -287,15 +528,76 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const [getRes] = await redisPipeline(env, [['GET', COMPETITIONS_KEY]]);
-      if (!getRes?.result) {
-        return sendJson(res, 200, { ok: true, initialized: false, competitions: [] });
-      }
-      const parsed = typeof getRes.result === 'string' ? JSON.parse(getRes.result) : getRes.result;
-      const list = Array.isArray(parsed) ? parsed.filter((c) => !isRaide(c)) : [];
-      return sendJson(res, 200, { ok: true, initialized: true, competitions: list });
+      const { initialized, list } = await loadCompetitions(env);
+      return sendJson(res, 200, { ok: true, initialized, competitions: list });
     }
 
+    const parsedUrl = new URL(req.url || '/api/competitions', 'http://localhost');
+    const action = String(parsedUrl.searchParams.get('action') || req.query?.action || '').toLowerCase();
+
+    // Public/member Groom application to a specific competition (no Admin PIN required)
+    if (req.method === 'POST' && (action === 'apply-groom' || action === 'remove-groom')) {
+      const body = await readJsonBody(req);
+      const competitionId = String(body?.competitionId || '').trim();
+      if (!competitionId) {
+        return sendJson(res, 400, { ok: false, error: 'competitionId obrigatório' });
+      }
+      const { list } = await loadCompetitions(env);
+      const targetIdx = list.findIndex((c) => c.id === competitionId);
+      if (targetIdx === -1) {
+        return sendJson(res, 404, { ok: false, error: 'Concurso não encontrado' });
+      }
+
+      const comp = list[targetIdx];
+      const currentCandidates = Array.isArray(comp.groomCandidates) ? comp.groomCandidates : [];
+
+      if (action === 'remove-groom') {
+        const groomId = String(body?.groomId || '').trim();
+        const nextCandidates = currentCandidates.filter((g) => g.groomId !== groomId && g.id !== groomId);
+        const updatedComp = {
+          ...comp,
+          groomCandidates: nextCandidates,
+          availableProsCount: nextCandidates.length,
+        };
+        const nextList = list.map((c, idx) => (idx === targetIdx ? updatedComp : c));
+        await redisPipeline(env, [['SET', COMPETITIONS_KEY, JSON.stringify(nextList)]]);
+        return sendJson(res, 200, { ok: true, competition: updatedComp, competitions: nextList });
+      }
+
+      const raw = body?.candidate || {};
+      const groomName = String(raw.groomName || '').trim();
+      const groomId = String(raw.groomId || `groom-${Date.now()}`).trim();
+      if (!groomName) {
+        return sendJson(res, 400, { ok: false, error: 'Nome do tratador obrigatório' });
+      }
+
+      const candidate = {
+        id: String(raw.id || `cand-${Date.now()}`),
+        groomId,
+        groomName,
+        phone: String(raw.phone || '').trim(),
+        email: String(raw.email || '').trim(),
+        pricePerHorse: Math.max(0, Number(raw.pricePerHorse) || 35),
+        maxHorses: Math.max(1, Math.min(20, Math.floor(Number(raw.maxHorses) || 3))),
+        notes: String(raw.notes || '').trim().slice(0, 300),
+        createdAtIso: new Date().toISOString(),
+      };
+
+      const nextCandidates = [
+        candidate,
+        ...currentCandidates.filter((g) => g.groomId !== groomId),
+      ];
+      const updatedComp = {
+        ...comp,
+        groomCandidates: nextCandidates,
+        availableProsCount: nextCandidates.length,
+      };
+      const nextList = list.map((c, idx) => (idx === targetIdx ? updatedComp : c));
+      await redisPipeline(env, [['SET', COMPETITIONS_KEY, JSON.stringify(nextList)]]);
+      return sendJson(res, 200, { ok: true, competition: updatedComp, competitions: nextList });
+    }
+
+    // Admin-protected operations below
     const expectedPin = String(env.ADMIN_PIN || '1304').trim();
     const providedPin = String(req.headers?.['x-admin-pin'] || '').trim();
     if (!providedPin || providedPin !== expectedPin) {
@@ -313,37 +615,36 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
-      const parsedUrl = new URL(req.url || '/api/competitions', 'http://localhost');
-      const action = String(parsedUrl.searchParams.get('action') || req.query?.action || 'sync').toLowerCase();
       const body = await readJsonBody(req);
       const sendEmails = Boolean(body?.sendEmails || action === 'notify');
-
-      const [getRes] = await redisPipeline(env, [['GET', COMPETITIONS_KEY]]);
-      let existing = [];
-      if (getRes?.result) {
-        try {
-          const parsed = typeof getRes.result === 'string' ? JSON.parse(getRes.result) : getRes.result;
-          if (Array.isArray(parsed)) existing = parsed.filter((c) => !isRaide(c));
-        } catch {
-          existing = [];
-        }
-      }
+      const { list: existing } = await loadCompetitions(env);
 
       let addedCount = 0;
       let merged = [...existing];
 
-      if (action === 'sync') {
-        const existingIds = new Set(merged.map((c) => String(c.id || '')));
-        const existingNames = new Set(merged.map((c) => String(c.name || '').trim().toLowerCase()));
-        for (const item of OFFICIAL_FEP_FEI_2027_FEED) {
-          const normName = item.name.trim().toLowerCase();
-          if (!existingIds.has(item.id) && !existingNames.has(normName)) {
-            merged = [item, ...merged];
-            existingIds.add(item.id);
-            existingNames.add(normName);
+      if (action === 'sync' || !action) {
+        const byId = new Map(merged.map((c) => [String(c.id), c]));
+        // Replace old generic 2027 entries with updated exact 2027 dates + contacts while keeping groomCandidates
+        const updatedFeed = OFFICIAL_FEP_FEI_2027_FEED.map((item) => {
+          const prev = byId.get(item.id);
+          if (!prev) {
             addedCount += 1;
+            return { ...item, groomCandidates: [] };
           }
-        }
+          return {
+            ...item,
+            groomCandidates: Array.isArray(prev.groomCandidates) ? prev.groomCandidates : [],
+            availableProsCount: Array.isArray(prev.groomCandidates)
+              ? prev.groomCandidates.length
+              : prev.availableProsCount || 0,
+          };
+        });
+
+        const feedIds = new Set(OFFICIAL_FEP_FEI_2027_FEED.map((f) => f.id));
+        const customAdminComps = merged.filter(
+          (c) => !feedIds.has(String(c.id)) && !String(c.id).startsWith('fep-2027-vilamoura-classic-1') && !String(c.id).startsWith('fep-2027-vilamoura-master') && !String(c.id).startsWith('fep-2027-vilamoura-autumn') && !String(c.id).startsWith('comp-')
+        );
+        merged = [...updatedFeed, ...customAdminComps];
         await redisPipeline(env, [['SET', COMPETITIONS_KEY, JSON.stringify(merged)]]);
       }
 

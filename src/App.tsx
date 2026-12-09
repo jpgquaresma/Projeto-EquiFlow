@@ -3120,6 +3120,8 @@ export function App() {
           <RequestsAndCompetitionsView
             requests={requests}
             competitions={competitions}
+            userSession={userSession}
+            onCompetitionsUpdated={setCompetitions}
             onPublishRequest={handlePublishRequest}
             onFilterByRegion={(region) => {
               setSelectedRegion(region);

@@ -136,3 +136,60 @@ export async function syncFepCompetitionsInCloud(options: {
     };
   }
 }
+
+
+export async function applyGroomToCompetitionInCloud(
+  competitionId: string,
+  candidate: {
+    groomId: string;
+    groomName: string;
+    phone: string;
+    email?: string;
+    pricePerHorse: number;
+    maxHorses: number;
+    notes?: string;
+  }
+): Promise<{ ok: boolean; competitions?: Competition[]; error?: string }> {
+  try {
+    const res = await fetch(`${COMPETITIONS_API}?action=apply-groom`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ competitionId, candidate }),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      competitions?: Competition[];
+      error?: string;
+    } | null;
+    if (res.ok && data?.ok) {
+      return { ok: true, competitions: data.competitions };
+    }
+    return { ok: false, error: data?.error || `Erro HTTP ${res.status}` };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Sem ligação ao servidor' };
+  }
+}
+
+export async function removeGroomFromCompetitionInCloud(
+  competitionId: string,
+  groomId: string
+): Promise<{ ok: boolean; competitions?: Competition[]; error?: string }> {
+  try {
+    const res = await fetch(`${COMPETITIONS_API}?action=remove-groom`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ competitionId, groomId }),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      competitions?: Competition[];
+      error?: string;
+    } | null;
+    if (res.ok && data?.ok) {
+      return { ok: true, competitions: data.competitions };
+    }
+    return { ok: false, error: data?.error || `Erro HTTP ${res.status}` };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Sem ligação ao servidor' };
+  }
+}
