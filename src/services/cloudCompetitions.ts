@@ -78,3 +78,61 @@ export async function saveCompetitionsToCloud(
     return { ok: false, error: err instanceof Error ? err.message : 'Sem ligação ao servidor' };
   }
 }
+
+
+export interface CompetitionSyncResult {
+  ok: boolean;
+  addedCount: number;
+  totalCount: number;
+  competitions: Competition[];
+  emailReport?: {
+    sentCount: number;
+    failedCount: number;
+    totalRecipients: number;
+    reason?: string;
+  } | null;
+  error?: string;
+}
+
+export async function syncFepCompetitionsInCloud(options: {
+  sendEmails?: boolean;
+  notifyOnly?: boolean;
+  adminPin?: string;
+} = {}): Promise<CompetitionSyncResult> {
+  const action = options.notifyOnly ? 'notify' : 'sync';
+  try {
+    const res = await fetch(`${COMPETITIONS_API}?action=${action}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': getStoredAdminPin(options.adminPin),
+      },
+      body: JSON.stringify({ sendEmails: Boolean(options.sendEmails) }),
+    });
+    const data = (await res.json().catch(() => null)) as Partial<CompetitionSyncResult> | null;
+    if (res.ok && data?.ok) {
+      return {
+        ok: true,
+        addedCount: Number(data.addedCount || 0),
+        totalCount: Number(data.totalCount || 0),
+        competitions: Array.isArray(data.competitions) ? data.competitions : [],
+        emailReport: data.emailReport || null,
+      };
+    }
+    return {
+      ok: false,
+      addedCount: 0,
+      totalCount: 0,
+      competitions: [],
+      error: data?.error || `Erro HTTP ${res.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      addedCount: 0,
+      totalCount: 0,
+      competitions: [],
+      error: err instanceof Error ? err.message : 'Sem ligação ao servidor',
+    };
+  }
+}

@@ -2782,6 +2782,7 @@ export function App() {
         {activeTab === 'admin' && (
           <AdminDashboardView
             competitions={competitions}
+            onReplaceCompetitions={setCompetitions}
             professionals={professionals}
             requestsCount={requests.length}
             bookingsCount={bookings.length}

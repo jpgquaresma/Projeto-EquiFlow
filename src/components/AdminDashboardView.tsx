@@ -46,9 +46,11 @@ import {
   type CloudSyncResult,
   type PromoCampaignStatus,
 } from '../services/cloudRegistrations';
+import { syncFepCompetitionsInCloud } from '../services/cloudCompetitions';
 
 export interface AdminDashboardViewProps {
   competitions: Competition[];
+  onReplaceCompetitions?: (list: Competition[]) => void;
   professionals: Professional[];
   requestsCount: number;
   bookingsCount: number;
@@ -103,7 +105,6 @@ const DISCIPLINES = [
   'Dressage / Ensino (CDN-C)',
   'Dressage / Ensino (CDN-A / Taça Portugal)',
   'Concurso Completo (CCE / Cross)',
-  'Endurance / Raides (CRN / CEI)',
   'Atrelagem',
   'Trabalho de Equitação',
 ];
@@ -112,6 +113,7 @@ const DISCIPLINES = [
 
 export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   competitions,
+  onReplaceCompetitions,
   professionals: _professionals,
   requestsCount: _requestsCount,
   bookingsCount: _bookingsCount,
@@ -1893,19 +1895,64 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   setIsSyncingFep(true);
-                  setTimeout(() => {
+                  setFepSyncNotice(null);
+                  try {
+                    const res = await syncFepCompetitionsInCloud({ sendEmails: false });
+                    if (res.ok) {
+                      if (onReplaceCompetitions && res.competitions.length > 0) {
+                        onReplaceCompetitions(res.competitions);
+                      }
+                      setFepSyncNotice(
+                        res.addedCount > 0
+                          ? `✅ ${res.addedCount} novo(s) concurso(s) FEP/FEI 2027 sincronizado(s) e guardado(s) na base de dados (${res.totalCount} total na app)!`
+                          : `✅ Calendário FEP/FEI 2027 já está 100% atualizado na base de dados (${res.totalCount} concursos ativos)!`
+                      );
+                    } else {
+                      setFepSyncNotice(`❌ Erro ao sincronizar FEP: ${res.error || 'tenta novamente.'}`);
+                    }
+                  } finally {
                     setIsSyncingFep(false);
-                    setFepSyncNotice('✅ 14 provas oficiais sincronizadas com sucesso a partir dos calendários da FEP e da RFHE (Espanha)!');
-                    setTimeout(() => setFepSyncNotice(null), 5000);
-                  }, 1200);
+                    setTimeout(() => setFepSyncNotice(null), 7000);
+                  }
                 }}
                 disabled={isSyncingFep}
                 className="inline-flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-[#b98b48] to-[#9a6f30] text-white rounded-xl text-xs sm:text-sm font-bold hover:opacity-90 cursor-pointer whitespace-nowrap shadow-xs disabled:opacity-60"
               >
                 <RefreshCw className={`w-4 h-4 ${isSyncingFep ? 'animate-spin' : ''}`} />
-                {isSyncingFep ? 'A sincronizar FEP...' : 'Sincronizar FEP'}
+                {isSyncingFep ? 'A sincronizar...' : 'Sincronizar FEP/FEI'}
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  setIsSyncingFep(true);
+                  setFepSyncNotice(null);
+                  try {
+                    const res = await syncFepCompetitionsInCloud({ sendEmails: true });
+                    if (res.ok) {
+                      if (onReplaceCompetitions && res.competitions.length > 0) {
+                        onReplaceCompetitions(res.competitions);
+                      }
+                      const sent = res.emailReport?.sentCount ?? 0;
+                      const totalRec = res.emailReport?.totalRecipients ?? 0;
+                      setFepSyncNotice(
+                        `✅ Concursos FEP/FEI atualizados (${res.totalCount} na app) e enviados por email para ${sent}/${totalRec} clientes registados via Brevo!`
+                      );
+                    } else {
+                      setFepSyncNotice(`❌ Erro ao sincronizar/enviar emails: ${res.error || 'tenta novamente.'}`);
+                    }
+                  } finally {
+                    setIsSyncingFep(false);
+                    setTimeout(() => setFepSyncNotice(null), 8000);
+                  }
+                }}
+                disabled={isSyncingFep}
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap shadow-xs disabled:opacity-60"
+                title="Sincronizar concursos FEP/FEI 2027 na base de dados e enviar email com o calendário a todos os clientes"
+              >
+                <span>📧 Sincronizar + Emails</span>
               </button>
 
               <button
