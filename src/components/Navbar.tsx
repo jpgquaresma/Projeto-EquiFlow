@@ -241,27 +241,27 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#f9f7f2]/95 backdrop-blur-md border-b border-[#e5dfd3] shadow-2xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
         {/* ========================================================= */}
         {/* TOP TIER: LOGO + 4-PILLAR SWITCHER + USER & SYSTEM TOOLS  */}
         {/* ========================================================= */}
-        <div className="flex items-center justify-between h-14 sm:h-16 gap-3 sm:gap-4">
+        <div className="flex items-center justify-between h-13 sm:h-16 gap-1.5 sm:gap-4 min-w-0">
           {/* Brand Logo */}
           <button
             type="button"
             onClick={() => onSelectTab(userSession.role === 'admin' ? 'admin' : userSession.role === 'tratador' ? 'groom-jobs' : 'discover')}
-            className="flex items-center gap-2.5 text-left group cursor-pointer shrink-0"
+            className="flex items-center gap-2 sm:gap-2.5 text-left group cursor-pointer shrink-0"
           >
             <img
               src="/images/equiflow-logo.png"
               alt="EquiFlow"
-              className="w-10 h-10 rounded-xl object-cover shadow-sm border border-emerald-950/20 group-hover:scale-105 transition-transform shrink-0"
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl object-cover shadow-sm border border-emerald-950/20 group-hover:scale-105 transition-transform shrink-0"
             />
             <div>
-              <span className="font-display font-semibold text-xl tracking-tight text-[#1e2420] block leading-none">
+              <span className="font-display font-semibold text-base sm:text-xl tracking-tight text-[#1e2420] block leading-none">
                 EquiFlow
               </span>
-              <span className="text-[10px] uppercase tracking-widest text-[#5c645e] font-semibold block mt-0.5">
+              <span className="hidden sm:block text-[10px] uppercase tracking-widest text-[#5c645e] font-semibold mt-0.5">
                 {currentSector === 'team'
                   ? hasVip
                     ? '🏆 EquiFlow Team'
@@ -568,12 +568,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
 
-            {/* VIP Visibility Button (25€/mês) — hidden once user already has VIP */}
+            {/* VIP Visibility Button (25€/mês) — Desktop/Tablet (on mobile VIP badge is on Team bottom tab) */}
             {!hasVip && (
               <button
                 type="button"
                 onClick={onOpenVipModal}
-                className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-amber-400/80 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 hover:from-amber-500 hover:to-amber-400 text-amber-950 font-extrabold text-xs transition-all cursor-pointer shadow-xs shrink-0"
+                className="hidden md:flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-amber-400/80 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 hover:from-amber-500 hover:to-amber-400 text-amber-950 font-extrabold text-xs transition-all cursor-pointer shadow-xs shrink-0"
                 title="Ativar Destaque VIP (25 € / mês): mais visibilidade no Grooms e Work"
               >
                 <Crown className="w-3.5 h-3.5 fill-amber-950 text-amber-950 shrink-0" />
@@ -599,32 +599,42 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Mobile Grooms contextual sub-tabs (sectors moved to MobileBottomNav at bottom) */}
+        {/* Mobile Grooms contextual sub-tabs (compact labels so all fit cleanly without cutoff) */}
         {userSession.role !== 'visitante' && currentSector === 'grooms' && (
           <div
             aria-label="Sub-navegação Grooms"
-            className="flex md:hidden items-center justify-center gap-1.5 py-1.5 border-t border-[#ede8dc]"
+            className="flex md:hidden items-center justify-between gap-1 py-1.5 border-t border-[#ede8dc] w-full"
           >
             {groomsNavItems
               .filter((item) => item.id !== 'pro-area' && item.id !== 'compare')
               .map((item) => {
                 const isActive = activeTab === item.id;
+                const shortLabel =
+                  item.id === 'groom-jobs'
+                    ? 'Vagas'
+                    : item.id === 'discover'
+                    ? 'Explorar'
+                    : item.id === 'requests'
+                    ? 'Concursos'
+                    : item.id === 'bookings'
+                    ? 'Chat'
+                    : item.label;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => onSelectTab(item.id)}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                    className={`flex-1 flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer min-w-0 ${
                       isActive
                         ? 'bg-[#1c3a2d] text-white shadow-xs'
                         : 'text-[#5c645e] bg-[#ede8dc]/60 hover:text-[#1e2420]'
                     }`}
                   >
-                    {item.icon}
-                    <span>{item.label}</span>
+                    <span className="shrink-0">{item.icon}</span>
+                    <span className="truncate">{shortLabel}</span>
                     {item.badge !== undefined && item.badge > 0 && (
                       <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                        className={`text-[9px] px-1 py-0.2 rounded-full font-bold shrink-0 ${
                           isActive ? 'bg-white/25 text-white' : 'bg-[#9a5b32] text-white'
                         }`}
                       >
