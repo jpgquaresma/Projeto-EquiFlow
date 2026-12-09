@@ -1434,40 +1434,71 @@ export function App() {
 
   const currentPro = useMemo<Professional | null>(() => {
     if (userSession.role === 'tratador' || userSession.role === 'admin') {
+      const emailNorm = (userSession.email || '').trim().toLowerCase();
+      const matchedReg = registeredUsers.find(
+        (u) =>
+          u.id === userSession.id ||
+          (emailNorm !== '' && (u.email || '').trim().toLowerCase() === emailNorm)
+      );
+      const isAvailable = Boolean(
+        userSession.profilePublished ?? matchedReg?.profilePublished ?? false
+      );
+
       const match = professionals.find(
         (p) =>
           p.id === userSession.id ||
-          (userSession.email && p.email?.toLowerCase() === userSession.email.toLowerCase()) ||
+          (emailNorm !== '' && p.email?.toLowerCase() === emailNorm) ||
           p.name.toLowerCase() === userSession.name.toLowerCase()
       );
-      if (match) return match;
+      if (match) {
+        return {
+          ...match,
+          availableNow: isAvailable,
+          acceptingNewClients: isAvailable,
+        };
+      }
 
       if (userSession.role === 'tratador') {
         const fallback: Professional = {
           id: userSession.id,
-          name: userSession.name,
-          email: userSession.email,
-          phone: (userSession as any).phone || '+351 939 210 794',
+          name: userSession.name || matchedReg?.name || 'Profissional',
+          email: userSession.email || matchedReg?.email,
+          phone: userSession.phone || matchedReg?.phone || '',
           category: (userSession.category as ServiceCategory) || 'Groom / Tratador',
-          headline: 'Profissional EquiFlow',
-          region: 'Lisboa & Tejo',
-          city: 'Lisboa',
+          headline:
+            userSession.headline ||
+            matchedReg?.headline ||
+            matchedReg?.subTitle ||
+            'Profissional EquiFlow',
+          region: (userSession.region || matchedReg?.region || 'Lisboa & Tejo') as Region,
+          city: userSession.city || matchedReg?.city || 'Lisboa',
           coordinates: { x: 38.7, y: -9.1 },
-          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-          dailyRate: 60,
-          rateUnit: 'cavalo',
-          experienceYears: 1,
-          verifiedIdentity: true,
-          verifiedExperience: true,
-          acceptingNewClients: true,
-          availableNow: true,
+          avatar:
+            userSession.avatar ||
+            matchedReg?.avatar ||
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+          dailyRate: userSession.dailyRate ?? matchedReg?.dailyRate ?? 40,
+          rateUnit: userSession.rateUnit ?? matchedReg?.rateUnit ?? 'cavalo',
+          experienceYears: userSession.experienceYears ?? matchedReg?.experienceYears ?? 3,
+          verifiedIdentity: Boolean(matchedReg?.identityVerified ?? true),
+          verifiedExperience: Boolean(matchedReg?.experienceVerified ?? true),
+          acceptingNewClients: isAvailable,
+          availableNow: isAvailable,
           rating: 5.0,
           reviewCount: 0,
           completedJobs: 0,
           responseTime: '< 1 hora',
           disciplines: ['Saltos de Obstáculos', 'Ensino'],
-          specialties: ['Maneio Geral', 'Preparação de Concurso'],
-          bio: 'Perfil profissional criado na EquiFlow.',
+          specialties:
+            (userSession.competencies && userSession.competencies.length > 0
+              ? userSession.competencies
+              : matchedReg?.competencies && matchedReg.competencies.length > 0
+              ? matchedReg.competencies
+              : ['Maneio Geral', 'Preparação de Concurso']),
+          bio:
+            userSession.bio ||
+            matchedReg?.bio ||
+            'Perfil profissional criado na EquiFlow.',
           languages: ['Português'],
           availabilityDays: [
             { day: 'seg', label: 'Seg', available: true },
@@ -1484,7 +1515,7 @@ export function App() {
       }
     }
     return null;
-  }, [userSession, professionals]);
+  }, [userSession, professionals, registeredUsers]);
 
   const handleToggleCompare = (id: string) => {
     setCompareIds((prev) => {
@@ -1618,11 +1649,63 @@ export function App() {
     showToast('🚨 Apoio de Urgência 24h ativado: veterinários disponíveis a qualquer momento.');
   };
 
-  const handleToggleProAvailability = (proId: string) => {
-    setProfessionals((prev) =>
-      prev.map((p) => (p.id === proId ? { ...p, availableNow: !p.availableNow } : p))
+  const handleToggleProAvailability = async (proId: string) => {
+    lastProfileSaveAtRef.current = Date.now();
+    const emailNorm = (userSession.email || '').trim().toLowerCase();
+    const matchedReg = registeredUsers.find(
+      (u) =>
+        u.id === proId ||
+        u.id === userSession.id ||
+        (emailNorm !== '' && (u.email || '').trim().toLowerCase() === emailNorm)
     );
-    showToast('Disponibilidade atualizada na plataforma.');
+    const currentAvailable = Boolean(
+      userSession.profilePublished ?? matchedReg?.profilePublished ?? false
+    );
+    const nextAvailable = !currentAvailable;
+
+    const nextSession: UserSession = {
+      ...userSession,
+      profilePublished: nextAvailable,
+    };
+    setUserSession(nextSession);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
+    }
+
+    setRegisteredUsers((prev) =>
+      prev.map((u) => {
+        const match =
+          u.id === proId ||
+          u.id === userSession.id ||
+          (emailNorm !== '' && (u.email || '').trim().toLowerCase() === emailNorm);
+        return match ? { ...u, profilePublished: nextAvailable } : u;
+      })
+    );
+
+    setProfessionals((prev) =>
+      prev.map((p) =>
+        p.id === proId || p.id === userSession.id
+          ? { ...p, availableNow: nextAvailable, acceptingNewClients: nextAvailable }
+          : p
+      )
+    );
+
+    const res = await updateSelfProfileInCloud(userSession.id, userSession.email, {
+      profilePublished: nextAvailable,
+    });
+    if (res.ok) {
+      showToast(
+        nextAvailable
+          ? 'Disponível agora! O teu perfil está ativo e visível na app.'
+          : 'Marcado como Indisponível (perfil pausado e oculto do catálogo).'
+      );
+    } else {
+      showToast(
+        nextAvailable
+          ? 'Disponível localmente (a sincronizar com a cloud...).'
+          : 'Indisponível localmente (a sincronizar com a cloud...).'
+      );
+    }
   };
 
   const handleUpdateProProfile = async (proId: string, updates: ProfessionalProfileUpdate) => {
