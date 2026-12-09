@@ -176,9 +176,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [gdprBusy, setGdprBusy] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       setName(initialProfile?.name || userSession.name || '');
       setAvatar(initialProfile?.avatar || userSession.avatar || '');
       setBio(initialProfile?.bio || userSession.bio || '');
@@ -200,7 +201,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       setGdprMessage(null);
       setConfirmDeleteOpen(false);
     }
-  }, [isOpen, initialProfile, userSession]);
+    wasOpenRef.current = isOpen;
+  }, [isOpen, initialProfile, userSession, defaultRateUnit]);
 
   if (!isOpen) return null;
 

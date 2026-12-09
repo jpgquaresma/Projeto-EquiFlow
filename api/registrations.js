@@ -1540,7 +1540,7 @@ export function createRegistrationsHandler({
           const { users } = await adapter.list();
           const target = users.find(
             (u) =>
-              (reqUserId && u.id === reqUserId && (!reqEmail || normalizeEmail(u.email) === reqEmail)) ||
+              (reqUserId && u.id === reqUserId) ||
               (reqEmail && normalizeEmail(u.email) === reqEmail)
           );
           if (!target) {

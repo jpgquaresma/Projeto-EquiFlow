@@ -380,15 +380,18 @@ export function App() {
 
   // Synchronize registrations with Global Cloud API
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const lastProfileSaveAtRef = useRef<number>(0);
   const refreshCloudUsers = useCallback(async (): Promise<CloudFetchResult> => {
     setIsSyncingCloud(true);
     try {
       const result = await fetchRegistrationsFromCloud([]);
       const realUsers = result.users.filter((u) => !MOCK_USER_IDS.has(u.id));
       if (result.ok) {
-        setRegisteredUsers(realUsers);
+        if (Date.now() - lastProfileSaveAtRef.current > 4000) {
+          setRegisteredUsers(realUsers);
+        }
 
-        // Enforce real-time deletion, blocking, and VIP removal on active user session
+        // Enforce real-time deletion, blocking, VIP, and cloud profile sync on active user session
         const activeSession = userSessionRef.current;
         if (
           activeSession &&
@@ -414,12 +417,53 @@ export function App() {
               localStorage.removeItem('equiflow_session');
             }
             setActiveTab('discover');
-          } else {
+          } else if (Date.now() - lastProfileSaveAtRef.current > 4000) {
             const cloudIsVip = Boolean(matchedCloudUser.isVip);
             const sessionIsVip = Boolean(activeSession.isVip || activeSession.vipSubscription?.active);
-            if (cloudIsVip !== sessionIsVip) {
+            const syncedName = matchedCloudUser.name || activeSession.name;
+            const syncedAvatar = matchedCloudUser.avatar || activeSession.avatar;
+            const syncedBio = matchedCloudUser.bio ?? activeSession.bio;
+            const syncedCompetencies =
+              Array.isArray(matchedCloudUser.competencies) && matchedCloudUser.competencies.length > 0
+                ? matchedCloudUser.competencies
+                : activeSession.competencies;
+            const syncedCity = matchedCloudUser.city || activeSession.city;
+            const syncedRegion = matchedCloudUser.region || activeSession.region;
+            const syncedPublished =
+              matchedCloudUser.profilePublished ?? activeSession.profilePublished;
+            const syncedDailyRate = matchedCloudUser.dailyRate ?? activeSession.dailyRate;
+            const syncedRateUnit = matchedCloudUser.rateUnit ?? activeSession.rateUnit;
+            const syncedExpYears = matchedCloudUser.experienceYears ?? activeSession.experienceYears;
+            const syncedHeadline = matchedCloudUser.headline ?? activeSession.headline;
+
+            const hasChanges =
+              cloudIsVip !== sessionIsVip ||
+              syncedName !== activeSession.name ||
+              syncedAvatar !== activeSession.avatar ||
+              syncedBio !== activeSession.bio ||
+              syncedCity !== activeSession.city ||
+              syncedRegion !== activeSession.region ||
+              syncedPublished !== activeSession.profilePublished ||
+              syncedDailyRate !== activeSession.dailyRate ||
+              syncedRateUnit !== activeSession.rateUnit ||
+              syncedExpYears !== activeSession.experienceYears ||
+              syncedHeadline !== activeSession.headline ||
+              JSON.stringify(syncedCompetencies || []) !== JSON.stringify(activeSession.competencies || []);
+
+            if (hasChanges) {
               const syncedSession: UserSession = {
                 ...activeSession,
+                name: syncedName,
+                avatar: syncedAvatar,
+                bio: syncedBio,
+                competencies: syncedCompetencies,
+                city: syncedCity,
+                region: syncedRegion,
+                profilePublished: syncedPublished,
+                dailyRate: syncedDailyRate,
+                rateUnit: syncedRateUnit,
+                experienceYears: syncedExpYears,
+                headline: syncedHeadline,
                 isVip: cloudIsVip,
                 vipSubscription: cloudIsVip
                   ? activeSession.vipSubscription || {
@@ -1581,7 +1625,9 @@ export function App() {
     showToast('Disponibilidade atualizada na plataforma.');
   };
 
-  const handleUpdateProProfile = (proId: string, updates: ProfessionalProfileUpdate) => {
+  const handleUpdateProProfile = async (proId: string, updates: ProfessionalProfileUpdate) => {
+    lastProfileSaveAtRef.current = Date.now();
+    const emailNorm = (userSession.email || '').trim().toLowerCase();
     setProfessionals((prev) =>
       prev.map((p) =>
         p.id === proId
@@ -1605,7 +1651,7 @@ export function App() {
           : bk
       )
     );
-    // Sync to active session + cloud registration
+    // Sync to active session + registeredUsers + cloud registration
     const nextSession: UserSession = {
       ...userSession,
       name: updates.name,
@@ -1614,23 +1660,55 @@ export function App() {
       competencies: updates.specialties ?? userSession.competencies,
       city: updates.city,
       region: updates.region,
+      dailyRate: updates.dailyRate,
+      rateUnit: updates.rateUnit,
+      experienceYears: updates.experienceYears,
     };
     setUserSession(nextSession);
     if (typeof window !== 'undefined') {
       localStorage.setItem('equiflow_session', JSON.stringify(nextSession));
     }
-    void updateSelfProfileInCloud(userSession.id, userSession.email, {
+    setRegisteredUsers((prev) =>
+      prev.map((u) => {
+        const match =
+          u.id === userSession.id ||
+          (emailNorm !== '' && (u.email || '').trim().toLowerCase() === emailNorm);
+        return match
+          ? {
+              ...u,
+              name: updates.name,
+              avatar: updates.avatar || u.avatar,
+              bio: updates.bio,
+              competencies: updates.specialties ?? u.competencies,
+              city: updates.city,
+              region: updates.region,
+              dailyRate: updates.dailyRate,
+              rateUnit: updates.rateUnit,
+              experienceYears: updates.experienceYears,
+            }
+          : u;
+      })
+    );
+    const res = await updateSelfProfileInCloud(userSession.id, userSession.email, {
       name: updates.name,
       avatar: updates.avatar,
       bio: updates.bio,
       competencies: updates.specialties,
       city: updates.city,
       region: updates.region,
+      dailyRate: updates.dailyRate,
+      rateUnit: updates.rateUnit,
+      experienceYears: updates.experienceYears,
     });
-    showToast('Perfil profissional atualizado com sucesso.');
+    if (res.ok) {
+      showToast('Perfil profissional guardado na base de dados!');
+    } else {
+      showToast(`Erro ao sincronizar na cloud (${res.error || 'tenta novamente'}). Guardado localmente.`);
+    }
   };
 
   const handleSaveUserProfile = async (updates: UserProfileUpdates) => {
+    lastProfileSaveAtRef.current = Date.now();
     const emailNorm = (userSession.email || '').trim().toLowerCase();
     const nextSession: UserSession = {
       ...userSession,
@@ -1733,7 +1811,7 @@ export function App() {
         showToast('Perfil atualizado e sincronizado na cloud!');
       }
     } else {
-      showToast('Perfil guardado localmente!');
+      showToast(`Aviso: não foi possível gravar na cloud (${res.error || 'sem ligação'}). Guardado localmente.`);
     }
   };
 
