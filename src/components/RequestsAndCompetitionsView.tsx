@@ -484,7 +484,7 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
                 Concursos & Provas
               </h2>
               <p className="text-xs text-[#5c645e] mt-0.5">
-                Obstáculos, Dressage, Cross/CCE e Raide sincronizados com as Federações.
+                Obstáculos, Dressage e Cross/CCE sincronizados com as Federações.
               </p>
             </div>
 

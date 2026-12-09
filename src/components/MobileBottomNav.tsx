@@ -1,18 +1,23 @@
 import React from 'react';
 import {
-  Compass,
-  CalendarDays,
-  MessageSquare,
   Briefcase,
   Truck,
   AlertTriangle,
+  Sparkles,
+  Trophy,
+  Wrench,
+  CalendarDays,
+  Compass,
 } from 'lucide-react';
 import type { ActiveTab } from './Navbar';
+import type { UserRole } from '../types/equiflow';
 
 interface MobileBottomNavProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   bookingsCount: number;
+  userRole?: UserRole;
+  hasVip?: boolean;
   onEmergencyClick?: () => void;
 }
 
@@ -20,35 +25,109 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
   onSelectTab,
   bookingsCount,
+  userRole = 'cavaleiro',
+  hasVip = false,
   onEmergencyClick,
 }) => {
-  const navItems = [
+  const groomsTarget: ActiveTab =
+    userRole === 'admin'
+      ? 'admin'
+      : userRole === 'tratador'
+      ? 'groom-jobs'
+      : 'discover';
+
+  const currentSector =
+    activeTab === 'team'
+      ? 'team'
+      : activeTab === 'social'
+      ? 'social'
+      : activeTab === 'work'
+      ? 'work'
+      : activeTab === 'transport'
+      ? 'transport'
+      : activeTab === 'pro-area'
+      ? 'pro-area'
+      : activeTab === 'requests' && userRole !== 'tratador'
+      ? 'requests'
+      : 'grooms';
+
+  const navItems: Array<{
+    key: string;
+    targetTab: ActiveTab;
+    label: string;
+    icon: React.ReactNode;
+    activeBg: string;
+    activeText: string;
+    dotColor: string;
+    badge?: number;
+    vipTag?: boolean;
+  }> = [
     {
-      id: 'discover' as ActiveTab,
-      label: 'Explorar',
-      icon: <Compass className="w-5 h-5" />,
-    },
-    {
-      id: 'work' as ActiveTab,
-      label: 'Work',
-      icon: <Briefcase className="w-5 h-5" />,
-    },
-    {
-      id: 'transport' as ActiveTab,
-      label: 'Transporte',
-      icon: <Truck className="w-5 h-5" />,
-    },
-    {
-      id: 'requests' as ActiveTab,
-      label: 'Concursos',
-      icon: <CalendarDays className="w-5 h-5" />,
-    },
-    {
-      id: 'bookings' as ActiveTab,
-      label: 'Mensagens',
-      icon: <MessageSquare className="w-5 h-5" />,
+      key: 'grooms',
+      targetTab: groomsTarget,
+      label: 'Grooms',
+      icon: <Compass className="w-4 h-4" />,
+      activeBg: 'bg-[#1c3a2d]/12',
+      activeText: 'text-[#1c3a2d]',
+      dotColor: 'bg-[#1c3a2d]',
       badge: bookingsCount > 0 ? bookingsCount : undefined,
     },
+    {
+      key: 'work',
+      targetTab: 'work',
+      label: 'Work',
+      icon: <Briefcase className="w-4 h-4" />,
+      activeBg: 'bg-[#1e3a47]/12',
+      activeText: 'text-[#1e3a47]',
+      dotColor: 'bg-[#1e3a47]',
+    },
+    {
+      key: 'transport',
+      targetTab: 'transport',
+      label: 'Transporte',
+      icon: <Truck className="w-4 h-4" />,
+      activeBg: 'bg-[#154332]/12',
+      activeText: 'text-[#154332]',
+      dotColor: 'bg-[#154332]',
+    },
+    {
+      key: 'social',
+      targetTab: 'social',
+      label: 'Social',
+      icon: <Sparkles className="w-4 h-4" />,
+      activeBg: 'bg-[#4c329a]/12',
+      activeText: 'text-[#4c329a]',
+      dotColor: 'bg-[#4c329a]',
+    },
+    {
+      key: 'team',
+      targetTab: 'team',
+      label: 'Team',
+      icon: <Trophy className="w-4 h-4" />,
+      activeBg: 'bg-[#9a5b32]/12',
+      activeText: 'text-[#9a5b32]',
+      dotColor: 'bg-[#9a5b32]',
+      vipTag: !hasVip,
+    },
+    userRole === 'tratador'
+      ? {
+          key: 'pro-area',
+          targetTab: 'pro-area',
+          label: 'Área Pro',
+          icon: <Wrench className="w-4 h-4" />,
+          activeBg: 'bg-[#1c3a2d]/12',
+          activeText: 'text-[#1c3a2d]',
+          dotColor: 'bg-[#1c3a2d]',
+        }
+      : {
+          key: 'requests',
+          targetTab: 'requests',
+          label: 'Concursos',
+          icon: <CalendarDays className="w-4 h-4" />,
+          activeBg: 'bg-[#1c3a2d]/12',
+          activeText: 'text-[#1c3a2d]',
+          dotColor: 'bg-[#1c3a2d]',
+        },
   ];
 
   return (
@@ -84,44 +163,47 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#ffffff]/95 backdrop-blur-md border-t border-[#e5dfd3] shadow-[0_-4px_20px_rgba(0,0,0,0.06)]"
         style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom, 8px))' }}
       >
-        <div className="grid grid-cols-5 items-center px-1 pt-1.5 pb-1">
+        <div className="grid grid-cols-6 items-center px-0.5 pt-1.5 pb-1">
           {navItems.map((item) => {
-            const isActive =
-              activeTab === item.id ||
-              (item.id === 'discover' &&
-                (activeTab === 'groom-jobs' || activeTab === 'compare'));
+            const isActive = currentSector === item.key;
 
             return (
               <button
-                key={item.id}
+                key={item.key}
                 type="button"
-                onClick={() => onSelectTab(item.id)}
-                className={`flex flex-col items-center justify-center py-1 px-1 transition-all relative ${
+                onClick={() => onSelectTab(item.targetTab)}
+                className={`flex flex-col items-center justify-center py-1 px-0.5 transition-all relative cursor-pointer ${
                   isActive
-                    ? 'text-[#1c3a2d] font-bold scale-105'
+                    ? `${item.activeText} font-bold`
                     : 'text-[#76817a] hover:text-[#1c3a2d] font-medium'
                 }`}
               >
                 <div className="relative">
                   <span
-                    className={`flex items-center justify-center p-1 rounded-xl transition-colors ${
-                      isActive ? 'bg-[#1c3a2d]/10 text-[#1c3a2d]' : ''
+                    className={`flex items-center justify-center p-1.5 rounded-xl transition-colors ${
+                      isActive ? `${item.activeBg} ${item.activeText}` : ''
                     }`}
                   >
                     {item.icon}
                   </span>
 
                   {item.badge !== undefined && (
-                    <span className="absolute -top-1 -right-1 bg-[#9a5b32] text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
+                    <span className="absolute -top-1 -right-1 bg-[#9a5b32] text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
                       {item.badge}
                     </span>
                   )}
+
+                  {item.vipTag && (
+                    <span className="absolute -top-1 -right-2 bg-amber-400 text-amber-950 text-[8px] font-extrabold rounded px-1 leading-tight border border-white">
+                      VIP
+                    </span>
+                  )}
                 </div>
-                <span className="text-[10px] tracking-tight mt-0.5 whitespace-nowrap">
+                <span className="text-[9.5px] tracking-tight mt-0.5 whitespace-nowrap leading-none">
                   {item.label}
                 </span>
                 {isActive && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#1c3a2d] mt-0.5" />
+                  <span className={`w-1.5 h-1.5 rounded-full ${item.dotColor} mt-0.5`} />
                 )}
               </button>
             );

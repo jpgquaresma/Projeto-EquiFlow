@@ -3441,6 +3441,8 @@ export function App() {
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           bookingsCount={bookings.length}
+          userRole={userSession.role}
+          hasVip={Boolean(userSession.isVip || userSession.teamCodeJoined)}
           onEmergencyClick={() => {
             setActiveTab('discover');
             setSelectedCategory('Todas');

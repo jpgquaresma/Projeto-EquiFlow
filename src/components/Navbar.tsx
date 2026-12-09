@@ -539,7 +539,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
-            {/* Language Switcher — visible on all screen sizes */}
+            {/* Language Switcher — visible on all screen sizes, compact on mobile */}
             <div className="flex items-center gap-0.5 bg-white rounded-xl p-0.5 border border-[#e5dfd3] shadow-2xs shrink-0">
               <Globe className="w-3.5 h-3.5 text-[#1c3a2d] ml-1 hidden md:inline" />
               {[
@@ -554,13 +554,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                     type="button"
                     onClick={() => onChangeLang(code)}
                     aria-label={label}
-                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       isActive
                         ? 'bg-[#1c3a2d] text-white shadow-xs'
                         : 'text-[#5c645e] hover:text-[#1e2420] hover:bg-[#f1ede4]'
                     }`}
                   >
-                    <span className="text-xs leading-none">{flag}</span>
+                    <span className="hidden sm:inline text-xs leading-none">{flag}</span>
                     <span className="text-[10px] uppercase">{label}</span>
                   </button>
                 );
@@ -599,107 +599,41 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* MOBILE 5-PILLAR SECTOR BAR (VISIBLE ON PHONES < md)       */}
-        {/* Work, Transporte, Grooms & Social open to all; Team = VIP */}
-        {/* ========================================================= */}
-        {userSession.role !== 'visitante' && (
+        {/* Mobile Grooms contextual sub-tabs (sectors moved to MobileBottomNav at bottom) */}
+        {userSession.role !== 'visitante' && currentSector === 'grooms' && (
           <div
-            aria-label="Setores EquiFlow"
-            className="flex md:hidden items-center gap-1.5 py-2 border-t border-[#ede8dc] overflow-x-auto -mx-1 px-1"
+            aria-label="Sub-navegação Grooms"
+            className="flex md:hidden items-center justify-center gap-1.5 py-1.5 border-t border-[#ede8dc]"
           >
-            <button
-              type="button"
-              onClick={() =>
-                onSelectTab(
-                  userSession.role === 'admin'
-                    ? 'admin'
-                    : userSession.role === 'tratador'
-                    ? 'groom-jobs'
-                    : 'discover'
-                )
-              }
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                currentSector === 'grooms'
-                  ? 'bg-[#1c3a2d] text-white shadow-xs'
-                  : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
-              }`}
-            >
-              <span>🐴</span>
-              <span>Grooms</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectTab('work')}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                currentSector === 'work'
-                  ? 'bg-[#1e3a47] text-white shadow-xs'
-                  : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
-              }`}
-            >
-              <span>💼</span>
-              <span>Work</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectTab('transport')}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                currentSector === 'transport'
-                  ? 'bg-[#154332] text-white shadow-xs'
-                  : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
-              }`}
-            >
-              <span>🚛</span>
-              <span>Transporte</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectTab('social')}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                currentSector === 'social'
-                  ? 'bg-[#4c329a] text-white shadow-xs'
-                  : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
-              }`}
-            >
-              <span>📱</span>
-              <span>Social</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectTab('team')}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                currentSector === 'team'
-                  ? 'bg-[#9a5b32] text-white shadow-xs'
-                  : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
-              }`}
-            >
-              <span>🏆</span>
-              <span>Team</span>
-              {!hasVip && (
-                <span className="px-1 py-0.2 bg-amber-400 text-amber-950 text-[9px] rounded font-extrabold uppercase">
-                  VIP
-                </span>
-              )}
-            </button>
-
-            {userSession.role === 'tratador' && (
-              <button
-                type="button"
-                onClick={() => onSelectTab('pro-area')}
-                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                  activeTab === 'pro-area'
-                    ? 'bg-[#1c3a2d] text-white shadow-xs'
-                    : 'bg-[#ede8dc]/70 text-[#5c645e] hover:text-[#1e2420]'
-                }`}
-              >
-                <span>🧰</span>
-                <span>Área Pro</span>
-              </button>
-            )}
+            {groomsNavItems
+              .filter((item) => item.id !== 'pro-area' && item.id !== 'compare')
+              .map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onSelectTab(item.id)}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[#1c3a2d] text-white shadow-xs'
+                        : 'text-[#5c645e] bg-[#ede8dc]/60 hover:text-[#1e2420]'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <span
+                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                          isActive ? 'bg-white/25 text-white' : 'bg-[#9a5b32] text-white'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
           </div>
         )}
 
