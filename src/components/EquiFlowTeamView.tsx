@@ -359,12 +359,29 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   };
   const [showNewHorseModal, setShowNewHorseModal] = useState(false);
   const [newHorsePhoto, setNewHorsePhoto] = useState('');
+  const [newHorseOwner, setNewHorseOwner] = useState('');
+  const [newHorseRider, setNewHorseRider] = useState('');
+  const [newHorseGroom, setNewHorseGroom] = useState('');
   const [editingHorse, setEditingHorse] = useState<Horse | null>(null);
   const [editHorsePhoto, setEditHorsePhoto] = useState('');
+  const [editHorseOwner, setEditHorseOwner] = useState('');
+  const [editHorseRider, setEditHorseRider] = useState('');
+  const [editHorseGroom, setEditHorseGroom] = useState('');
+
+  const openNewHorseModal = () => {
+    setNewHorsePhoto('');
+    setNewHorseOwner('');
+    setNewHorseRider('');
+    setNewHorseGroom('');
+    setShowNewHorseModal(true);
+  };
 
   const openEditHorseModal = (horse: Horse) => {
     setEditingHorse(horse);
     setEditHorsePhoto(horse.photo || '');
+    setEditHorseOwner(horse.ownerName === 'A atribuir' ? '' : horse.ownerName || '');
+    setEditHorseRider(horse.riderName === 'A atribuir' ? '' : horse.riderName || '');
+    setEditHorseGroom(horse.groomName === 'A atribuir' ? '' : horse.groomName || '');
   };
 
   const teamPeopleSuggestions = Array.from(
@@ -1231,7 +1248,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
           {activeSubTab === 'horses' && (
             <button
               type="button"
-              onClick={() => handleInterceptAction(() => setShowNewHorseModal(true))}
+              onClick={() => handleInterceptAction(() => openNewHorseModal())}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shadow-xs"
             >
               <Plus className="w-4 h-4" />
@@ -1551,7 +1568,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() => setShowNewHorseModal(true)}
+                onClick={() => openNewHorseModal()}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -1573,7 +1590,7 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               </p>
               <button
                 type="button"
-                onClick={() => setShowNewHorseModal(true)}
+                onClick={() => openNewHorseModal()}
                 className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-xs"
               >
                 <Plus className="w-4 h-4" />
@@ -3968,8 +3985,9 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 e.preventDefault();
                 const form = e.target as HTMLFormElement;
                 const fd = new FormData(form);
-                const riderInput = ((fd.get('riderName') as string) || '').trim();
-                const groomInput = ((fd.get('groomName') as string) || '').trim();
+                const ownerInput = newHorseOwner.trim();
+                const riderInput = newHorseRider.trim();
+                const groomInput = newHorseGroom.trim();
                 const photoUrlInput = ((fd.get('photo') as string) || '').trim();
                 const newHorse: Horse = {
                   id: `horse-${Date.now()}`,
@@ -3986,9 +4004,9 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                   coat: ((fd.get('coat') as string) || '').trim() || 'Castanho',
                   microchip: ((fd.get('microchip') as string) || '').trim() || 'Por preencher',
                   studbook: ((fd.get('studbook') as string) || '').trim() || undefined,
-                  ownerName: ((fd.get('ownerName') as string) || '').trim() || userSession.name,
-                  riderName: riderInput || (userSession.role === 'cavaleiro' ? userSession.name : 'A atribuir'),
-                  groomName: groomInput || (userSession.role === 'tratador' ? userSession.name : 'A atribuir'),
+                  ownerName: ownerInput || 'A atribuir',
+                  riderName: riderInput || 'A atribuir',
+                  groomName: groomInput || 'A atribuir',
                   passportNumber: ((fd.get('passportNumber') as string) || '').trim() || 'Por preencher',
                   vetName: ((fd.get('vetName') as string) || '').trim() || 'Dr. Veterinário',
                   vetPhone: ((fd.get('vetPhone') as string) || '').trim() || '',
@@ -4010,6 +4028,9 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 };
                 onAddHorse(newHorse);
                 setNewHorsePhoto('');
+                setNewHorseOwner('');
+                setNewHorseRider('');
+                setNewHorseGroom('');
                 setShowNewHorseModal(false);
               }}
               className="space-y-3 text-xs"
@@ -4022,6 +4043,80 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 <div>
                   <label className="block font-semibold mb-1">Nome de Estábulo</label>
                   <input name="stableName" placeholder="Ex: Cornet" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-2.5">
+                <p className="font-bold text-[#1c3a2d] text-[11px] uppercase tracking-wide">
+                  👤 Quem é o Cavaleiro, Tratador e Proprietário?
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="font-semibold text-[#1e2420]">Cavaleiro</label>
+                      {userSession.name && (
+                        <button
+                          type="button"
+                          onClick={() => setNewHorseRider(userSession.name)}
+                          className="text-[10px] font-bold text-[#1c3a2d] bg-white hover:bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 rounded cursor-pointer"
+                        >
+                          Sou eu
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      name="riderName"
+                      list="equiflow-team-people-new"
+                      value={newHorseRider}
+                      onChange={(e) => setNewHorseRider(e.target.value)}
+                      placeholder="Escreve o nome do cavaleiro"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="font-semibold text-[#1e2420]">Tratador</label>
+                      {userSession.name && (
+                        <button
+                          type="button"
+                          onClick={() => setNewHorseGroom(userSession.name)}
+                          className="text-[10px] font-bold text-[#1c3a2d] bg-white hover:bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 rounded cursor-pointer"
+                        >
+                          Sou eu
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      name="groomName"
+                      list="equiflow-team-people-new"
+                      value={newHorseGroom}
+                      onChange={(e) => setNewHorseGroom(e.target.value)}
+                      placeholder="Escreve o nome do tratador"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="font-semibold text-[#1e2420]">Proprietário</label>
+                      {userSession.name && (
+                        <button
+                          type="button"
+                          onClick={() => setNewHorseOwner(userSession.name)}
+                          className="text-[10px] font-bold text-[#1c3a2d] bg-white hover:bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 rounded cursor-pointer"
+                        >
+                          Sou eu
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      name="ownerName"
+                      list="equiflow-team-people-new"
+                      value={newHorseOwner}
+                      onChange={(e) => setNewHorseOwner(e.target.value)}
+                      placeholder="Escreve o nome do proprietário"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -4060,44 +4155,6 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 <div>
                   <label className="block font-semibold mb-1">Passaporte / FEI</label>
                   <input name="passportNumber" placeholder="FEI 106..." className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
-                <p className="font-bold text-[#1c3a2d] text-[11px] uppercase tracking-wide">
-                  👤 Equipa Responsável pelo Cavalo
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div>
-                    <label className="block font-semibold mb-1">Proprietário</label>
-                    <input
-                      name="ownerName"
-                      list="equiflow-team-people-new"
-                      defaultValue={userSession.name}
-                      placeholder="Nome do proprietário"
-                      className="w-full p-2 border rounded-lg bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Cavaleiro Responsável</label>
-                    <input
-                      name="riderName"
-                      list="equiflow-team-people-new"
-                      defaultValue={userSession.role === 'cavaleiro' ? userSession.name : ''}
-                      placeholder="Nome do cavaleiro"
-                      className="w-full p-2 border rounded-lg bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Tratador Habitual</label>
-                    <input
-                      name="groomName"
-                      list="equiflow-team-people-new"
-                      defaultValue={userSession.role === 'tratador' ? userSession.name : ''}
-                      placeholder="Nome do tratador"
-                      className="w-full p-2 border rounded-lg bg-white"
-                    />
-                  </div>
                 </div>
               </div>
 
@@ -4200,9 +4257,9 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                   microchip: ((fd.get('microchip') as string) || '').trim() || 'Por preencher',
                   passportNumber: ((fd.get('passportNumber') as string) || '').trim() || 'Por preencher',
                   studbook: ((fd.get('studbook') as string) || '').trim() || undefined,
-                  ownerName: ((fd.get('ownerName') as string) || '').trim() || 'A atribuir',
-                  riderName: ((fd.get('riderName') as string) || '').trim() || 'A atribuir',
-                  groomName: ((fd.get('groomName') as string) || '').trim() || 'A atribuir',
+                  ownerName: editHorseOwner.trim() || 'A atribuir',
+                  riderName: editHorseRider.trim() || 'A atribuir',
+                  groomName: editHorseGroom.trim() || 'A atribuir',
                   vetName: ((fd.get('vetName') as string) || '').trim() || 'Dr. Veterinário',
                   vetPhone: ((fd.get('vetPhone') as string) || '').trim(),
                   farrierName: ((fd.get('farrierName') as string) || '').trim() || 'Mestre Ferrador',
@@ -4362,32 +4419,68 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block font-semibold mb-1">Proprietário</label>
-                    <input
-                      name="ownerName"
-                      list="equiflow-team-people-edit"
-                      defaultValue={editingHorse.ownerName}
-                      placeholder="Nome do proprietário"
-                      className="w-full p-2 border rounded-lg bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Cavaleiro Responsável</label>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="font-semibold text-[#1e2420]">Cavaleiro Responsável</label>
+                      {userSession.name && (
+                        <button
+                          type="button"
+                          onClick={() => setEditHorseRider(userSession.name)}
+                          className="text-[10px] font-bold text-[#1c3a2d] bg-white hover:bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 rounded cursor-pointer"
+                        >
+                          Sou eu
+                        </button>
+                      )}
+                    </div>
                     <input
                       name="riderName"
                       list="equiflow-team-people-edit"
-                      defaultValue={editingHorse.riderName === 'A atribuir' ? '' : editingHorse.riderName}
-                      placeholder="Quem monta o cavalo"
+                      value={editHorseRider}
+                      onChange={(e) => setEditHorseRider(e.target.value)}
+                      placeholder="Escreve o nome do cavaleiro"
                       className="w-full p-2 border rounded-lg bg-white"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Tratador Habitual</label>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="font-semibold text-[#1e2420]">Tratador Habitual</label>
+                      {userSession.name && (
+                        <button
+                          type="button"
+                          onClick={() => setEditHorseGroom(userSession.name)}
+                          className="text-[10px] font-bold text-[#1c3a2d] bg-white hover:bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 rounded cursor-pointer"
+                        >
+                          Sou eu
+                        </button>
+                      )}
+                    </div>
                     <input
                       name="groomName"
                       list="equiflow-team-people-edit"
-                      defaultValue={editingHorse.groomName === 'A atribuir' ? '' : editingHorse.groomName}
-                      placeholder="Quem trata do cavalo"
+                      value={editHorseGroom}
+                      onChange={(e) => setEditHorseGroom(e.target.value)}
+                      placeholder="Escreve o nome do tratador"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="font-semibold text-[#1e2420]">Proprietário</label>
+                      {userSession.name && (
+                        <button
+                          type="button"
+                          onClick={() => setEditHorseOwner(userSession.name)}
+                          className="text-[10px] font-bold text-[#1c3a2d] bg-white hover:bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 rounded cursor-pointer"
+                        >
+                          Sou eu
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      name="ownerName"
+                      list="equiflow-team-people-edit"
+                      value={editHorseOwner}
+                      onChange={(e) => setEditHorseOwner(e.target.value)}
+                      placeholder="Escreve o nome do proprietário"
                       className="w-full p-2 border rounded-lg bg-white"
                     />
                   </div>
