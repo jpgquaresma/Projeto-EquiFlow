@@ -4,7 +4,9 @@ const LOCAL_STORAGE_KEY = 'equiflow_registered_users';
 const PENDING_SYNC_KEY = 'equiflow_pending_sync';
 const CLOUD_INITIALIZED_KEY = 'equiflow_cloud_initialized';
 const ADMIN_PIN_STORAGE_KEY = 'equiflow_admin_pin';
-const API_BASE = '/api/registrations';
+import { resolveApiUrl } from './apiConfig';
+
+const API_BASE = resolveApiUrl('/api/registrations');
 
 export interface CloudSyncResult<T = unknown> {
   ok: boolean;

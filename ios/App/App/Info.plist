@@ -5,7 +5,21 @@
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>pt</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>pt</string>
+		<string>es</string>
+		<string>en</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>A EquiFlow precisa de acesso às fotografias para carregar a foto do teu perfil e dos cavalos da tua equipa.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>A EquiFlow precisa de acesso à câmara para tirar fotografias de perfil e dos teus cavalos.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>A EquiFlow precisa de permissão para guardar fichas e comprovativos na tua galeria.</string>
 	<key>CFBundleDisplayName</key>
         <string>EquiFlow</string>
 	<key>CFBundleExecutable</key>

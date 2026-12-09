@@ -34,7 +34,9 @@ export interface TeamApiResult {
   error?: string;
 }
 
-const TEAM_API = '/api/team';
+import { resolveApiUrl } from './apiConfig';
+
+const TEAM_API = resolveApiUrl('/api/team');
 
 export function buildLocalFallbackTeamCode(ownerId: string, ownerName: string): string {
   const letters = String(ownerName || 'EQ')

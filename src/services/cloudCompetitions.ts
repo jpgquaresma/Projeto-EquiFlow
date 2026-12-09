@@ -1,6 +1,8 @@
 import type { Competition } from '../types/equiflow';
 
-const COMPETITIONS_API = '/api/competitions';
+import { resolveApiUrl } from './apiConfig';
+
+const COMPETITIONS_API = resolveApiUrl('/api/competitions');
 const ADMIN_PIN_STORAGE_KEY = 'equiflow_admin_pin_session';
 
 function getStoredAdminPin(explicitPin?: string): string {

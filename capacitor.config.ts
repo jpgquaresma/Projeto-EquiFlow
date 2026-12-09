@@ -7,9 +7,11 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
     iosScheme: 'https',
+    allowNavigation: ['equiflow-pt.vercel.app', '*.vercel.app'],
   },
   ios: {
     contentInset: 'automatic',
+    preferredContentMode: 'mobile',
   },
   plugins: {
     SplashScreen: {

@@ -8,7 +8,9 @@ export type StoreBucketName =
   | 'socialReels'
   | 'communityReviews';
 
-const STORE_API = '/api/store';
+import { resolveApiUrl } from './apiConfig';
+
+const STORE_API = resolveApiUrl('/api/store');
 
 export async function fetchAllStoreBucketsFromCloud(): Promise<{
   ok: boolean;
