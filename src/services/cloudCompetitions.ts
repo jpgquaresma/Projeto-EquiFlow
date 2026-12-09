@@ -34,6 +34,24 @@ export function isRaideCompetition(c: Competition): boolean {
   );
 }
 
+export function isCompetitionExpired(c: Competition, nowMs = Date.now()): boolean {
+  const raw = String(c.dates || '').trim();
+  if (!raw) return false;
+  const dmyMatches = [...raw.matchAll(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/g)];
+  if (dmyMatches.length > 0) {
+    const last = dmyMatches[dmyMatches.length - 1];
+    const end = new Date(Date.UTC(Number(last[3]), Number(last[2]) - 1, Number(last[1]), 23, 59, 59, 999));
+    return end.getTime() < nowMs;
+  }
+  const isoMatches = [...raw.matchAll(/(\d{4})-(\d{2})-(\d{2})/g)];
+  if (isoMatches.length > 0) {
+    const last = isoMatches[isoMatches.length - 1];
+    const end = new Date(Date.UTC(Number(last[1]), Number(last[2]) - 1, Number(last[3]), 23, 59, 59, 999));
+    return end.getTime() < nowMs;
+  }
+  return false;
+}
+
 export async function fetchCompetitionsFromCloud(): Promise<{
   ok: boolean;
   initialized: boolean;
@@ -51,7 +69,9 @@ export async function fetchCompetitionsFromCloud(): Promise<{
         return {
           ok: true,
           initialized: Boolean(data.initialized),
-          competitions: Array.isArray(data.competitions) ? data.competitions : [],
+          competitions: Array.isArray(data.competitions)
+            ? data.competitions.filter((c) => !isRaideCompetition(c) && !isCompetitionExpired(c))
+            : [],
         };
       }
     }

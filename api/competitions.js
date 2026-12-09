@@ -1451,6 +1451,76 @@ function isRaide(comp) {
   return text.includes('raide') || text.includes('endurance');
 }
 
+const MONTH_MAP = {
+  jan: 0, janeiro: 0, enero: 0, january: 0,
+  fev: 1, fevereiro: 1, feb: 1, febrero: 1, february: 1,
+  mar: 2, marco: 2, 'março': 2, marzo: 2, march: 2,
+  abr: 3, abril: 3, apr: 3, april: 3,
+  mai: 4, maio: 4, may: 4, mayo: 4,
+  jun: 5, junho: 5, junio: 5, june: 5,
+  jul: 6, julho: 6, julio: 6, july: 6,
+  ago: 7, agosto: 7, aug: 7, august: 7,
+  set: 8, setembro: 8, sep: 8, sept: 8, septiembre: 8, september: 8,
+  out: 9, outubro: 9, oct: 9, octubre: 9, october: 9,
+  nov: 10, novembro: 10, noviembre: 10, november: 10,
+  dez: 11, dezembro: 11, dec: 11, dic: 11, diciembre: 11, december: 11,
+};
+
+function parseCompetitionEndDate(datesStr) {
+  const raw = String(datesStr || '').trim();
+  if (!raw) return null;
+
+  // 1. DD/MM/YYYY or DD-MM-YYYY (pick the LAST match so ranges use the end date)
+  const dmyMatches = [...raw.matchAll(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/g)];
+  if (dmyMatches.length > 0) {
+    const last = dmyMatches[dmyMatches.length - 1];
+    const day = Number(last[1]);
+    const month = Number(last[2]) - 1;
+    const year = Number(last[3]);
+    if (month >= 0 && month <= 11 && day >= 1 && day <= 31) {
+      return new Date(Date.UTC(year, month, day, 23, 59, 59, 999));
+    }
+  }
+
+  // 2. YYYY-MM-DD (pick the LAST ISO date)
+  const isoMatches = [...raw.matchAll(/(\d{4})-(\d{2})-(\d{2})/g)];
+  if (isoMatches.length > 0) {
+    const last = isoMatches[isoMatches.length - 1];
+    const year = Number(last[1]);
+    const month = Number(last[2]) - 1;
+    const day = Number(last[3]);
+    if (month >= 0 && month <= 11 && day >= 1 && day <= 31) {
+      return new Date(Date.UTC(year, month, day, 23, 59, 59, 999));
+    }
+  }
+
+  // 3. Text month names e.g. "08–10 Jan 2027" or "30 Jul – 01 Ago 2027"
+  const yearMatch = raw.match(/\b(20\d{2})\b/);
+  if (yearMatch) {
+    const year = Number(yearMatch[1]);
+    const tokens = raw.toLowerCase().match(/(\d{1,2})\s+([a-zç]+)/g);
+    if (tokens && tokens.length > 0) {
+      const lastToken = tokens[tokens.length - 1];
+      const parts = lastToken.match(/(\d{1,2})\s+([a-zç]+)/);
+      if (parts) {
+        const day = Number(parts[1]);
+        const month = MONTH_MAP[parts[2]];
+        if (month !== undefined && day >= 1 && day <= 31) {
+          return new Date(Date.UTC(year, month, day, 23, 59, 59, 999));
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function isCompetitionExpired(comp, nowMs = Date.now()) {
+  const endDate = parseCompetitionEndDate(comp?.dates);
+  if (!endDate) return false;
+  return endDate.getTime() < nowMs;
+}
+
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -1464,7 +1534,12 @@ async function loadCompetitions(env) {
   if (!getRes?.result) return { initialized: false, list: [] };
   try {
     const parsed = typeof getRes.result === 'string' ? JSON.parse(getRes.result) : getRes.result;
-    const list = Array.isArray(parsed) ? parsed.filter((c) => !isRaide(c)) : [];
+    const rawList = Array.isArray(parsed) ? parsed : [];
+    const list = rawList.filter((c) => !isRaide(c) && !isCompetitionExpired(c));
+    if (list.length !== rawList.length) {
+      // Auto-purge expired/invalid competitions from Redis immediately
+      await redisPipeline(env, [['SET', COMPETITIONS_KEY, JSON.stringify(list)]]).catch(() => {});
+    }
     return { initialized: true, list };
   } catch {
     return { initialized: true, list: [] };
@@ -1664,7 +1739,7 @@ export default async function handler(req, res) {
       if (!Array.isArray(body?.competitions)) {
         return sendJson(res, 400, { ok: false, error: 'competitions must be an array' });
       }
-      const cleanList = body.competitions.filter((c) => !isRaide(c));
+      const cleanList = body.competitions.filter((c) => !isRaide(c) && !isCompetitionExpired(c));
       await redisPipeline(env, [['SET', COMPETITIONS_KEY, JSON.stringify(cleanList)]]);
       return sendJson(res, 200, { ok: true, competitions: cleanList });
     }
@@ -1679,8 +1754,9 @@ export default async function handler(req, res) {
 
       if (action === 'sync' || !action) {
         const byId = new Map(merged.map((c) => [String(c.id), c]));
-        // Replace old generic 2027 entries with updated exact 2027 dates + contacts while keeping groomCandidates
-        const updatedFeed = OFFICIAL_FEP_FEI_2027_FEED.map((item) => {
+        // Only keep upcoming/active 2027 entries (automatically skip past competitions)
+        const activeFeed = OFFICIAL_FEP_FEI_2027_FEED.filter((item) => !isCompetitionExpired(item));
+        const updatedFeed = activeFeed.map((item) => {
           const prev = byId.get(item.id);
           if (!prev) {
             addedCount += 1;
@@ -1698,6 +1774,7 @@ export default async function handler(req, res) {
         const feedIds = new Set(OFFICIAL_FEP_FEI_2027_FEED.map((f) => f.id));
         const customAdminComps = merged.filter(
           (c) =>
+            !isCompetitionExpired(c) &&
             !feedIds.has(String(c.id)) &&
             !String(c.id).startsWith('fep-2027-') &&
             !String(c.id).startsWith('comp-')
