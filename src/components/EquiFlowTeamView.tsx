@@ -358,6 +358,58 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
     setSelectedHorseForModal(updatedHorse);
   };
   const [showNewHorseModal, setShowNewHorseModal] = useState(false);
+  const [newHorsePhoto, setNewHorsePhoto] = useState('');
+  const [editingHorse, setEditingHorse] = useState<Horse | null>(null);
+  const [editHorsePhoto, setEditHorsePhoto] = useState('');
+
+  const openEditHorseModal = (horse: Horse) => {
+    setEditingHorse(horse);
+    setEditHorsePhoto(horse.photo || '');
+  };
+
+  const teamPeopleSuggestions = Array.from(
+    new Set(
+      [
+        userSession.name,
+        ...teamMembers.map((m) => m.name),
+        ...horses.map((h) => h.riderName),
+        ...horses.map((h) => h.groomName),
+        ...horses.map((h) => h.ownerName),
+      ]
+        .map((n) => (n || '').trim())
+        .filter((n) => n.length > 0 && n !== 'A atribuir')
+    )
+  );
+
+  const handleHorsePhotoUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    onDone: (dataUrl: string) => void
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 640;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          onDone(canvas.toDataURL('image/jpeg', 0.8));
+        } else if (typeof reader.result === 'string') {
+          onDone(reader.result);
+        }
+      };
+      if (typeof reader.result === 'string') {
+        img.src = reader.result;
+      }
+    };
+    reader.readAsDataURL(file);
+  };
   const [showNewLogModal, setShowNewLogModal] = useState(false);
   const [showNewMemberModal, setShowNewMemberModal] = useState(false);
   const [showNewCompetitionModal, setShowNewCompetitionModal] = useState(false);
@@ -1623,6 +1675,15 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                       >
                         <FileText className="w-3.5 h-3.5" />
                         <span>Ver Ficha</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openEditHorseModal(horse)}
+                        className="p-2 bg-emerald-50 hover:bg-emerald-100 text-[#1c3a2d] border border-emerald-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                        title="Editar Dados do Cavalo, Cavaleiro e Tratador"
+                      >
+                        <Edit3 className="w-4 h-4" />
                       </button>
 
                       <button
@@ -2909,35 +2970,46 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
             <div className="p-6 bg-gradient-to-r from-[#1c3a2d] to-[#254b3b] text-white flex items-start justify-between relative shrink-0">
               <div className="flex items-center gap-4">
                 <img
-                  src={selectedHorseForModal.photo}
-                  alt={selectedHorseForModal.name}
+                  src={(activeModalHorse || selectedHorseForModal).photo}
+                  alt={(activeModalHorse || selectedHorseForModal).name}
                   onError={(e) => {
                     (e.target as HTMLImageElement).src = '/images/hero.jpg';
                   }}
                   className="w-16 h-16 rounded-xl object-cover border-2 border-white/30"
                 />
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-display text-xl sm:text-2xl font-bold">
-                      {selectedHorseForModal.name}
+                      {(activeModalHorse || selectedHorseForModal).name}
                     </h3>
                     <span className="text-xs bg-white/20 px-2.5 py-0.5 rounded-full font-semibold">
-                      "{selectedHorseForModal.stableName}"
+                      "{(activeModalHorse || selectedHorseForModal).stableName}"
                     </span>
                   </div>
                   <p className="text-xs text-white/80 mt-1">
-                    {selectedHorseForModal.breed} • {selectedHorseForModal.gender} • {selectedHorseForModal.age} anos • {selectedHorseForModal.coat}
+                    {(activeModalHorse || selectedHorseForModal).breed} • {(activeModalHorse || selectedHorseForModal).gender} • {(activeModalHorse || selectedHorseForModal).age} anos • {(activeModalHorse || selectedHorseForModal).coat}
                   </p>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setSelectedHorseForModal(null)}
-                className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openEditHorseModal(activeModalHorse || selectedHorseForModal)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors cursor-pointer"
+                  title="Editar todos os dados deste cavalo"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Editar Cavalo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedHorseForModal(null)}
+                  className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {/* Dossier Tabs */}
@@ -2971,39 +3043,59 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
             {/* Dossier Content */}
             <div className="p-6 space-y-6 flex-1 text-xs">
               {/* 1. IDENTIFICAÇÃO */}
-              {activeHorseDossierTab === 'identificacao' && (
+              {activeHorseDossierTab === 'identificacao' && activeModalHorse && (
                 <div className="space-y-4">
+                  {dossierShareNotice && (
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>{dossierShareNotice}</span>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] text-[#5c645e]">
+                      Podes alterar qualquer dado deste cavalo, incluindo o Cavaleiro e o Tratador, quando quiseres.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openEditHorseModal(activeModalHorse)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Editar Identificação, Cavaleiro &amp; Tratador</span>
+                    </button>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                     <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
                       <span className="text-[#5c645e] block">Data de Nascimento:</span>
-                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.birthDate}</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{activeModalHorse.birthDate}</span>
                     </div>
                     <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
                       <span className="text-[#5c645e] block">Número Microchip:</span>
-                      <span className="font-mono font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.microchip}</span>
+                      <span className="font-mono font-semibold text-[#1e2420] text-sm">{activeModalHorse.microchip}</span>
                     </div>
                     <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
                       <span className="text-[#5c645e] block">Passaporte / Livro:</span>
-                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.passportNumber}</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{activeModalHorse.passportNumber}</span>
                     </div>
                     <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
                       <span className="text-[#5c645e] block">Proprietário:</span>
-                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.ownerName}</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{activeModalHorse.ownerName}</span>
                     </div>
                     <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
                       <span className="text-[#5c645e] block">Cavaleiro Responsável:</span>
-                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.riderName}</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{activeModalHorse.riderName}</span>
                     </div>
                     <div className="bg-[#f9f7f2] p-3 rounded-xl border border-[#e5dfd3]">
                       <span className="text-[#5c645e] block">Tratador Habitual:</span>
-                      <span className="font-semibold text-[#1e2420] text-sm">{selectedHorseForModal.groomName}</span>
+                      <span className="font-semibold text-[#1e2420] text-sm">{activeModalHorse.groomName}</span>
                     </div>
                   </div>
 
-                  {selectedHorseForModal.studbook && (
+                  {activeModalHorse.studbook && (
                     <div className="p-3 bg-white border border-[#e5dfd3] rounded-xl">
-                      <span className="text-[#5c645e] block font-semibold mb-1">Livro Genealógico & Ascendência:</span>
-                      <p className="text-[#1e2420]">{selectedHorseForModal.studbook}</p>
+                      <span className="text-[#5c645e] block font-semibold mb-1">Livro Genealógico &amp; Ascendência:</span>
+                      <p className="text-[#1e2420]">{activeModalHorse.studbook}</p>
                     </div>
                   )}
                 </div>
@@ -3531,22 +3623,35 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
               )}
 
               {/* 4. ALIMENTAÇÃO */}
-              {activeHorseDossierTab === 'alimentacao' && (
+              {activeHorseDossierTab === 'alimentacao' && activeModalHorse && (
                 <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] text-[#5c645e]">
+                      Plano alimentar, suplementos, alergias e notas especiais de maneio.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openEditHorseModal(activeModalHorse)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Editar Alimentação &amp; Maneio</span>
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="p-4 rounded-xl border border-[#e5dfd3] bg-white space-y-2">
-                      <span className="font-semibold text-sm text-[#1e2420] block">🌾 Ração & Feno</span>
-                      <p><strong>Concentrado:</strong> {selectedHorseForModal.feedingPlan.concentrate}</p>
-                      <p><strong>Forragem:</strong> {selectedHorseForModal.feedingPlan.forage}</p>
-                      <p><strong>Refeições diárias:</strong> {selectedHorseForModal.feedingPlan.portionsPerDay} porções</p>
-                      <p><strong>Horários:</strong> {selectedHorseForModal.feedingPlan.schedule}</p>
+                      <span className="font-semibold text-sm text-[#1e2420] block">🌾 Ração &amp; Feno</span>
+                      <p><strong>Concentrado:</strong> {activeModalHorse.feedingPlan.concentrate}</p>
+                      <p><strong>Forragem:</strong> {activeModalHorse.feedingPlan.forage}</p>
+                      <p><strong>Refeições diárias:</strong> {activeModalHorse.feedingPlan.portionsPerDay} porções</p>
+                      <p><strong>Horários:</strong> {activeModalHorse.feedingPlan.schedule}</p>
                     </div>
 
                     <div className="p-4 rounded-xl border border-[#e5dfd3] bg-white space-y-2">
-                      <span className="font-semibold text-sm text-[#1e2420] block">🧪 Suplementação & Alergias</span>
-                      <p><strong>Suplementos:</strong> {selectedHorseForModal.feedingPlan.supplements}</p>
-                      <p className="text-rose-700"><strong>Alergias:</strong> {selectedHorseForModal.feedingPlan.allergies}</p>
-                      <p className="text-amber-800"><strong>Notas de Maneio:</strong> {selectedHorseForModal.feedingPlan.specialNotes}</p>
+                      <span className="font-semibold text-sm text-[#1e2420] block">🧪 Suplementação &amp; Alergias</span>
+                      <p><strong>Suplementos:</strong> {activeModalHorse.feedingPlan.supplements}</p>
+                      <p className="text-rose-700"><strong>Alergias:</strong> {activeModalHorse.feedingPlan.allergies}</p>
+                      <p className="text-amber-800"><strong>Notas de Maneio:</strong> {activeModalHorse.feedingPlan.specialNotes}</p>
                     </div>
                   </div>
                 </div>
@@ -3834,51 +3939,69 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
 
       {/* MODAL: NOVO CAVALO */}
       {showNewHorseModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-[#e5dfd3]">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl border border-[#e5dfd3]">
             <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
               <h3 className="font-display font-bold text-base text-[#1e2420]">
                 🐴 Registar Novo Cavalo no EquiFlow Team
               </h3>
-              <button type="button" onClick={() => setShowNewHorseModal(false)} className="cursor-pointer">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewHorseModal(false);
+                  setNewHorsePhoto('');
+                }}
+                className="cursor-pointer"
+              >
                 <X className="w-5 h-5 text-[#5c645e]" />
               </button>
             </div>
+
+            <datalist id="equiflow-team-people-new">
+              {teamPeopleSuggestions.map((person) => (
+                <option key={person} value={person} />
+              ))}
+            </datalist>
 
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 const form = e.target as HTMLFormElement;
                 const fd = new FormData(form);
+                const riderInput = ((fd.get('riderName') as string) || '').trim();
+                const groomInput = ((fd.get('groomName') as string) || '').trim();
+                const photoUrlInput = ((fd.get('photo') as string) || '').trim();
                 const newHorse: Horse = {
                   id: `horse-${Date.now()}`,
-                  name: (fd.get('name') as string) || 'Novo Cavalo',
-                  stableName: (fd.get('stableName') as string) || 'Sem apelido',
+                  name: ((fd.get('name') as string) || '').trim() || 'Novo Cavalo',
+                  stableName: ((fd.get('stableName') as string) || '').trim() || 'Sem apelido',
                   photo:
-                    (fd.get('photo') as string) ||
+                    newHorsePhoto ||
+                    photoUrlInput ||
                     'https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?auto=format&fit=crop&w=800&q=80',
                   birthDate: (fd.get('birthDate') as string) || '2020-01-01',
                   age: Number(fd.get('age')) || 6,
-                  breed: (fd.get('breed') as string) || 'Warmblood',
+                  breed: ((fd.get('breed') as string) || '').trim() || 'Warmblood',
                   gender: (fd.get('gender') as any) || 'Castrado',
-                  coat: (fd.get('coat') as string) || 'Castanho',
-                  microchip: (fd.get('microchip') as string) || '985141000000000',
-                  ownerName: (fd.get('ownerName') as string) || userSession.name,
-                  riderName: userSession.role === 'cavaleiro' ? userSession.name : 'A atribuir',
-                  groomName: userSession.role === 'tratador' ? userSession.name : 'A atribuir',
-                  passportNumber: (fd.get('passportNumber') as string) || 'PT 00000',
-                  vetName: 'Dr. Veterinário',
-                  vetPhone: '+351 900 000 000',
-                  farrierName: 'Mestre Ferrador',
-                  farrierPhone: '+351 900 000 000',
+                  coat: ((fd.get('coat') as string) || '').trim() || 'Castanho',
+                  microchip: ((fd.get('microchip') as string) || '').trim() || 'Por preencher',
+                  studbook: ((fd.get('studbook') as string) || '').trim() || undefined,
+                  ownerName: ((fd.get('ownerName') as string) || '').trim() || userSession.name,
+                  riderName: riderInput || (userSession.role === 'cavaleiro' ? userSession.name : 'A atribuir'),
+                  groomName: groomInput || (userSession.role === 'tratador' ? userSession.name : 'A atribuir'),
+                  passportNumber: ((fd.get('passportNumber') as string) || '').trim() || 'Por preencher',
+                  vetName: ((fd.get('vetName') as string) || '').trim() || 'Dr. Veterinário',
+                  vetPhone: ((fd.get('vetPhone') as string) || '').trim() || '',
+                  farrierName: ((fd.get('farrierName') as string) || '').trim() || 'Mestre Ferrador',
+                  farrierPhone: ((fd.get('farrierPhone') as string) || '').trim() || '',
                   feedingPlan: {
-                    concentrate: '3 kg/dia',
-                    forage: 'Feno à discrição',
-                    portionsPerDay: 3,
-                    schedule: '08:00 • 13:00 • 19:30',
-                    supplements: 'Nenhum',
-                    allergies: 'Nenhuma',
-                    specialNotes: 'Sem notas especiais',
+                    concentrate: ((fd.get('concentrate') as string) || '').trim() || '3 kg/dia',
+                    forage: ((fd.get('forage') as string) || '').trim() || 'Feno à discrição',
+                    portionsPerDay: Number(fd.get('portionsPerDay')) || 3,
+                    schedule: ((fd.get('schedule') as string) || '').trim() || '08:00 • 13:00 • 19:30',
+                    supplements: ((fd.get('supplements') as string) || '').trim() || 'Nenhum',
+                    allergies: ((fd.get('allergies') as string) || '').trim() || 'Nenhuma',
+                    specialNotes: ((fd.get('specialNotes') as string) || '').trim() || 'Sem notas especiais',
                   },
                   vaccines: [],
                   farrierHistory: [],
@@ -3886,28 +4009,30 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                   competitionHistory: [],
                 };
                 onAddHorse(newHorse);
+                setNewHorsePhoto('');
                 setShowNewHorseModal(false);
               }}
               className="space-y-3 text-xs"
             >
-              <div>
-                <label className="block font-semibold mb-1">Nome Completo do Cavalo *</label>
-                <input name="name" required placeholder="Ex: Cornet de Semilly" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold mb-1">Nome Completo do Cavalo *</label>
+                  <input name="name" required placeholder="Ex: Cornet de Semilly" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
                 <div>
                   <label className="block font-semibold mb-1">Nome de Estábulo</label>
                   <input name="stableName" placeholder="Ex: Cornet" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
                   <label className="block font-semibold mb-1">Raça *</label>
-                  <input name="breed" required placeholder="Ex: KWPN, PSL, SF" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                  <input name="breed" required placeholder="KWPN, PSL, SF" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
                 </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className="block font-semibold mb-1">Sexo *</label>
-                  <select name="gender" className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
+                  <select name="gender" defaultValue="Castrado" className="w-full p-2 border rounded-lg bg-[#f9f7f2]">
                     <option value="Garanhão">Garanhão</option>
                     <option value="Égua">Égua</option>
                     <option value="Castrado">Castrado</option>
@@ -3915,14 +4040,19 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                 </div>
                 <div>
                   <label className="block font-semibold mb-1">Idade (anos)</label>
-                  <input name="age" type="number" defaultValue={7} className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                  <input name="age" type="number" min={0} max={45} defaultValue={7} className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
                 </div>
                 <div>
                   <label className="block font-semibold mb-1">Pelagem</label>
                   <input name="coat" placeholder="Castanho, Tordilho" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Data de Nascimento</label>
+                  <input name="birthDate" type="date" defaultValue="2020-01-01" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
                 <div>
                   <label className="block font-semibold mb-1">Nº Microchip</label>
                   <input name="microchip" placeholder="985141..." className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
@@ -3932,16 +4062,478 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                   <input name="passportNumber" placeholder="FEI 106..." className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
                 </div>
               </div>
-              <div>
-                <label className="block font-semibold mb-1">Proprietário</label>
-                <input name="ownerName" placeholder="Nome do proprietário" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+
+              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
+                <p className="font-bold text-[#1c3a2d] text-[11px] uppercase tracking-wide">
+                  👤 Equipa Responsável pelo Cavalo
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1">Proprietário</label>
+                    <input
+                      name="ownerName"
+                      list="equiflow-team-people-new"
+                      defaultValue={userSession.name}
+                      placeholder="Nome do proprietário"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Cavaleiro Responsável</label>
+                    <input
+                      name="riderName"
+                      list="equiflow-team-people-new"
+                      defaultValue={userSession.role === 'cavaleiro' ? userSession.name : ''}
+                      placeholder="Nome do cavaleiro"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Tratador Habitual</label>
+                    <input
+                      name="groomName"
+                      list="equiflow-team-people-new"
+                      defaultValue={userSession.role === 'tratador' ? userSession.name : ''}
+                      placeholder="Nome do tratador"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Livro Genealógico / Studbook (Opcional)</label>
+                  <input name="studbook" placeholder="Ex: Pai x Mãe (KWPN)" className="w-full p-2 border rounded-lg bg-[#f9f7f2]" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Foto do Cavalo (Carregar ou URL)</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      name="photo"
+                      value={newHorsePhoto}
+                      onChange={(e) => setNewHorsePhoto(e.target.value)}
+                      placeholder="https://... ou escolhe foto"
+                      className="flex-1 p-2 border rounded-lg bg-[#f9f7f2]"
+                    />
+                    <label className="px-2.5 py-2 bg-[#f1ede4] hover:bg-[#e5dfd3] text-[#1c3a2d] font-semibold rounded-lg cursor-pointer shrink-0">
+                      Foto
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleHorsePhotoUpload(e, setNewHorsePhoto)}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-[#5c645e]">
+                Podes alterar todos os dados (cavaleiro, tratador, alimentação, veterinário, ferrador, foto, etc.) a qualquer momento depois de criar a ficha.
+              </p>
+
               <button
                 type="submit"
-                className="w-full py-2.5 bg-[#1c3a2d] text-white font-semibold rounded-xl text-xs hover:bg-[#142a20] cursor-pointer mt-2"
+                className="w-full py-2.5 bg-[#1c3a2d] text-white font-semibold rounded-xl text-xs hover:bg-[#142a20] cursor-pointer mt-1"
               >
                 Guardar e Criar Ficha
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: EDITAR CAVALO (ALTERAR TUDO A QUALQUER MOMENTO) */}
+      {editingHorse && (
+        <div className="fixed inset-0 z-[60] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-5 shadow-2xl border border-[#e5dfd3]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#f1ede4]">
+              <div className="flex items-center gap-3">
+                <img
+                  src={editHorsePhoto || editingHorse.photo}
+                  alt={editingHorse.name}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = '/images/hero.jpg';
+                  }}
+                  className="w-11 h-11 rounded-xl object-cover border border-[#e5dfd3]"
+                />
+                <div>
+                  <h3 className="font-display font-bold text-base text-[#1e2420]">
+                    ✏️ Editar Ficha do Cavalo: {editingHorse.name}
+                  </h3>
+                  <p className="text-[11px] text-[#5c645e]">
+                    Altera qualquer campo — tudo fica guardado de imediato na base de dados da equipa.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingHorse(null)}
+                className="cursor-pointer p-1 rounded-lg hover:bg-[#f1ede4]"
+              >
+                <X className="w-5 h-5 text-[#5c645e]" />
+              </button>
+            </div>
+
+            <datalist id="equiflow-team-people-edit">
+              {teamPeopleSuggestions.map((person) => (
+                <option key={person} value={person} />
+              ))}
+            </datalist>
+
+            <form
+              key={editingHorse.id}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                const updatedHorse: Horse = {
+                  ...editingHorse,
+                  name: ((fd.get('name') as string) || '').trim() || editingHorse.name,
+                  stableName: ((fd.get('stableName') as string) || '').trim() || editingHorse.stableName,
+                  photo: editHorsePhoto.trim() || editingHorse.photo,
+                  breed: ((fd.get('breed') as string) || '').trim() || editingHorse.breed,
+                  gender: (fd.get('gender') as Horse['gender']) || editingHorse.gender,
+                  age: Number(fd.get('age')) || editingHorse.age,
+                  birthDate: (fd.get('birthDate') as string) || editingHorse.birthDate,
+                  coat: ((fd.get('coat') as string) || '').trim() || editingHorse.coat,
+                  microchip: ((fd.get('microchip') as string) || '').trim() || 'Por preencher',
+                  passportNumber: ((fd.get('passportNumber') as string) || '').trim() || 'Por preencher',
+                  studbook: ((fd.get('studbook') as string) || '').trim() || undefined,
+                  ownerName: ((fd.get('ownerName') as string) || '').trim() || 'A atribuir',
+                  riderName: ((fd.get('riderName') as string) || '').trim() || 'A atribuir',
+                  groomName: ((fd.get('groomName') as string) || '').trim() || 'A atribuir',
+                  vetName: ((fd.get('vetName') as string) || '').trim() || 'Dr. Veterinário',
+                  vetPhone: ((fd.get('vetPhone') as string) || '').trim(),
+                  farrierName: ((fd.get('farrierName') as string) || '').trim() || 'Mestre Ferrador',
+                  farrierPhone: ((fd.get('farrierPhone') as string) || '').trim(),
+                  feedingPlan: {
+                    concentrate: ((fd.get('concentrate') as string) || '').trim() || '3 kg/dia',
+                    forage: ((fd.get('forage') as string) || '').trim() || 'Feno à discrição',
+                    portionsPerDay: Math.max(1, Number(fd.get('portionsPerDay')) || 3),
+                    schedule: ((fd.get('schedule') as string) || '').trim() || '08:00 • 13:00 • 19:30',
+                    supplements: ((fd.get('supplements') as string) || '').trim() || 'Nenhum',
+                    allergies: ((fd.get('allergies') as string) || '').trim() || 'Nenhuma',
+                    specialNotes: ((fd.get('specialNotes') as string) || '').trim() || 'Sem notas especiais',
+                  },
+                };
+                onUpdateHorse?.(updatedHorse);
+                if (selectedHorseForModal && selectedHorseForModal.id === updatedHorse.id) {
+                  setSelectedHorseForModal(updatedHorse);
+                }
+                setEditingHorse(null);
+                flashDossierNotice(`Ficha de "${updatedHorse.name}" atualizada e guardada na base de dados!`);
+              }}
+              className="space-y-4 text-xs"
+            >
+              {/* Secção 1: Identificação */}
+              <div className="p-3.5 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-3">
+                <p className="font-bold text-[#1c3a2d] text-[11px] uppercase tracking-wide">
+                  1. Identificação &amp; Foto
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-semibold mb-1">Nome Completo do Cavalo *</label>
+                    <input
+                      name="name"
+                      required
+                      defaultValue={editingHorse.name}
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Nome de Estábulo</label>
+                    <input
+                      name="stableName"
+                      defaultValue={editingHorse.stableName}
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1">Raça *</label>
+                    <input
+                      name="breed"
+                      required
+                      defaultValue={editingHorse.breed}
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Sexo</label>
+                    <select
+                      name="gender"
+                      defaultValue={editingHorse.gender}
+                      className="w-full p-2 border rounded-lg bg-white"
+                    >
+                      <option value="Garanhão">Garanhão</option>
+                      <option value="Égua">Égua</option>
+                      <option value="Castrado">Castrado</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Idade (anos)</label>
+                    <input
+                      name="age"
+                      type="number"
+                      min={0}
+                      max={45}
+                      defaultValue={editingHorse.age}
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Pelagem</label>
+                    <input
+                      name="coat"
+                      defaultValue={editingHorse.coat}
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1">Data de Nascimento</label>
+                    <input
+                      name="birthDate"
+                      type="date"
+                      defaultValue={editingHorse.birthDate}
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Nº Microchip</label>
+                    <input
+                      name="microchip"
+                      defaultValue={editingHorse.microchip}
+                      className="w-full p-2 border rounded-lg bg-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Passaporte / FEI</label>
+                    <input
+                      name="passportNumber"
+                      defaultValue={editingHorse.passportNumber}
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1">Livro Genealógico / Studbook</label>
+                    <input
+                      name="studbook"
+                      defaultValue={editingHorse.studbook || ''}
+                      placeholder="Ex: Pai x Mãe (KWPN / PSL)"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Foto do Cavalo (URL ou Carregar)</label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={editHorsePhoto}
+                        onChange={(e) => setEditHorsePhoto(e.target.value)}
+                        placeholder="https://... ou carrega do dispositivo"
+                        className="flex-1 p-2 border rounded-lg bg-white"
+                      />
+                      <label className="px-2.5 py-2 bg-[#1c3a2d] hover:bg-[#142a20] text-white font-semibold rounded-lg cursor-pointer shrink-0">
+                        Carregar
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleHorsePhotoUpload(e, setEditHorsePhoto)}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Secção 2: Equipa Responsável */}
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-3">
+                <p className="font-bold text-[#1c3a2d] text-[11px] uppercase tracking-wide">
+                  2. Equipa Responsável (Proprietário, Cavaleiro, Tratador, Vet &amp; Ferrador)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block font-semibold mb-1">Proprietário</label>
+                    <input
+                      name="ownerName"
+                      list="equiflow-team-people-edit"
+                      defaultValue={editingHorse.ownerName}
+                      placeholder="Nome do proprietário"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Cavaleiro Responsável</label>
+                    <input
+                      name="riderName"
+                      list="equiflow-team-people-edit"
+                      defaultValue={editingHorse.riderName === 'A atribuir' ? '' : editingHorse.riderName}
+                      placeholder="Quem monta o cavalo"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Tratador Habitual</label>
+                    <input
+                      name="groomName"
+                      list="equiflow-team-people-edit"
+                      defaultValue={editingHorse.groomName === 'A atribuir' ? '' : editingHorse.groomName}
+                      placeholder="Quem trata do cavalo"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-semibold mb-1">Veterinário</label>
+                      <input
+                        name="vetName"
+                        defaultValue={editingHorse.vetName}
+                        placeholder="Dr. ..."
+                        className="w-full p-2 border rounded-lg bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Tel. Veterinário</label>
+                      <input
+                        name="vetPhone"
+                        defaultValue={editingHorse.vetPhone}
+                        placeholder="+351 9..."
+                        className="w-full p-2 border rounded-lg bg-white"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-semibold mb-1">Ferrador</label>
+                      <input
+                        name="farrierName"
+                        defaultValue={editingHorse.farrierName}
+                        placeholder="Nome do ferrador"
+                        className="w-full p-2 border rounded-lg bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Tel. Ferrador</label>
+                      <input
+                        name="farrierPhone"
+                        defaultValue={editingHorse.farrierPhone}
+                        placeholder="+351 9..."
+                        className="w-full p-2 border rounded-lg bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Secção 3: Alimentação & Maneio */}
+              <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80 space-y-3">
+                <p className="font-bold text-amber-900 text-[11px] uppercase tracking-wide">
+                  3. Alimentação, Suplementos &amp; Notas de Maneio
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-semibold mb-1">Concentrado / Ração</label>
+                    <input
+                      name="concentrate"
+                      defaultValue={editingHorse.feedingPlan.concentrate}
+                      placeholder="Ex: 3 kg/dia Havens Sport"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Forragem / Feno</label>
+                    <input
+                      name="forage"
+                      defaultValue={editingHorse.feedingPlan.forage}
+                      placeholder="Ex: Feno de azevém à discrição"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1">Refeições / dia</label>
+                    <input
+                      name="portionsPerDay"
+                      type="number"
+                      min={1}
+                      max={8}
+                      defaultValue={editingHorse.feedingPlan.portionsPerDay}
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold mb-1">Horários das Refeições</label>
+                    <input
+                      name="schedule"
+                      defaultValue={editingHorse.feedingPlan.schedule}
+                      placeholder="Ex: 08:00 • 13:00 • 19:30"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-semibold mb-1">Suplementos</label>
+                    <input
+                      name="supplements"
+                      defaultValue={editingHorse.feedingPlan.supplements}
+                      placeholder="Ex: Eletrólitos, condroprotetor..."
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Alergias</label>
+                    <input
+                      name="allergies"
+                      defaultValue={editingHorse.feedingPlan.allergies}
+                      placeholder="Ex: Nenhuma"
+                      className="w-full p-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">Notas Especiais de Maneio</label>
+                  <textarea
+                    name="specialNotes"
+                    rows={2}
+                    defaultValue={editingHorse.feedingPlan.specialNotes}
+                    placeholder="Cuidados na boxe, mantas, proteções, comportamento..."
+                    className="w-full p-2 border rounded-lg bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#f1ede4]">
+                <button
+                  type="button"
+                  onClick={() => setEditingHorse(null)}
+                  className="px-4 py-2.5 rounded-xl border border-[#e5dfd3] text-[#5c645e] font-semibold hover:bg-[#f9f7f2] cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] text-white font-semibold rounded-xl cursor-pointer shadow-xs"
+                >
+                  Guardar Todas as Alterações
+                </button>
+              </div>
             </form>
           </div>
         </div>
