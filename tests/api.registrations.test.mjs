@@ -1098,6 +1098,38 @@ test('API validation & security: PUT blank name -> 400, unauthenticated POST for
   assert.equal(ntfyCalls.length, 1);
   assert.doesNotMatch(ntfyCalls[0].init.headers.Title, /[\r\n🐎€]/u);
 
+  // 1b. Official site self-registration auto-approves accessStatus while still stripping VIP/verified flags
+  const officialPost = await invokeHandler(handler, {
+    method: 'POST',
+    body: JSON.stringify({
+      id: 'usr-official-1',
+      name: 'Maria Oficial',
+      role: 'Cavaleiro',
+      email: 'maria.oficial@test.pt',
+      registrationSource: 'official_site',
+      isVip: true,
+      identityVerified: true,
+    }),
+  });
+  assert.equal(officialPost.status, 201);
+  assert.equal(officialPost.json.user.accessStatus, 'aprovado');
+  assert.equal(officialPost.json.user.isVip, false);
+  assert.equal(officialPost.json.user.identityVerified, false);
+
+  // 1c. Instagram bio registration stays pendente even if registrationSource is spoofed
+  const instaPost = await invokeHandler(handler, {
+    method: 'POST',
+    body: JSON.stringify({
+      id: 'usr-insta-999',
+      name: 'Lead Instagram',
+      role: 'Cavaleiro',
+      email: 'lead.insta@test.pt',
+      registrationSource: 'official_site',
+    }),
+  });
+  assert.equal(instaPost.status, 201);
+  assert.equal(instaPost.json.user.accessStatus, 'pendente');
+
   // 2. Authenticated POST with valid x-admin-pin preserves aprovado & isVip
   const authPost = await invokeHandler(handler, {
     method: 'POST',

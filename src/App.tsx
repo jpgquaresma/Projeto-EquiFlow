@@ -2002,8 +2002,9 @@ export function App() {
       registeredAt: 'Hoje (Recém-registado)',
       createdAtIso: new Date().toISOString(),
       horsesCount: rider.horsesCount,
-      accessStatus: 'pendente',
-      notes: 'Novo registo de cavaleiro a aguardar aprovação',
+      accessStatus: 'aprovado',
+      registrationSource: 'official_site',
+      notes: 'Conta criada no site oficial (acesso imediato)',
     };
 
     const syncRes = await saveRegistrationToCloud(newUser);
@@ -2019,14 +2020,23 @@ export function App() {
         ? { status: 'synced' }
         : { status: 'queued', error: syncRes.error }
     );
-    setPendingUser(savedUser);
+    setPendingUser(null);
     setShowRegisterModal(false);
-    setShowRegistrationSuccessModal(true);
-    if (syncRes.ok) {
-      showToast(`Registo submetido com sucesso! O teu acesso aguarda validação do Gestor.`);
-    } else {
-      showToast(`Registo guardado localmente — será sincronizado automaticamente assim que houver ligação.`);
-    }
+    handleLogin({
+      id: savedUser.id,
+      name: savedUser.name,
+      role: 'cavaleiro',
+      email: savedUser.email,
+      avatar: savedUser.avatar,
+      phone: savedUser.phone,
+      city: savedUser.city,
+      region: savedUser.region,
+      accessStatus: 'aprovado',
+      isVip: Boolean(savedUser.isVip),
+      languages: rider.languages,
+      paymentMethod: rider.paymentMethod,
+    });
+    showToast(`Conta criada com sucesso! Bem-vindo(a) à EquiFlow, ${savedUser.name}!`);
   };
 
   const handleRegisterPro = async (pro: Professional) => {
@@ -2035,6 +2045,8 @@ export function App() {
         ?.filter((d) => d.available)
         .map((d) => d.day)
         .join(', ') || 'Flexível';
+
+    const mappedSessionRole: UserSession['role'] = 'tratador';
 
     const newUser: RegisteredUser = {
       id: pro.id,
@@ -2046,6 +2058,8 @@ export function App() {
           ? 'Veterinário'
           : pro.category === 'Coach Equestre'
           ? 'Coach Equestre'
+          : pro.category === 'Transporte'
+          ? 'Transportador'
           : 'Groom',
       subTitle: pro.headline,
       email: pro.email || `${pro.name.toLowerCase().replace(/\s+/g, '.')}@equiflow.pt`,
@@ -2063,11 +2077,19 @@ export function App() {
       isVip: false,
       registeredAt: 'Hoje (Recém-registado)',
       createdAtIso: new Date().toISOString(),
-      accessStatus: 'pendente',
+      accessStatus: 'aprovado',
+      registrationSource: 'official_site',
+      profilePublished: false,
+      dailyRate: pro.dailyRate,
+      rateUnit: pro.rateUnit,
+      experienceYears: pro.experienceYears,
+      headline: pro.headline,
+      bio: pro.bio,
+      competencies: pro.specialties,
       notes:
         pro.category === 'Groom / Tratador'
           ? `Tratador • Dias Disponíveis: ${groomAvail} • Diária: ${pro.dailyRate}€/${pro.rateUnit}`
-          : `Novo registo de ${pro.category} a aguardar aprovação`,
+          : `Conta criada no site oficial (${pro.category})`,
     };
 
     const syncRes = await saveRegistrationToCloud(newUser);
@@ -2077,21 +2099,36 @@ export function App() {
       return;
     }
     const savedUser = syncRes.data || newUser;
-    setProfessionals((prev) => [pro, ...prev]);
     setRegisteredUsers((prev) => [savedUser, ...prev.filter((u) => u.id !== savedUser.id)]);
     setRegistrationSyncState(
       syncRes.ok
         ? { status: 'synced' }
         : { status: 'queued', error: syncRes.error }
     );
-    setPendingUser(savedUser);
+    setPendingUser(null);
     setShowRegisterModal(false);
-    setShowRegistrationSuccessModal(true);
-    if (syncRes.ok) {
-      showToast(`Registo submetido com sucesso! O teu perfil de ${pro.category} aguarda validação do Gestor.`);
-    } else {
-      showToast(`Registo guardado localmente — será sincronizado automaticamente assim que houver ligação.`);
-    }
+    handleLogin({
+      id: savedUser.id,
+      name: savedUser.name,
+      role: mappedSessionRole,
+      category: pro.category,
+      email: savedUser.email,
+      avatar: savedUser.avatar,
+      bio: savedUser.bio,
+      competencies: savedUser.competencies,
+      phone: savedUser.phone,
+      city: savedUser.city,
+      region: savedUser.region,
+      profilePublished: false,
+      dailyRate: savedUser.dailyRate,
+      rateUnit: savedUser.rateUnit,
+      experienceYears: savedUser.experienceYears,
+      headline: savedUser.headline,
+      accessStatus: 'aprovado',
+      isVip: Boolean(savedUser.isVip),
+      paymentMethod: pro.paymentMethod,
+    });
+    showToast(`Conta criada com sucesso! Bem-vindo(a) à EquiFlow, ${savedUser.name}!`);
   };
 
   const handleLogin = (session: UserSession) => {

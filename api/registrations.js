@@ -179,7 +179,11 @@ export function buildStoredUser(incoming, existing, nowIso, { allowPrivileged = 
     ? VALID_ACCESS_STATUSES.has(cleanIncoming.accessStatus)
       ? cleanIncoming.accessStatus
       : cleanExisting.accessStatus || 'pendente'
-    : 'pendente';
+    : cleanExisting.accessStatus === 'bloqueado'
+      ? 'bloqueado'
+      : isOfficialSiteRegistration(cleanIncoming)
+        ? 'aprovado'
+        : 'pendente';
 
   const isVip = allowPrivileged
     ? typeof cleanIncoming.isVip === 'boolean'
@@ -1108,12 +1112,18 @@ function isInstagramRegistration(user) {
   const regAt = String(user?.registeredAt || '').toLowerCase();
   const sub = String(user?.subTitle || '').toLowerCase();
   const notes = String(user?.notes || '').toLowerCase();
+  const source = String(user?.registrationSource || '').toLowerCase();
   return (
+    source === 'instagram_bio' ||
     id.startsWith('usr-insta-') ||
     regAt.includes('instagram') ||
     sub.includes('instagram') ||
     notes.includes('instagram')
   );
+}
+
+function isOfficialSiteRegistration(user) {
+  return String(user?.registrationSource || '').trim().toLowerCase() === 'official_site' && !isInstagramRegistration(user);
 }
 
 function escapeHtml(str) {
@@ -1469,7 +1479,7 @@ export function createRegistrationsHandler({
       const allowPrivileged = Boolean(providedPin && providedPin === expectedPin);
       const sanitizedBody = stripUnsafeKeys(body);
       if (!allowPrivileged) {
-        sanitizedBody.accessStatus = 'pendente';
+        sanitizedBody.accessStatus = isOfficialSiteRegistration(sanitizedBody) ? 'aprovado' : 'pendente';
         sanitizedBody.isVip = false;
         sanitizedBody.identityVerified = false;
         sanitizedBody.experienceVerified = false;

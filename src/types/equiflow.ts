@@ -129,6 +129,7 @@ export interface RegisteredUser {
   rateUnit?: RateUnit;
   experienceYears?: number;
   headline?: string;
+  registrationSource?: 'official_site' | 'instagram_bio' | 'admin';
 }
 
 export interface VipSubscription {
@@ -179,6 +180,7 @@ export interface UserSession {
   rateUnit?: RateUnit;
   experienceYears?: number;
   headline?: string;
+  registrationSource?: 'official_site' | 'instagram_bio' | 'admin';
 }
 
 export type AccountType = 'cavaleiro' | 'groom' | 'ferrador' | 'veterinario' | 'coach';
