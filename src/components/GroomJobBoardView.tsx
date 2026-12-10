@@ -159,18 +159,20 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
     return true;
   });
 
-  const filteredCompetitions = competitions.filter((comp) => {
-    if (selectedRegion !== 'Todas' && comp.region !== selectedRegion) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        comp.name.toLowerCase().includes(q) ||
-        comp.location.toLowerCase().includes(q) ||
-        comp.dates.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const filteredCompetitions = competitions
+    .filter((comp) => {
+      if (selectedRegion !== 'Todas' && comp.region !== selectedRegion) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          comp.name.toLowerCase().includes(q) ||
+          comp.location.toLowerCase().includes(q) ||
+          comp.dates.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    })
+    .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
 
   return (
     <div className="space-y-6">
@@ -422,7 +424,11 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
           {filteredCompetitions.map((comp) => (
             <div
               key={comp.id}
-              className="bg-white rounded-xl border border-[#e5dfd3] p-5 space-y-3 flex flex-col justify-between hover:border-[#1c3a2d]/40 transition-all"
+              className={
+                comp.featured
+                  ? 'bg-gradient-to-br from-[#fffdf5] via-white to-[#fdf5df] rounded-xl border-2 border-[#d4af37] ring-1 ring-[#d4af37]/25 p-5 space-y-3 flex flex-col justify-between shadow-md transition-all'
+                  : 'bg-white rounded-xl border border-[#e5dfd3] p-5 space-y-3 flex flex-col justify-between hover:border-[#1c3a2d]/40 transition-all'
+              }
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -433,8 +439,8 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
                     </p>
                   </div>
                   {comp.featured && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 uppercase shrink-0">
-                      Destaque
+                    <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-[#d4af37] text-[#142a20] uppercase tracking-wider shrink-0 shadow-2xs">
+                      ⭐ Em Destaque
                     </span>
                   )}
                 </div>

@@ -164,35 +164,39 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
     }
   };
 
-  const filteredCompetitions = competitions.filter((comp) => {
-    if (selectedDiscipline !== 'Todas') {
-      if (comp.mainCategory !== selectedDiscipline && !comp.discipline.toLowerCase().includes(selectedDiscipline.toLowerCase())) {
-        return false;
+  const filteredCompetitions = competitions
+    .filter((comp) => {
+      if (selectedDiscipline !== 'Todas') {
+        if (comp.mainCategory !== selectedDiscipline && !comp.discipline.toLowerCase().includes(selectedDiscipline.toLowerCase())) {
+          return false;
+        }
       }
-    }
-    if (selectedCountry !== 'Todos') {
-      if (comp.country && comp.country !== selectedCountry) {
-        return false;
+      if (selectedCountry !== 'Todos') {
+        if (comp.country && comp.country !== selectedCountry) {
+          return false;
+        }
+        if (!comp.country) {
+          if (selectedCountry === 'Espanha' && !comp.region.includes('Espanha')) return false;
+          if (selectedCountry === 'Portugal' && comp.region.includes('Espanha')) return false;
+        }
       }
-      if (!comp.country) {
-        if (selectedCountry === 'Espanha' && !comp.region.includes('Espanha')) return false;
-        if (selectedCountry === 'Portugal' && comp.region.includes('Espanha')) return false;
+      if (selectedLevel !== 'Todos') {
+        if (selectedLevel === 'CSN-C' && comp.level !== 'CSN-C') return false;
+        if (selectedLevel === 'CSN-B' && comp.level !== 'CSN-B') return false;
+        if (selectedLevel === 'CSN-A' && comp.level !== 'CSN-A') return false;
+        if (selectedLevel === 'CSI' && comp.level !== 'CSI') return false;
+        if (
+          selectedLevel === 'Outros' &&
+          (comp.level === 'CSN-C' || comp.level === 'CSN-B' || comp.level === 'CSN-A' || comp.level === 'CSI')
+        ) {
+          return false;
+        }
       }
-    }
-    if (selectedLevel !== 'Todos') {
-      if (selectedLevel === 'CSN-C' && comp.level !== 'CSN-C') return false;
-      if (selectedLevel === 'CSN-B' && comp.level !== 'CSN-B') return false;
-      if (selectedLevel === 'CSN-A' && comp.level !== 'CSN-A') return false;
-      if (selectedLevel === 'CSI' && comp.level !== 'CSI') return false;
-      if (
-        selectedLevel === 'Outros' &&
-        (comp.level === 'CSN-C' || comp.level === 'CSN-B' || comp.level === 'CSN-A' || comp.level === 'CSI')
-      ) {
-        return false;
-      }
-    }
-    return true;
-  });
+      return true;
+    })
+    .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+
+  const featuredCompetitionsCount = filteredCompetitions.filter((c) => c.featured).length;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -664,7 +668,20 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
           </div>
         </div>
 
-        {/* Competitions List (Full-width responsive grid) */}
+        {/* Destaque Banner when featured competitions exist */}
+        {featuredCompetitionsCount > 0 && (
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#1c3a2d] to-[#285240] text-white border border-[#d4af37]/60 shadow-xs">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold">
+              <span className="text-[#f3d479]">⭐</span>
+              <span>Concursos em Destaque no Topo ({featuredCompetitionsCount})</span>
+            </div>
+            <span className="text-[11px] text-[#f3d479] font-semibold hidden sm:inline">
+              Provas selecionadas pela EquiFlow
+            </span>
+          </div>
+        )}
+
+        {/* Competitions List (Full-width responsive grid — Featured pinned first) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {filteredCompetitions.length === 0 ? (
             <div className="bg-white rounded-xl border border-[#e5dfd3] p-8 text-center text-xs text-[#5c645e]">
@@ -674,11 +691,25 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
             filteredCompetitions.map((comp) => (
               <div
                 key={comp.id}
-                className="bg-white rounded-xl border border-[#e5dfd3] p-4 flex flex-col gap-2.5 hover:border-[#1c3a2d]/30 transition-all shadow-2xs"
+                className={
+                  comp.featured
+                    ? 'bg-gradient-to-br from-[#fffdf5] via-white to-[#fdf5df] rounded-xl border-2 border-[#d4af37] ring-1 ring-[#d4af37]/25 p-4 flex flex-col gap-2.5 shadow-md transition-all'
+                    : 'bg-white rounded-xl border border-[#e5dfd3] p-4 flex flex-col gap-2.5 hover:border-[#1c3a2d]/30 transition-all shadow-2xs'
+                }
               >
+                {comp.featured && (
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#d4af37]/30">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#d4af37] text-[#142a20] text-[10px] font-black uppercase tracking-wider shadow-2xs">
+                      ⭐ Em Destaque
+                    </span>
+                    <span className="text-[10px] font-bold text-[#9a5b32]">
+                      Destaque EquiFlow
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-2.5">
-                    <div className="w-9 h-9 rounded-lg bg-[#f1ede4] text-[#9a5b32] flex items-center justify-center shrink-0">
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${comp.featured ? 'bg-[#d4af37]/20 text-[#9a5b32]' : 'bg-[#f1ede4] text-[#9a5b32]'}`}>
                       <Trophy className="w-4 h-4" />
                     </div>
                     <div>
