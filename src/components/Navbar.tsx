@@ -295,6 +295,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ? '💼 EquiFlow Work'
                   : currentSector === 'transport'
                   ? '🚛 EquiFlow Transport'
+                  : isVet
+                  ? '🩺 Clínica & Fisioterapia'
+                  : isFarrier
+                  ? '🔨 Ferração & Cascos'
+                  : isCoach
+                  ? '🏆 Coach Equestre'
                   : '🐴 EquiFlow Grooms'}
               </span>
             </div>
@@ -646,32 +652,38 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Mobile Grooms contextual sub-tabs (compact labels so all fit cleanly without cutoff) */}
-        {userSession.role !== 'visitante' && currentSector === 'grooms' && (
-          <div
-            aria-label="Sub-navegação Grooms"
-            className="flex md:hidden items-center justify-between gap-1 py-1.5 border-t border-[#ede8dc] w-full"
-          >
-            {groomsNavItems
-              .filter((item) => item.id !== 'pro-area' && item.id !== 'compare')
-              .map((item) => {
+        {/* Mobile Grooms contextual sub-tabs — ONLY items NOT already in MobileBottomNav (zero duplicates!) */}
+        {userSession.role !== 'visitante' && currentSector === 'grooms' && (() => {
+          const mobileSubItems = groomsNavItems.filter((item) => {
+            if (item.id === 'pro-area' || item.id === 'compare') return false;
+            if (isSpecialistOnly && item.id === 'discover') return false;
+            if (userSession.role === 'cavaleiro' && item.id === 'requests') return false;
+            return true;
+          });
+          if (mobileSubItems.length === 0) return null;
+          return (
+            <div
+              aria-label="Sub-navegação Grooms"
+              className="flex md:hidden items-center justify-between gap-1.5 py-1.5 border-t border-[#ede8dc] w-full"
+            >
+              {mobileSubItems.map((item) => {
                 const isActive = activeTab === item.id;
                 const shortLabel =
                   item.id === 'groom-jobs'
-                    ? 'Vagas'
+                    ? 'Oportunidades'
                     : item.id === 'discover'
                     ? 'Explorar'
                     : item.id === 'requests'
                     ? 'Concursos'
                     : item.id === 'bookings'
-                    ? 'Chat'
+                    ? 'Mensagens'
                     : item.label;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => onSelectTab(item.id)}
-                    className={`flex-1 flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer min-w-0 ${
+                    className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer min-w-0 ${
                       isActive
                         ? 'bg-[#1c3a2d] text-white shadow-xs'
                         : 'text-[#5c645e] bg-[#ede8dc]/60 hover:text-[#1e2420]'
@@ -691,8 +703,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </button>
                 );
               })}
-          </div>
-        )}
+            </div>
+          );
+        })()}
 
         {/* ========================================================= */}
         {/* BOTTOM TIER: CONTEXTUAL SUB-BAR (DESKTOP & TABLET ONLY)   */}
@@ -701,11 +714,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* SECTOR 1: EQUFLOW GROOMS CONTEXTUAL NAVIGATION */}
           {currentSector === 'grooms' && (
             <div className="flex items-center gap-1.5 w-full">
-              <span className="text-[11px] font-bold text-[#1c3a2d] bg-[#1c3a2d]/10 px-2.5 py-1 rounded-md shrink-0 flex items-center gap-1 mr-1">
-                <span>🐴</span>
-                <span className="hidden sm:inline">Mercado Grooms</span>
-              </span>
-
               <div className="flex items-center gap-1 overflow-x-auto">
                 {groomsNavItems.map((item) => {
                   const isActive = activeTab === item.id;
@@ -741,11 +749,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* SECTOR 2: EQUFLOW TEAM CONTEXTUAL NAVIGATION (ONLY WHEN VIP OR JOINED VIA CODE) */}
           {currentSector === 'team' && hasVip && (
             <div className="flex items-center gap-1.5 w-full">
-              <span className="text-[11px] font-bold text-[#9a5b32] bg-[#9a5b32]/10 px-2.5 py-1 rounded-md shrink-0 flex items-center gap-1 mr-1">
-                <span>🏆</span>
-                <span className="hidden sm:inline">Gestão de Estábulo</span>
-              </span>
-
               <div className="flex items-center gap-1 overflow-x-auto">
                 {teamNavItems.map((item) => {
                   const isActive = activeTeamSubTab === item.id;
@@ -785,11 +788,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* SECTOR 3: EQUFLOW SOCIAL CONTEXTUAL NAVIGATION */}
           {currentSector === 'social' && (
             <div className="flex items-center gap-1.5 w-full">
-              <span className="text-[11px] font-bold text-[#4c329a] bg-[#4c329a]/10 px-2.5 py-1 rounded-md shrink-0 flex items-center gap-1 mr-1">
-                <span>📱</span>
-                <span className="hidden sm:inline">Rede Equestre</span>
-              </span>
-
               <div className="flex items-center gap-1 overflow-x-auto">
                 {socialNavItems.map((item) => {
                   const isActive = activeSocialSubTab === item.id;
@@ -829,11 +827,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* SECTOR 4: EQUFLOW WORK CONTEXTUAL NAVIGATION */}
           {currentSector === 'work' && (
             <div className="flex items-center gap-1.5 w-full">
-              <span className="text-[11px] font-bold text-[#1e3a47] bg-[#1e3a47]/10 px-2.5 py-1 rounded-md shrink-0 flex items-center gap-1 mr-1">
-                <span>💼</span>
-                <span className="hidden sm:inline">Carreiras & Estágios</span>
-              </span>
-
               <div className="flex items-center gap-1 overflow-x-auto">
                 {workNavItems.map((item) => {
                   const isActive = activeWorkSubTab === item.id;
