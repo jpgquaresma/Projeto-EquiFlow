@@ -1,7 +1,8 @@
 export type ServiceCategory =
   | 'Groom / Tratador'
   | 'Ferrador'
-  | 'Veterinário / Emergência'
+  | 'Veterinário / Fisioterapeuta'
+  | 'Coach Equestre'
   | 'Transporte'
   | 'Treinador';
 
@@ -99,7 +100,7 @@ export type UserAccessStatus = 'aprovado' | 'pendente' | 'bloqueado';
 export interface RegisteredUser {
   id: string;
   name: string;
-  role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador';
+  role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Coach Equestre' | 'Centro Hípico' | 'Transportador';
   subTitle: string;
   email: string;
   phone: string;
@@ -180,7 +181,7 @@ export interface UserSession {
   headline?: string;
 }
 
-export type AccountType = 'cavaleiro' | 'groom' | 'ferrador' | 'veterinario';
+export type AccountType = 'cavaleiro' | 'groom' | 'ferrador' | 'veterinario' | 'coach';
 
 export interface RiderProfile {
   name: string;

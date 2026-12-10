@@ -380,7 +380,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const categoryMatches = (pro: Professional, cat: PreviewCategory) => {
     if (cat === 'Grooms') return pro.category === 'Groom / Tratador';
     if (cat === 'Ferradores') return pro.category === 'Ferrador';
-    if (cat === 'Veterinários') return pro.category === 'Veterinário / Emergência';
+    if (cat === 'Veterinários') return pro.category === 'Veterinário / Fisioterapeuta';
     return pro.category === 'Transporte';
   };
 

@@ -36,7 +36,7 @@ interface InstagramBioPageViewProps {
     nif?: string;
     passwordHash?: string;
     gdprConsentAt?: string;
-    role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador';
+    role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Coach Equestre' | 'Centro Hípico' | 'Transportador';
     region: string;
     city: string;
     notes?: string;
@@ -82,7 +82,7 @@ export const InstagramBioPageView: React.FC<InstagramBioPageViewProps> = ({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [gdprAccepted, setGdprAccepted] = useState(false);
-  const [role, setRole] = useState<'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador'>('Cavaleiro');
+  const [role, setRole] = useState<'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Coach Equestre' | 'Centro Hípico' | 'Transportador'>('Cavaleiro');
   const [city, setCity] = useState('');
   const [region, setRegion] = useState('Lisboa & Tejo');
   const [interestNote, setInterestNote] = useState('');
@@ -621,6 +621,7 @@ Gostaria de garantir a minha vaga de Fundador no lançamento oficial.`;
                     <option value="Groom">{c.optGroom}</option>
                     <option value="Ferrador">{c.optFarrier}</option>
                     <option value="Veterinário">{c.optVet}</option>
+                    <option value="Coach Equestre">{c.optCoach}</option>
                     <option value="Transportador">{c.optTransport}</option>
                     <option value="Centro Hípico">{c.optCenter}</option>
                   </select>

@@ -118,7 +118,7 @@ export const PROFESSIONALS: Professional[] = [
   {
     id: 'pro-3',
     name: 'Dra. Sofia Albergaria',
-    category: 'Veterinário / Emergência',
+    category: 'Veterinário / Fisioterapeuta',
     headline: 'Médica Veterinária Equina • Urgências 24h & Recuperação',
     region: 'Algarve / Vilamoura',
     city: 'Vilamoura / Loulé',

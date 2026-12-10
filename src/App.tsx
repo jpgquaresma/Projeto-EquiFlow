@@ -106,9 +106,9 @@ const CATEGORIES: ('Todas' | ServiceCategory)[] = [
   'Todas',
   'Groom / Tratador',
   'Ferrador',
-  'Veterinário / Emergência',
+  'Veterinário / Fisioterapeuta',
+  'Coach Equestre',
   'Transporte',
-  'Treinador',
 ];
 
 const REGIONS: ('Todas' | Region)[] = [
@@ -184,7 +184,9 @@ function registeredUserToProfessional(u: RegisteredUser): Professional | null {
     u.role === 'Ferrador'
       ? 'Ferrador'
       : u.role === 'Veterinário'
-      ? 'Veterinário / Emergência'
+      ? 'Veterinário / Fisioterapeuta'
+      : u.role === 'Coach Equestre'
+      ? 'Coach Equestre'
       : u.role === 'Transportador'
       ? 'Transporte'
       : 'Groom / Tratador';
@@ -192,6 +194,8 @@ function registeredUserToProfessional(u: RegisteredUser): Professional | null {
   const defaultRateUnit: RateUnit =
     category === 'Groom / Tratador'
       ? 'cavalo'
+      : category === 'Coach Equestre'
+      ? 'hora'
       : category === 'Transporte'
       ? 'km'
       : 'serviço';
@@ -203,8 +207,10 @@ function registeredUserToProfessional(u: RegisteredUser): Professional | null {
       ? 40
       : category === 'Ferrador'
       ? 90
-      : category === 'Veterinário / Emergência'
+      : category === 'Veterinário / Fisioterapeuta'
       ? 120
+      : category === 'Coach Equestre'
+      ? 45
       : 1.5;
 
   const dailyRate =
@@ -233,7 +239,7 @@ function registeredUserToProfessional(u: RegisteredUser): Professional | null {
     verifiedExperience: Boolean(u.experienceVerified),
     acceptingNewClients: true,
     availableNow: true,
-    emergencyReady: category === 'Veterinário / Emergência',
+    emergencyReady: category === 'Veterinário / Fisioterapeuta',
     rating: 5.0,
     reviewCount: 0,
     completedJobs: 0,
@@ -512,7 +518,7 @@ export function App() {
                 : refreshed.role === 'Ferrador'
                 ? 'Ferrador'
                 : refreshed.role === 'Veterinário'
-                ? 'Veterinário / Emergência'
+                ? 'Veterinário / Fisioterapeuta'
                 : undefined,
             email: refreshed.email,
             isVip: refreshed.isVip,
@@ -1371,7 +1377,7 @@ export function App() {
 
     const list = professionals
       .filter((pro) => {
-        if (onlyEmergency && !(pro.category === 'Veterinário / Emergência' || pro.emergencyReady)) return false;
+        if (onlyEmergency && !(pro.category === 'Veterinário / Fisioterapeuta' || pro.emergencyReady)) return false;
         if (selectedCategory !== 'Todas' && pro.category !== selectedCategory) return false;
         if (selectedRegion !== 'Todas' && pro.region !== selectedRegion) return false;
         if (onlyAvailableNow && !pro.availableNow) return false;
@@ -1642,7 +1648,7 @@ export function App() {
 
   const handleEmergencyClick = () => {
     setActiveTab('discover');
-    setSelectedCategory('Veterinário / Emergência');
+    setSelectedCategory('Veterinário / Fisioterapeuta');
     setSelectedRegion('Todas');
     setSearchQuery('');
     setOnlyEmergency(true);
@@ -1960,8 +1966,10 @@ export function App() {
       role:
         pro.category === 'Ferrador'
           ? 'Ferrador'
-          : pro.category === 'Veterinário / Emergência'
+          : pro.category === 'Veterinário / Fisioterapeuta'
           ? 'Veterinário'
+          : pro.category === 'Coach Equestre'
+          ? 'Coach Equestre'
           : 'Groom',
       subTitle: pro.headline,
       email: pro.email || `${pro.name.toLowerCase().replace(/\s+/g, '.')}@equiflow.pt`,
@@ -2147,7 +2155,7 @@ export function App() {
     nif?: string;
     passwordHash?: string;
     gdprConsentAt?: string;
-    role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Centro Hípico' | 'Transportador';
+    role: 'Cavaleiro' | 'Groom' | 'Ferrador' | 'Veterinário' | 'Coach Equestre' | 'Centro Hípico' | 'Transportador';
     region: string;
     city: string;
     notes?: string;
@@ -2807,7 +2815,7 @@ export function App() {
                           : refreshed.role === 'Ferrador'
                           ? 'Ferrador'
                           : refreshed.role === 'Veterinário'
-                          ? 'Veterinário / Emergência'
+                          ? 'Veterinário / Fisioterapeuta'
                           : undefined,
                       email: refreshed.email,
                       isVip: refreshed.isVip,

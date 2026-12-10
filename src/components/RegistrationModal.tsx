@@ -80,10 +80,20 @@ const FERRADOR_SPECIALTIES = [
 const VET_SPECIALTIES = [
   'Urgências 24h & Cólicas',
   'Medicina Desportiva & Claudicações',
+  'Fisioterapia & Osteopatia Equina',
+  'Reabilitação & Massagem Desportiva',
   'Odontologia Equina',
   'Suturas & Tratamento de Feridas',
-  'Controlo de Fadiga em Prova',
   'Apoio Veterinário Oficial em Provas',
+];
+
+const COACH_SPECIALTIES = [
+  'Saltos de Obstáculos',
+  'Dressage / Ensino',
+  'Concurso Completo (CCE)',
+  'Acompanhamento em Concursos',
+  'Cavalos Novos & Formação',
+  'Coaching Mental & Performance',
 ];
 
 export const RegistrationModal: React.FC<RegistrationModalProps> = ({
@@ -161,8 +171,13 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
     } else if (type === 'veterinario') {
       setRateUnit('serviço');
       setDailyRate(100);
-      setHeadline('Médico(a) Veterinário(a) Equino(a) • Urgências & Medicina Desportiva');
-      setSelectedSpecialties(['Urgências 24h & Cólicas', 'Medicina Desportiva & Claudicações']);
+      setHeadline('Veterinário(a) / Fisioterapeuta Equino(a) • Clínica, Reabilitação & Urgências');
+      setSelectedSpecialties(['Urgências 24h & Cólicas', 'Fisioterapia & Osteopatia Equina']);
+    } else if (type === 'coach') {
+      setRateUnit('hora');
+      setDailyRate(45);
+      setHeadline('Coach Equestre • Treino Técnico, Mental & Acompanhamento em Provas');
+      setSelectedSpecialties(['Saltos de Obstáculos', 'Acompanhamento em Concursos']);
     }
 
     setStep('form');
@@ -297,8 +312,11 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         category = 'Ferrador';
         defaultAvatar = '/images/groom2.jpg';
       } else if (selectedType === 'veterinario') {
-        category = 'Veterinário / Emergência';
+        category = 'Veterinário / Fisioterapeuta';
         defaultAvatar = '/images/groom3.jpg';
+      } else if (selectedType === 'coach') {
+        category = 'Coach Equestre';
+        defaultAvatar = '/images/groom4.jpg';
       }
 
       const newProfessional: Professional = {
@@ -459,7 +477,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                 </span>
               </button>
 
-              {/* Veterinário Card */}
+              {/* Veterinário / Fisioterapeuta Card */}
               <button
                 type="button"
                 onClick={() => handleSelectType('veterinario')}
@@ -480,6 +498,28 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   {t.register} →
                 </span>
               </button>
+
+              {/* Coach Equestre Card */}
+              <button
+                type="button"
+                onClick={() => handleSelectType('coach')}
+                className="p-4 rounded-xl border border-[#e5dfd3] hover:border-[#1c3a2d] hover:bg-[#f9f7f2] text-left transition-all cursor-pointer group flex flex-col justify-between sm:col-span-2"
+              >
+                <div>
+                  <div className="w-10 h-10 rounded-lg bg-[#f1ede4] text-[#9a5b32] group-hover:bg-[#9a5b32] group-hover:text-white flex items-center justify-center text-xl transition-colors">
+                    🏆
+                  </div>
+                  <h3 className="font-display font-semibold text-base text-[#1e2420] mt-3">
+                    {t.roleCoach}
+                  </h3>
+                  <p className="text-xs text-[#5c645e] mt-1 leading-relaxed">
+                    {t.coachDesc}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-[#9a5b32] mt-3 block group-hover:underline">
+                  {t.register} →
+                </span>
+              </button>
             </div>
           </div>
         )}
@@ -492,7 +532,8 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                 {selectedType === 'cavaleiro' && '🏇 Perfil de Cavaleiro / Contratante'}
                 {selectedType === 'groom' && '🧰 Perfil de Tratador / Groom'}
                 {selectedType === 'ferrador' && '🔨 Perfil de Ferrador'}
-                {selectedType === 'veterinario' && '🩺 Perfil de Médico Veterinário'}
+                {selectedType === 'veterinario' && '🩺 Perfil de Veterinário / Fisioterapeuta'}
+                {selectedType === 'coach' && '🏆 Perfil de Coach Equestre'}
               </span>
 
               <button
@@ -921,14 +962,13 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-                      Nº Cédula Profissional OMV *
+                      Nº Cédula Profissional (OMV / Fisioterapia)
                     </label>
                     <input
                       type="text"
-                      required
                       value={omvNumber}
                       onChange={(e) => setOmvNumber(e.target.value)}
-                      placeholder="Ex: OMV 5421"
+                      placeholder="Ex: OMV 5421 ou Cédula Fisio"
                       className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
                     />
                   </div>
@@ -977,6 +1017,63 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   <label htmlFor="emergency-ready-checkbox" className="text-xs font-medium text-[#1e2420] cursor-pointer">
                     🚨 Disponível para o botão de Apoio Veterinário de Urgência 24h na zona
                   </label>
+                </div>
+              </div>
+            )}
+
+            {/* ADAPTED FIELDS FOR COACH EQUESTRE */}
+            {selectedType === 'coach' && (
+              <div className="space-y-3 pt-2 border-t border-[#f1ede4]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      Tarifa por Hora / Sessão (€)
+                    </label>
+                    <input
+                      type="number"
+                      min={15}
+                      value={dailyRate}
+                      onChange={(e) => setDailyRate(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                      Anos de Experiência
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={60}
+                      value={experienceYears}
+                      onChange={(e) => setExperienceYears(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1e2420] mb-1.5">
+                    Especialidades de Coaching
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {COACH_SPECIALTIES.map((spec) => {
+                      const isSel = selectedSpecialties.includes(spec);
+                      return (
+                        <button
+                          key={spec}
+                          type="button"
+                          onClick={() => toggleSpecialty(spec)}
+                          className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                            isSel
+                              ? 'bg-[#1c3a2d] text-white'
+                              : 'bg-[#f9f7f2] text-[#5c645e] border border-[#e5dfd3] hover:border-[#1c3a2d]'
+                          }`}
+                        >
+                          {spec}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}

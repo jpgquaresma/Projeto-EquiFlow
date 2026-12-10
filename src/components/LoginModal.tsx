@@ -73,7 +73,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               : u.role === 'Ferrador'
               ? 'Ferrador'
               : u.role === 'Veterinário'
-              ? 'Veterinário / Emergência'
+              ? 'Veterinário / Fisioterapeuta'
+              : u.role === 'Coach Equestre'
+              ? 'Coach Equestre'
+              : u.role === 'Transportador'
+              ? 'Transporte'
               : undefined,
           email: u.email,
           phone: u.phone,
@@ -123,7 +127,18 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           id: existing.id,
           name: existing.name,
           role: existing.role === 'Cavaleiro' ? 'cavaleiro' : 'tratador',
-          category: existing.role === 'Groom' ? 'Groom / Tratador' : existing.role === 'Ferrador' ? 'Ferrador' : existing.role === 'Veterinário' ? 'Veterinário / Emergência' : undefined,
+          category:
+            existing.role === 'Groom'
+              ? 'Groom / Tratador'
+              : existing.role === 'Ferrador'
+              ? 'Ferrador'
+              : existing.role === 'Veterinário'
+              ? 'Veterinário / Fisioterapeuta'
+              : existing.role === 'Coach Equestre'
+              ? 'Coach Equestre'
+              : existing.role === 'Transportador'
+              ? 'Transporte'
+              : undefined,
           email: existing.email,
           isVip: existing.isVip,
           accessStatus: 'aprovado',

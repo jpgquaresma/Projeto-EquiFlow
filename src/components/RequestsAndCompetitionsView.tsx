@@ -43,7 +43,8 @@ interface RequestsAndCompetitionsViewProps {
 const CATEGORIES: ServiceCategory[] = [
   'Groom / Tratador',
   'Ferrador',
-  'Veterinário / Emergência',
+  'Veterinário / Fisioterapeuta',
+  'Coach Equestre',
   'Transporte',
   'Treinador',
 ];

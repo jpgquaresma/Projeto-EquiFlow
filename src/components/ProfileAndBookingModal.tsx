@@ -189,7 +189,7 @@ export const ProfileAndBookingModal: React.FC<ProfileAndBookingModalProps> = ({
         targetRole:
           pro.category === 'Ferrador'
             ? 'Ferrador'
-            : pro.category === 'Veterinário / Emergência'
+            : pro.category === 'Veterinário / Fisioterapeuta'
             ? 'Veterinário'
             : 'Tratador',
         targetAvatar: pro.avatar,

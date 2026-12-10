@@ -61,6 +61,7 @@ export const INSTAGRAM_COPY: Record<
     optGroom: string;
     optFarrier: string;
     optVet: string;
+    optCoach: string;
     optTransport: string;
     optCenter: string;
     regionLabel: string;
@@ -152,7 +153,8 @@ export const INSTAGRAM_COPY: Record<
     optRider: '🏇 Cavaleiro / Proprietário',
     optGroom: '🧰 Groom / Tratador de Concurso',
     optFarrier: '🔨 Ferrador',
-    optVet: '🩺 Médico Veterinário',
+    optVet: '🩺 Veterinário / Fisioterapeuta Equino',
+    optCoach: '🏆 Coach Equestre',
     optTransport: '🚛 Transporte de Cavalos (DGAV)',
     optCenter: '🏡 Centro Hípico / Coudelaria',
     regionLabel: 'Região Principal *',
@@ -243,7 +245,8 @@ export const INSTAGRAM_COPY: Record<
     optRider: '🏇 Jinete / Propietario',
     optGroom: '🧰 Mozo de Cuadra / Groom de Concurso',
     optFarrier: '🔨 Herrador',
-    optVet: '🩺 Veterinario Equino',
+    optVet: '🩺 Veterinario / Fisioterapeuta Equino',
+    optCoach: '🏆 Coach Ecuestre',
     optTransport: '🚛 Transporte de Caballos',
     optCenter: '🏡 Centro Hípico / Yeguada',
     regionLabel: 'Región Principal *',
@@ -334,7 +337,8 @@ export const INSTAGRAM_COPY: Record<
     optRider: '🏇 Rider / Horse Owner',
     optGroom: '🧰 Show Groom / Stable Hand',
     optFarrier: '🔨 Farrier',
-    optVet: '🩺 Equine Veterinarian',
+    optVet: '🩺 Equine Vet / Physiotherapist',
+    optCoach: '🏆 Equestrian Coach',
     optTransport: '🚛 Horse Transport',
     optCenter: '🏡 Equestrian Center / Stud',
     regionLabel: 'Primary Region *',

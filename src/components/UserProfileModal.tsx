@@ -150,7 +150,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   );
   const isProRole = userSession.role === 'tratador';
   const defaultRateUnit: RateUnit =
-    userSession.category === 'Ferrador' || userSession.category === 'Veterinário / Emergência'
+    userSession.category === 'Ferrador' || userSession.category === 'Veterinário / Fisioterapeuta'
       ? 'serviço'
       : 'cavalo';
   const [profilePublished, setProfilePublished] = useState<boolean>(

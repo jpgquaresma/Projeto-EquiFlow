@@ -24,6 +24,7 @@ export interface Translations {
   roleGroom: string;
   roleFarrier: string;
   roleVet: string;
+  roleCoach: string;
   roleGuest: string;
   
   // Actions & Buttons
@@ -52,6 +53,7 @@ export interface Translations {
   groomDesc: string;
   farrierDesc: string;
   vetDesc: string;
+  coachDesc: string;
   languagesSpoken: string;
   languagesPrompt: string;
   fullName: string;
@@ -109,7 +111,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     roleRider: '🏇 Cavaleiro / Proprietário',
     roleGroom: '🧰 Tratador / Groom',
     roleFarrier: '🔨 Ferrador',
-    roleVet: '🩺 Médico(a) Veterinário(a)',
+    roleVet: '🩺 Veterinário(a) / Fisioterapeuta',
+    roleCoach: '🏆 Coach Equestre',
     roleGuest: 'Visitante',
     
     login: 'Entrar',
@@ -135,7 +138,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     riderDesc: 'Quero contratar tratadores, ferradores e veterinários para os meus cavalos.',
     groomDesc: 'Presto serviço em concursos (CSI/CSN) ou estábulos. Quero encontrar novos trabalhos.',
     farrierDesc: 'Presto serviços de ferração técnica, ortopédica e assistência em concursos.',
-    vetDesc: 'Médico veterinário com cédula profissional. Presto apoio clínico e urgências 24h.',
+    vetDesc: 'Médico veterinário ou fisioterapeuta equino. Apoio clínico, reabilitação e urgências 24h.',
+    coachDesc: 'Treinador e coach equestre para aulas, preparação de provas e acompanhamento em concursos.',
     languagesSpoken: 'Idiomas que dominas / comunicação:',
     languagesPrompt: 'Seleciona os idiomas em que podes comunicar:',
     fullName: 'Nome Completo',
@@ -190,7 +194,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     roleRider: '🏇 Jinete / Propietario',
     roleGroom: '🧰 Mozo de Cuadra / Groom',
     roleFarrier: '🔨 Herrador',
-    roleVet: '🩺 Veterinario(a) Equino(a)',
+    roleVet: '🩺 Veterinario(a) / Fisioterapeuta',
+    roleCoach: '🏆 Coach Ecuestre',
     roleGuest: 'Visitante',
     
     login: 'Iniciar Sesión',
@@ -216,7 +221,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     riderDesc: 'Quiero contratar mozos/grooms, herradores y veterinarios para mis caballos.',
     groomDesc: 'Presto servicio en concursos (CSI/CSN) o cuadras. Busco nuevos trabajos y clientes.',
     farrierDesc: 'Servicios de herraje técnico, ortopédico y asistencia en concursos hípicos.',
-    vetDesc: 'Médico veterinario colegiado. Apoyo clínico en competición y urgencias 24h.',
+    vetDesc: 'Veterinario o fisioterapeuta equino. Apoyo clínico, rehabilitación y urgencias 24h.',
+    coachDesc: 'Entrenador y coach ecuestre para clases, preparación y acompañamiento en concursos.',
     languagesSpoken: 'Idiomas que dominas / comunicación:',
     languagesPrompt: 'Selecciona los idiomas en los que puedes comunicarte:',
     fullName: 'Nombre Completo',
@@ -271,7 +277,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     roleRider: '🏇 Rider / Horse Owner',
     roleGroom: '🧰 Competition Groom / Stable Hand',
     roleFarrier: '🔨 Farrier',
-    roleVet: '🩺 Equine Veterinarian',
+    roleVet: '🩺 Equine Vet / Physiotherapist',
+    roleCoach: '🏆 Equestrian Coach',
     roleGuest: 'Guest',
     
     login: 'Log In',
@@ -297,7 +304,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     riderDesc: 'Hire top competition grooms, certified farriers, and equine vets for your horses.',
     groomDesc: 'Offer your services at national & international shows (CSI/CSN) or private barns.',
     farrierDesc: 'Provide technical, hot-shoeing and emergency farrier services at events.',
-    vetDesc: 'Licensed equine veterinary surgeon. Ambulatory care, lameness and 24/7 emergency.',
+    vetDesc: 'Equine veterinarian or physiotherapist. Clinical care, rehabilitation and 24/7 emergency.',
+    coachDesc: 'Equestrian coach & trainer for lessons, show preparation and competition support.',
     languagesSpoken: 'Languages spoken / communication:',
     languagesPrompt: 'Select all languages you can communicate in:',
     fullName: 'Full Name',

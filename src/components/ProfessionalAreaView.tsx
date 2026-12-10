@@ -35,9 +35,9 @@ interface ProfessionalAreaViewProps {
 const SERVICE_CATEGORIES: ServiceCategory[] = [
   'Groom / Tratador',
   'Ferrador',
-  'Veterinário / Emergência',
+  'Veterinário / Fisioterapeuta',
+  'Coach Equestre',
   'Transporte',
-  'Treinador',
 ];
 
 const REGIONS: Region[] = [
