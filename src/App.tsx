@@ -966,11 +966,12 @@ export function App() {
     }
   }, []);
 
-  // Coach Equestre & Veterinário/Fisioterapeuta access scope: Divulgar/Clínica (pro-area), Procurar Pessoas (discover/bookings/requests), Work & Social
+  // Coach Equestre, Veterinário/Fisioterapeuta & Ferrador access scope: Divulgar/Clínica/Ferração (pro-area), Procurar Pessoas (discover/bookings/requests), Work & Social
   useEffect(() => {
     if (
       (userSession.category === 'Coach Equestre' ||
-        userSession.category === 'Veterinário / Fisioterapeuta') &&
+        userSession.category === 'Veterinário / Fisioterapeuta' ||
+        userSession.category === 'Ferrador') &&
       (activeTab === 'team' || activeTab === 'transport' || activeTab === 'groom-jobs')
     ) {
       setActiveTab('pro-area');

@@ -9,6 +9,8 @@ const ALLOWED_BUCKETS = new Set([
   'communityReviews',
   'vetClients',
   'vetTreatments',
+  'farrierClients',
+  'farrierShoeings',
 ]);
 
 const BUCKET_PREFIX = 'equiflow:store:';

@@ -32,7 +32,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 }) => {
   const isCoach = userCategory === 'Coach Equestre';
   const isVet = userCategory === 'Veterinário / Fisioterapeuta';
-  const isSpecialistOnly = isCoach || isVet;
+  const isFarrier = userCategory === 'Ferrador';
+  const isSpecialistOnly = isCoach || isVet || isFarrier;
   const groomsTarget: ActiveTab =
     userRole === 'admin'
       ? 'admin'
@@ -79,7 +80,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         {
           key: 'pro-area',
           targetTab: 'pro-area',
-          label: isVet ? 'Clínica' : 'Divulgar',
+          label: isVet ? 'Clínica' : isFarrier ? 'Ferração' : 'Divulgar',
           icon: <Wrench className="w-4 h-4" />,
           activeBg: 'bg-[#1c3a2d]/12',
           activeText: 'text-[#1c3a2d]',

@@ -139,7 +139,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   // 1. EQUFLOW GROOMS NAV ITEMS
   const isCoach = userSession.category === 'Coach Equestre';
   const isVet = userSession.category === 'Veterinário / Fisioterapeuta';
-  const isSpecialistOnly = isCoach || isVet;
+  const isFarrier = userSession.category === 'Ferrador';
+  const isSpecialistOnly = isCoach || isVet || isFarrier;
 
   const getGroomsNavItems = (): { id: ActiveTab; label: string; icon: React.ReactNode; badge?: number }[] => {
     if (userSession.role === 'admin') {
@@ -157,7 +158,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 
     if (isSpecialistOnly) {
       return [
-        { id: 'pro-area', label: isVet ? 'Clínica & Clientes' : 'Divulgar Trabalho', icon: <Users className="w-4 h-4" /> },
+        {
+          id: 'pro-area',
+          label: isVet ? 'Clínica & Clientes' : isFarrier ? 'Ferração & Clientes' : 'Divulgar Trabalho',
+          icon: <Users className="w-4 h-4" />,
+        },
         { id: 'discover', label: 'Procurar Pessoas', icon: <Search className="w-4 h-4" /> },
         {
           id: 'bookings',
@@ -321,16 +326,26 @@ export const Navbar: React.FC<NavbarProps> = ({
               title={
                 isVet
                   ? 'Clínica, tratamentos, clientes e pesquisa de pessoas'
+                  : isFarrier
+                  ? 'Ferrações, cascos, clientes e pesquisa de pessoas'
                   : isCoach
                   ? 'Divulgar o teu trabalho de Coach e procurar pessoas'
                   : 'EquiFlow Grooms: Mercado de contratação de profissionais'
               }
             >
-              <span>{isVet ? '🩺' : isCoach ? '🏆' : '🐴'}</span>
+              <span>{isVet ? '🩺' : isFarrier ? '🔨' : isCoach ? '🏆' : '🐴'}</span>
               <span className="hidden 2xl:inline">
-                {isVet ? 'Clínica & Explorar' : isCoach ? 'Coach & Explorar' : 'EquiFlow Grooms'}
+                {isVet
+                  ? 'Clínica & Explorar'
+                  : isFarrier
+                  ? 'Ferração & Explorar'
+                  : isCoach
+                  ? 'Coach & Explorar'
+                  : 'EquiFlow Grooms'}
               </span>
-              <span className="2xl:hidden">{isVet ? 'Clínica' : isCoach ? 'Coach' : 'Grooms'}</span>
+              <span className="2xl:hidden">
+                {isVet ? 'Clínica' : isFarrier ? 'Ferração' : isCoach ? 'Coach' : 'Grooms'}
+              </span>
             </button>
 
             {/* Pilar 2: EquiFlow Team (hidden for Coach & Vet/Fisio) */}

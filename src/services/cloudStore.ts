@@ -8,7 +8,9 @@ export type StoreBucketName =
   | 'socialReels'
   | 'communityReviews'
   | 'vetClients'
-  | 'vetTreatments';
+  | 'vetTreatments'
+  | 'farrierClients'
+  | 'farrierShoeings';
 
 import { resolveApiUrl } from './apiConfig';
 
