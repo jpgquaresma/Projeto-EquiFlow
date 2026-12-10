@@ -9,6 +9,10 @@ import {
   Clock,
   Search,
   Check,
+  PlusCircle,
+  X,
+  Phone,
+  Mail,
 } from 'lucide-react';
 import type { Competition, OpenRequest, Professional, Region } from '../types/equiflow';
 
@@ -17,6 +21,7 @@ interface GroomJobBoardViewProps {
   requests: OpenRequest[];
   competitions: Competition[];
   onApplyToRequest: (requestId: string, proposal: { rateProposed: string; message: string }) => void;
+  onPublishRequest?: (req: OpenRequest) => void;
   onToggleAvailability: (proId: string) => void;
   onOpenProArea: () => void;
 }
@@ -43,9 +48,11 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
   requests,
   competitions,
   onApplyToRequest,
+  onPublishRequest,
   onToggleAvailability,
   onOpenProArea,
 }) => {
+  const [activeSection, setActiveSection] = useState<'opportunities' | 'competitions'>('opportunities');
   const [selectedRegion, setSelectedRegion] = useState<'Todas' | Region>('Todas');
   const [searchQuery, setSearchQuery] = useState('');
   const [applyingRequestId, setApplyingRequestId] = useState<string | null>(null);
@@ -57,6 +64,20 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
   );
   const [appliedRequestIds, setAppliedRequestIds] = useState<string[]>([]);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  // Publish Groom Work / Availability Modal
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [pubTitle, setPubTitle] = useState('');
+  const [pubRegion, setPubRegion] = useState<Region>(currentPro.region || 'Lisboa & Tejo');
+  const [pubDates, setPubDates] = useState('');
+  const [pubHorses, setPubHorses] = useState<number>(3);
+  const [pubPricePerHorse, setPubPricePerHorse] = useState<number>(currentPro.dailyRate || 35);
+  const [pubDescription, setPubDescription] = useState('');
+
+  const flashToast = (msg: string) => {
+    setSuccessToast(msg);
+    setTimeout(() => setSuccessToast(null), 4000);
+  };
 
   const handleOpenApplyModal = (req: OpenRequest) => {
     setApplyingRequestId(req.id);
@@ -78,8 +99,51 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
 
     setAppliedRequestIds((prev) => [...prev, applyingRequestId]);
     setApplyingRequestId(null);
-    setSuccessToast('Proposta enviada com sucesso! O cavaleiro será notificado.');
-    setTimeout(() => setSuccessToast(null), 4000);
+    flashToast('Proposta enviada com sucesso! O cavaleiro será notificado.');
+  };
+
+  const openPublishForCompetition = (comp?: Competition) => {
+    if (comp) {
+      setPubTitle(`Tratador disponível para ${comp.name}`);
+      setPubRegion(comp.region);
+      setPubDates(comp.dates);
+      setPubDescription(
+        `Disponível como ${currentPro.category} para o concurso ${comp.name} (${comp.location}). Experiência em provas e preparação de cavalos.`
+      );
+    } else {
+      setPubTitle('');
+      setPubRegion(currentPro.region || 'Lisboa & Tejo');
+      setPubDates('');
+      setPubDescription('');
+    }
+    setPubHorses(3);
+    setPubPricePerHorse(currentPro.dailyRate || 35);
+    setShowPublishModal(true);
+  };
+
+  const handleSubmitPublishWork = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pubTitle.trim() || !pubDescription.trim()) return;
+
+    const newOffer: OpenRequest = {
+      id: `req-groom-${Date.now()}`,
+      author: `${currentPro.name} (${currentPro.category})`,
+      category: currentPro.category,
+      title: pubTitle.trim(),
+      region: pubRegion,
+      dateNeeded: pubDates.trim() || 'Datas flexíveis',
+      horsesCount: Math.max(1, Number(pubHorses) || 1),
+      budget: `${pubPricePerHorse} € / cavalo`,
+      description: pubDescription.trim(),
+      createdAt: 'Agora mesmo',
+      responsesCount: 0,
+      proposals: [],
+    };
+
+    onPublishRequest?.(newOffer);
+    setShowPublishModal(false);
+    setActiveSection('opportunities');
+    flashToast('Trabalho / disponibilidade publicado na EquiFlow e guardado na base de dados!');
   };
 
   const filteredRequests = requests.filter((req) => {
@@ -95,28 +159,41 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
     return true;
   });
 
+  const filteredCompetitions = competitions.filter((comp) => {
+    if (selectedRegion !== 'Todas' && comp.region !== selectedRegion) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return (
+        comp.name.toLowerCase().includes(q) ||
+        comp.location.toLowerCase().includes(q) ||
+        comp.dates.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
   return (
     <div className="space-y-6">
       {/* Toast Notification */}
       {successToast && (
         <div className="fixed top-20 right-6 z-50 bg-[#1c3a2d] text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm animate-fade-in">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
           <span>{successToast}</span>
         </div>
       )}
 
       {/* Hero for Grooms */}
-      <section className="bg-white rounded-2xl border border-[#e5dfd3] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xs">
+      <section className="bg-white rounded-2xl border border-[#e5dfd3] p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xs">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#9a5b32]/10 text-[#9a5b32] text-xs font-semibold uppercase tracking-wider mb-2">
             <Briefcase className="w-3.5 h-3.5" />
-            Área de Emprego & Oportunidades para Tratadores
+            Oportunidades &amp; Trabalhos para Tratadores
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#1e2420]">
-            Pedidos de Trabalho Disponíveis
+            Encontra Oportunidades ou Publica o Teu Trabalho
           </h1>
           <p className="text-sm text-[#5c645e] mt-1 max-w-xl">
-            Descobre cavaleiros e centros hípicos à procura de grooms e tratadores para concursos ou estábulos. Envia a tua proposta diretamente!
+            Responde a pedidos de cavaleiros e centros hípicos, candidata-te a concursos oficiais ou publica a tua disponibilidade por cavalo.
           </p>
         </div>
 
@@ -131,7 +208,7 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
             className="w-12 h-12 rounded-full object-cover border border-[#e5dfd3]"
           />
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-sm text-[#1e2420]">{currentPro.name}</span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#1c3a2d] text-white font-medium">
                 {currentPro.category}
@@ -163,59 +240,100 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
         </div>
       </section>
 
-      {/* Main Grid: Requests (Left) + Upcoming Competitions (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Job Requests */}
-        <div className="lg:col-span-8 space-y-4">
-          {/* Filters Bar */}
-          <div className="bg-white p-4 rounded-xl border border-[#e5dfd3] flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-[#5c645e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Pesquisar pedidos de cavaleiros..."
-                className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
-              />
-            </div>
+      {/* Full-Width Section Switcher + Publicar Trabalho Button (No Cramped Sidebar!) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 rounded-2xl border border-[#e5dfd3] shadow-2xs">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setActiveSection('opportunities')}
+            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeSection === 'opportunities'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:bg-[#f9f7f2] hover:text-[#1e2420]'
+            }`}
+          >
+            <Briefcase className="w-4 h-4" />
+            <span>Oportunidades &amp; Trabalhos ({filteredRequests.length})</span>
+          </button>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <span className="text-xs font-medium text-[#5c645e]">Região:</span>
-              <select
-                value={selectedRegion}
-                onChange={(e) => setSelectedRegion(e.target.value as 'Todas' | Region)}
-                className="px-3 py-2 text-xs sm:text-sm rounded-lg border border-[#e5dfd3] bg-[#f9f7f2] focus:outline-none focus:border-[#1c3a2d] cursor-pointer"
+          <button
+            type="button"
+            onClick={() => setActiveSection('competitions')}
+            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeSection === 'competitions'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:bg-[#f9f7f2] hover:text-[#1e2420]'
+            }`}
+          >
+            <Trophy className="w-4 h-4" />
+            <span>Próximos Concursos ({filteredCompetitions.length})</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => openPublishForCompetition()}
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#9a5b32] hover:bg-[#7d4724] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+        >
+          <PlusCircle className="w-4 h-4" />
+          <span>Publicar Trabalho / Disponibilidade</span>
+        </button>
+      </div>
+
+      {/* Filters Bar */}
+      <div className="bg-white p-4 rounded-xl border border-[#e5dfd3] flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 text-[#5c645e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              activeSection === 'opportunities'
+                ? 'Pesquisar pedidos de cavaleiros ou trabalhos...'
+                : 'Pesquisar concurso, local ou data...'
+            }
+            className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <span className="text-xs font-medium text-[#5c645e]">Região:</span>
+          <select
+            value={selectedRegion}
+            onChange={(e) => setSelectedRegion(e.target.value as 'Todas' | Region)}
+            className="flex-1 sm:flex-initial px-3 py-2 text-xs sm:text-sm rounded-lg border border-[#e5dfd3] bg-[#f9f7f2] focus:outline-none focus:border-[#1c3a2d] cursor-pointer"
+          >
+            <option value="Todas">Todas as Regiões</option>
+            {REGIONS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* SECÇÃO 1: OPORTUNIDADES & TRABALHOS PUBLICADOS (Largura Total) */}
+      {activeSection === 'opportunities' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {filteredRequests.map((req) => {
+            const hasApplied = appliedRequestIds.includes(req.id);
+            const isOwnOffer = req.author.toLowerCase().includes(currentPro.name.toLowerCase());
+
+            return (
+              <article
+                key={req.id}
+                className="bg-white rounded-xl border border-[#e5dfd3] p-5 space-y-3 hover:border-[#1c3a2d]/40 transition-all flex flex-col justify-between"
               >
-                <option value="Todas">Todas as Regiões</option>
-                {REGIONS.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Job Cards */}
-          <div className="space-y-3">
-            {filteredRequests.map((req) => {
-              const hasApplied = appliedRequestIds.includes(req.id);
-
-              return (
-                <article
-                  key={req.id}
-                  className="bg-white rounded-xl border border-[#e5dfd3] p-5 space-y-3 hover:border-[#1c3a2d]/40 transition-all"
-                >
+                <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-[#9a5b32]">
                           {req.category}
                         </span>
-                        <span className="text-xs text-[#5c645e]">
-                          • {req.createdAt}
-                        </span>
+                        <span className="text-xs text-[#5c645e]">• {req.createdAt}</span>
                       </div>
                       <h3 className="font-display font-semibold text-lg text-[#1e2420] mt-0.5">
                         {req.title}
@@ -225,7 +343,7 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
                       </p>
                     </div>
 
-                    <div className="text-right">
+                    <div className="text-right shrink-0">
                       <span className="px-3 py-1 rounded-full bg-[#f1ede4] text-xs font-bold text-[#1c3a2d] block">
                         {req.budget}
                       </span>
@@ -235,100 +353,261 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
                     </div>
                   </div>
 
-                  <p className="text-sm text-[#5c645e] leading-relaxed">
-                    {req.description}
-                  </p>
+                  <p className="text-sm text-[#5c645e] leading-relaxed">{req.description}</p>
+                </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#e5dfd3]">
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-[#5c645e]">
-                      <span className="inline-flex items-center gap-1 font-medium text-[#1e2420]">
-                        <MapPin className="w-3.5 h-3.5 text-[#9a5b32]" />
-                        {req.region}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-medium text-[#1e2420]">
-                        <CalendarDays className="w-3.5 h-3.5 text-[#1c3a2d]" />
-                        {req.dateNeeded}
-                      </span>
-                      <span>{req.responsesCount + (hasApplied ? 1 : 0)} proposta(s)</span>
-                    </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#e5dfd3]">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#5c645e]">
+                    <span className="inline-flex items-center gap-1 font-medium text-[#1e2420]">
+                      <MapPin className="w-3.5 h-3.5 text-[#9a5b32]" />
+                      {req.region}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-medium text-[#1e2420]">
+                      <CalendarDays className="w-3.5 h-3.5 text-[#1c3a2d]" />
+                      {req.dateNeeded}
+                    </span>
+                    <span>{req.responsesCount + (hasApplied ? 1 : 0)} proposta(s)</span>
+                  </div>
 
-                    {hasApplied ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
-                        <Check className="w-3.5 h-3.5" />
-                        Proposta Enviada
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleOpenApplyModal(req)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        Candidatar-me / Enviar Proposta
-                      </button>
+                  {isOwnOffer ? (
+                    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#f1ede4] text-[#1c3a2d] text-xs font-semibold">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Publicado por ti
+                    </span>
+                  ) : hasApplied ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
+                      <Check className="w-3.5 h-3.5" />
+                      Proposta Enviada
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenApplyModal(req)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Candidatar-me / Enviar Proposta
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+
+          {filteredRequests.length === 0 && (
+            <div className="lg:col-span-2 bg-white p-8 rounded-xl border border-[#e5dfd3] text-center space-y-3">
+              <Briefcase className="w-8 h-8 text-[#5c645e] mx-auto" />
+              <p className="text-sm font-semibold text-[#1e2420]">
+                Ainda não há pedidos de trabalho com estes filtros.
+              </p>
+              <p className="text-xs text-[#5c645e]">
+                Podes publicar já a tua disponibilidade para que os cavaleiros te encontrem!
+              </p>
+              <button
+                type="button"
+                onClick={() => openPublishForCompetition()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9a5b32] text-white text-xs font-bold cursor-pointer"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>Publicar Trabalho / Disponibilidade</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SECÇÃO 2: PRÓXIMOS CONCURSOS (Largura Total — Grelha Limpa) */}
+      {activeSection === 'competitions' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {filteredCompetitions.map((comp) => (
+            <div
+              key={comp.id}
+              className="bg-white rounded-xl border border-[#e5dfd3] p-5 space-y-3 flex flex-col justify-between hover:border-[#1c3a2d]/40 transition-all"
+            >
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 className="font-display font-semibold text-base text-[#1e2420]">{comp.name}</h4>
+                    <p className="text-xs text-[#9a5b32] font-medium mt-0.5">
+                      {comp.levelLabel || comp.discipline}
+                    </p>
+                  </div>
+                  {comp.featured && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 uppercase shrink-0">
+                      Destaque
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5c645e]">
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-[#9a5b32]" />
+                    {comp.location}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#1e2420]">
+                    <CalendarDays className="w-3.5 h-3.5 text-[#1c3a2d]" />
+                    {comp.dates}
+                  </span>
+                </div>
+
+                {(comp.contactPhone || comp.contactEmail) && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] bg-[#f9f7f2] px-2.5 py-2 rounded-lg border border-[#e5dfd3] text-[#353d37]">
+                    {comp.contactPhone && (
+                      <a href={`tel:${comp.contactPhone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1 font-semibold underline">
+                        <Phone className="w-3 h-3 text-[#9a5b32]" />
+                        {comp.contactPhone}
+                      </a>
+                    )}
+                    {comp.contactEmail && (
+                      <a href={`mailto:${comp.contactEmail}`} className="inline-flex items-center gap-1 font-semibold underline">
+                        <Mail className="w-3 h-3 text-[#1c3a2d]" />
+                        {comp.contactEmail}
+                      </a>
                     )}
                   </div>
-                </article>
-              );
-            })}
-
-            {filteredRequests.length === 0 && (
-              <div className="bg-white p-8 rounded-xl border border-[#e5dfd3] text-center space-y-2">
-                <Briefcase className="w-8 h-8 text-[#5c645e] mx-auto" />
-                <p className="text-sm font-semibold text-[#1e2420]">
-                  Nenhum pedido de trabalho encontrado com estes filtros.
-                </p>
-                <p className="text-xs text-[#5c645e]">
-                  Tenta selecionar "Todas as Regiões" ou consulta os próximos concursos ao lado.
-                </p>
+                )}
               </div>
-            )}
-          </div>
-        </div>
 
-        {/* Right Column: Competitions for Grooms */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="bg-white rounded-xl border border-[#e5dfd3] p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-[#9a5b32]" />
+              <div className="pt-3 border-t border-[#e5dfd3] flex items-center justify-between gap-2">
+                <span className="text-xs text-[#5c645e]">
+                  {comp.groomCandidates?.length || 0} tratador(es) disponível(is)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openPublishForCompetition(comp)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>Publicar Disponibilidade</span>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Modal: Publicar Trabalho / Disponibilidade do Tratador */}
+      {showPublishModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-[#e5dfd3] shadow-2xl max-w-lg w-full p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#e5dfd3]">
               <div>
-                <h3 className="font-display font-semibold text-base text-[#1e2420]">
-                  Próximos Concursos
+                <h3 className="font-display font-semibold text-lg text-[#1e2420]">
+                  🧰 Publicar Trabalho / Disponibilidade
                 </h3>
                 <p className="text-xs text-[#5c645e]">
-                  Locais onde há maior procura por tratadores.
+                  Divulga quando e onde estás disponível — os cavaleiros vão ver o teu anúncio imediatamente.
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowPublishModal(false)}
+                className="p-1 text-[#5c645e] hover:text-[#1e2420] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            <div className="space-y-3">
-              {competitions.map((comp) => (
-                <div
-                  key={comp.id}
-                  className="p-3 rounded-lg border border-[#e5dfd3] bg-[#f9f7f2] space-y-1.5"
-                >
-                  <div className="flex items-start justify-between gap-1">
-                    <h4 className="font-semibold text-xs text-[#1e2420]">{comp.name}</h4>
-                    {comp.featured && (
-                      <span className="text-[10px] font-bold text-[#9a5b32] uppercase">
-                        Destaque
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-[#5c645e] flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-[#9a5b32]" />
-                    {comp.location}
-                  </p>
-                  <p className="text-[11px] text-[#5c645e] flex items-center gap-1">
-                    <CalendarDays className="w-3 h-3 text-[#1c3a2d]" />
-                    {comp.dates}
-                  </p>
+            <form onSubmit={handleSubmitPublishWork} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-[#1e2420] mb-1">
+                  Título do Trabalho / Disponibilidade *
+                </label>
+                <input
+                  required
+                  value={pubTitle}
+                  onChange={(e) => setPubTitle(e.target.value)}
+                  placeholder="Ex: Tratador disponível para CSN Golegã / fim de semana"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#e5dfd3] bg-[#f9f7f2]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-[#1e2420] mb-1">Região *</label>
+                  <select
+                    value={pubRegion}
+                    onChange={(e) => setPubRegion(e.target.value as Region)}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#e5dfd3] bg-[#f9f7f2]"
+                  >
+                    {REGIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              ))}
-            </div>
+                <div>
+                  <label className="block font-semibold text-[#1e2420] mb-1">Datas Disponíveis *</label>
+                  <input
+                    required
+                    value={pubDates}
+                    onChange={(e) => setPubDates(e.target.value)}
+                    placeholder="Ex: 19/03/2027 – 21/03/2027"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#e5dfd3] bg-[#f9f7f2]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-[#1e2420] mb-1">Preço (€ / cavalo) *</label>
+                  <input
+                    type="number"
+                    min={0}
+                    required
+                    value={pubPricePerHorse}
+                    onChange={(e) => setPubPricePerHorse(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#e5dfd3] bg-[#f9f7f2] font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#1e2420] mb-1">Nº Máx. Cavalos *</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    required
+                    value={pubHorses}
+                    onChange={(e) => setPubHorses(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#e5dfd3] bg-[#f9f7f2]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#1e2420] mb-1">
+                  Descrição dos Serviços &amp; Experiência *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={pubDescription}
+                  onChange={(e) => setPubDescription(e.target.value)}
+                  placeholder="Ex: Tranças, preparação de pista, banho, boxes, experiência em CSN/CSI..."
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#e5dfd3] bg-[#f9f7f2]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#e5dfd3]">
+                <button
+                  type="button"
+                  onClick={() => setShowPublishModal(false)}
+                  className="px-4 py-2 text-xs font-semibold text-[#5c645e] cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold cursor-pointer"
+                >
+                  Publicar Agora
+                </button>
+              </div>
+            </form>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Modal: Enviar Candidatura / Proposta */}
       {applyingRequestId && (
@@ -380,7 +659,10 @@ export const GroomJobBoardView: React.FC<GroomJobBoardViewProps> = ({
                 <p className="font-semibold text-[#1e2420]">Informações enviadas:</p>
                 <p>• Perfil: {currentPro.name} ({currentPro.category})</p>
                 <p>• Avaliação: ⭐ {currentPro.rating} ({currentPro.reviewCount} avaliações)</p>
-                <p>• Selos: {currentPro.verifiedIdentity ? '✓ ID Verificada' : ''} {currentPro.verifiedExperience ? '✓ Experiência Comprovada' : ''}</p>
+                <p>
+                  • Selos: {currentPro.verifiedIdentity ? '✓ ID Verificada' : ''}{' '}
+                  {currentPro.verifiedExperience ? '✓ Experiência Comprovada' : ''}
+                </p>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#e5dfd3]">

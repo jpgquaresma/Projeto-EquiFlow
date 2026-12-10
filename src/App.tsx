@@ -2998,6 +2998,7 @@ export function App() {
               requests={requests}
               competitions={competitions}
               onApplyToRequest={handleApplyToRequest}
+              onPublishRequest={handlePublishRequest}
               onToggleAvailability={handleToggleProAvailability}
               onOpenProArea={() => setActiveTab('pro-area')}
             />
