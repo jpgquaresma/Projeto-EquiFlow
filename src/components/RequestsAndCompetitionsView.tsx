@@ -75,6 +75,7 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
   onFilterByRegion,
   onApplyToRequest,
 }) => {
+  const [activeSection, setActiveSection] = useState<'competitions' | 'requests'>('competitions');
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<ServiceCategory>('Groom / Tratador');
@@ -237,10 +238,52 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
     setSuccessAppliedReq(req);
   };
 
+  const isRiderUser = userSession?.role === 'cavaleiro';
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-      {/* Left: Open Requests */}
-      <section className="lg:col-span-7 space-y-4">
+    <div className="space-y-6">
+      {/* Seletor de Secção Dedicada (Largura Total — sem barra lateral apertada) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-2xl border border-[#e5dfd3] shadow-2xs">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setActiveSection('competitions')}
+            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeSection === 'competitions'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:bg-[#f9f7f2] hover:text-[#1e2420]'
+            }`}
+          >
+            <Trophy className="w-4 h-4" />
+            <span>Calendário FEP &amp; Espanha ({filteredCompetitions.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSection('requests')}
+            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeSection === 'requests'
+                ? 'bg-[#1c3a2d] text-white shadow-xs'
+                : 'text-[#5c645e] hover:bg-[#f9f7f2] hover:text-[#1e2420]'
+            }`}
+          >
+            <Send className="w-4 h-4" />
+            <span>Pedidos Abertos ({requests.length})</span>
+          </button>
+        </div>
+
+        <span className="hidden md:inline text-xs text-[#5c645e] px-2">
+          {activeSection === 'competitions'
+            ? isRiderUser
+              ? 'Vê os tratadores e profissionais candidatados a cada prova.'
+              : 'Candidata-te diretamente aos concursos oficiais.'
+            : 'Publica pedidos ou responde a pedidos de cavaleiros.'}
+        </span>
+      </div>
+
+      {/* SECÇÃO 1: PEDIDOS ABERTOS (Largura Total) */}
+      {activeSection === 'requests' && (
+      <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl font-semibold text-[#1e2420]">
@@ -470,9 +513,11 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
           ))}
         </div>
       </section>
+      )}
 
-      {/* Right: Competitions */}
-      <aside className="lg:col-span-5 space-y-4">
+      {/* SECÇÃO 2: CALENDÁRIO OFICIAL FEP & ESPANHA — CONCURSOS & PROVAS (Largura Total) */}
+      {activeSection === 'competitions' && (
+      <section className="space-y-4">
         {/* Header & Sync Bar */}
         <div className="bg-white rounded-2xl border border-[#e5dfd3] p-5 shadow-xs space-y-4">
           <div className="flex items-start justify-between gap-3">
@@ -526,7 +571,6 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
                 { id: 'Obstáculos', label: '🏇 Obstáculos' },
                 { id: 'Dressage', label: '🩰 Dressage' },
                 { id: 'Cross / CCE', label: '🌲 Cross / CCE' },
-                { id: 'Raide / Endurance', label: '⏱️ Raide' },
               ].map((disc) => (
                 <button
                   key={disc.id}
@@ -578,7 +622,7 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
                   { id: 'CSN-B', label: '🏷️ CSN-B (Intermédio)' },
                   { id: 'CSN-A', label: '⭐ CSN-A (Elite / GP)' },
                   { id: 'CSI', label: '🌐 CSI (Internacional)' },
-                  { id: 'Outros', label: 'Dressage / Cross / Raide' },
+                  { id: 'Outros', label: 'Dressage / Cross' },
                 ].map((lvl) => (
                   <button
                     key={lvl.id}
@@ -620,8 +664,8 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
           </div>
         </div>
 
-        {/* Competitions List */}
-        <div className="space-y-3">
+        {/* Competitions List (Full-width responsive grid) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {filteredCompetitions.length === 0 ? (
             <div className="bg-white rounded-xl border border-[#e5dfd3] p-8 text-center text-xs text-[#5c645e]">
               Nenhum concurso encontrado para os filtros selecionados.
@@ -742,11 +786,11 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
                   </div>
                 )}
 
-                {/* Lista de Tratadores Candidatos a Este Concurso (Visível para Cavaleiros) */}
-                {comp.groomCandidates && comp.groomCandidates.length > 0 && (
+                {/* Lista de Tratadores & Profissionais Candidatados a Este Concurso */}
+                {comp.groomCandidates && comp.groomCandidates.length > 0 ? (
                   <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
                     <div className="text-[11px] font-bold text-emerald-900 flex items-center justify-between">
-                      <span>🧰 Tratadores disponíveis neste concurso ({comp.groomCandidates.length})</span>
+                      <span>🧰 Tratadores &amp; profissionais candidatados ({comp.groomCandidates.length})</span>
                     </div>
                     <div className="space-y-1.5">
                       {comp.groomCandidates.map((cand) => {
@@ -803,7 +847,25 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
                       })}
                     </div>
                   </div>
-                )}
+                ) : isRiderUser ? (
+                  <div className="p-2.5 rounded-xl bg-[#f9f7f2] border border-dashed border-[#d8d0c0] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5c645e]">
+                    <span>👥 Ainda sem tratadores candidatados para este concurso.</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTitle(`Preciso de Tratador para ${comp.name}`);
+                        setDateNeeded(comp.dates);
+                        setRegion(comp.region);
+                        setDescription(`Procura de tratador/groom para o concurso ${comp.name} em ${comp.location} (${comp.dates}).`);
+                        setShowForm(true);
+                        setActiveSection('requests');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white font-semibold text-[10px] cursor-pointer"
+                    >
+                      + Publicar Pedido
+                    </button>
+                  </div>
+                ) : null}
 
                 {/* Formulário Inline de Candidatura de Tratador ao Concurso */}
                 {applyingCompId === comp.id && (
@@ -883,7 +945,7 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
                   </span>
 
                   <div className="flex flex-wrap items-center gap-2.5">
-                    {userSession && userSession.role !== 'visitante' && (
+                    {userSession && (userSession.role === 'tratador' || userSession.role === 'admin') && (
                       <button
                         type="button"
                         onClick={() => {
@@ -921,7 +983,8 @@ export const RequestsAndCompetitionsView: React.FC<RequestsAndCompetitionsViewPr
             ))
           )}
         </div>
-      </aside>
+      </section>
+      )}
 
       {/* Modal: Candidatar-se ao Pedido Aberto */}
       {applyingRequest && (
