@@ -685,33 +685,42 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
     );
   };
 
-  // Week calculation (Monday through Sunday)
+  // Week calculation (Monday through Sunday) — always synced with real calendar date
+  const formatLocalIsoDate = (date: Date) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
   const getWeekDates = (offset: number) => {
-    // Reference date: Wednesday 18 Nov 2026
-    const baseDate = new Date(2026, 10, 18); // Nov is 10 (0-indexed)
+    const now = new Date();
+    const todayIso = formatLocalIsoDate(now);
+
+    // Start from today's local date at noon (avoids DST edge cases)
+    const baseDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
     baseDate.setDate(baseDate.getDate() + offset * 7);
 
-    // Find Monday of this week (baseDate.getDay() is 3 for Wed; Monday is day 1)
+    // Find Monday of this week (Sunday is 0 -> go back 6 days; Mon..Sat -> 1 - day)
     const day = baseDate.getDay();
-    const diffToMonday = baseDate.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(baseDate.setDate(diffToMonday));
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + diffToMonday, 12, 0, 0);
 
     const weekDays = [];
     const dayNames = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
     const shortNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
     for (let i = 0; i < 7; i++) {
-      const d = new Date(monday);
-      d.setDate(monday.getDate() + i);
-      const iso = d.toISOString().split('T')[0];
-      const isToday = iso === '2026-11-18';
+      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i, 12, 0, 0);
+      const iso = formatLocalIsoDate(d);
       weekDays.push({
         fullName: dayNames[i],
         shortName: shortNames[i],
         dateStr: iso,
         dayNumber: d.getDate(),
         monthNumber: d.getMonth() + 1,
-        isToday,
+        year: d.getFullYear(),
+        isToday: iso === todayIso,
       });
     }
 
@@ -719,8 +728,8 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
   };
 
   const currentWeekDays = getWeekDates(weekOffset);
-  const weekStartStr = `${currentWeekDays[0].dayNumber}/${currentWeekDays[0].monthNumber}`;
-  const weekEndStr = `${currentWeekDays[6].dayNumber}/${currentWeekDays[6].monthNumber}/2026`;
+  const weekStartStr = `${String(currentWeekDays[0].dayNumber).padStart(2, '0')}/${String(currentWeekDays[0].monthNumber).padStart(2, '0')}`;
+  const weekEndStr = `${String(currentWeekDays[6].dayNumber).padStart(2, '0')}/${String(currentWeekDays[6].monthNumber).padStart(2, '0')}/${currentWeekDays[6].year}`;
 
   // Filtered daily logs for timeline
   const filteredDailyLogs = dailyLogs.filter((entry) => {
