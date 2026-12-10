@@ -966,6 +966,16 @@ export function App() {
     }
   }, []);
 
+  // Coach Equestre access scope: only Divulgar Trabalho (pro-area), Procurar Pessoas (discover/bookings/requests), Work & Social
+  useEffect(() => {
+    if (
+      userSession.category === 'Coach Equestre' &&
+      (activeTab === 'team' || activeTab === 'transport' || activeTab === 'groom-jobs')
+    ) {
+      setActiveTab('pro-area');
+    }
+  }, [userSession.category, activeTab]);
+
   // Discover filters
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'Todas' | ServiceCategory>('Todas');
@@ -3611,6 +3621,7 @@ export function App() {
           onSelectTab={setActiveTab}
           bookingsCount={bookings.length}
           userRole={userSession.role}
+          userCategory={userSession.category}
           hasVip={Boolean(userSession.isVip || userSession.teamCodeJoined)}
           onEmergencyClick={() => {
             setActiveTab('discover');

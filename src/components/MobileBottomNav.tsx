@@ -9,13 +9,14 @@ import {
   Compass,
 } from 'lucide-react';
 import type { ActiveTab } from './Navbar';
-import type { UserRole } from '../types/equiflow';
+import type { ServiceCategory, UserRole } from '../types/equiflow';
 
 interface MobileBottomNavProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   bookingsCount: number;
   userRole?: UserRole;
+  userCategory?: ServiceCategory;
   hasVip?: boolean;
   onEmergencyClick?: () => void;
 }
@@ -25,30 +26,41 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onSelectTab,
   bookingsCount,
   userRole = 'cavaleiro',
+  userCategory,
   hasVip = false,
   onEmergencyClick: _onEmergencyClick,
 }) => {
+  const isCoach = userCategory === 'Coach Equestre';
   const groomsTarget: ActiveTab =
     userRole === 'admin'
       ? 'admin'
+      : isCoach
+      ? 'discover'
       : userRole === 'tratador'
       ? 'groom-jobs'
       : 'discover';
 
-  const currentSector =
-    activeTab === 'team'
-      ? 'team'
+  const currentSector = isCoach
+    ? activeTab === 'work'
+      ? 'work'
       : activeTab === 'social'
       ? 'social'
-      : activeTab === 'work'
-      ? 'work'
-      : activeTab === 'transport'
-      ? 'transport'
       : activeTab === 'pro-area'
       ? 'pro-area'
-      : activeTab === 'requests' && userRole !== 'tratador'
-      ? 'requests'
-      : 'grooms';
+      : 'discover'
+    : activeTab === 'team'
+    ? 'team'
+    : activeTab === 'social'
+    ? 'social'
+    : activeTab === 'work'
+    ? 'work'
+    : activeTab === 'transport'
+    ? 'transport'
+    : activeTab === 'pro-area'
+    ? 'pro-area'
+    : activeTab === 'requests' && userRole !== 'tratador'
+    ? 'requests'
+    : 'grooms';
 
   const navItems: Array<{
     key: string;
@@ -60,7 +72,47 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     dotColor: string;
     badge?: number;
     vipTag?: boolean;
-  }> = [
+  }> = isCoach
+    ? [
+        {
+          key: 'pro-area',
+          targetTab: 'pro-area',
+          label: 'Divulgar',
+          icon: <Wrench className="w-4 h-4" />,
+          activeBg: 'bg-[#1c3a2d]/12',
+          activeText: 'text-[#1c3a2d]',
+          dotColor: 'bg-[#1c3a2d]',
+        },
+        {
+          key: 'discover',
+          targetTab: 'discover',
+          label: 'Procurar',
+          icon: <Compass className="w-4 h-4" />,
+          activeBg: 'bg-[#1c3a2d]/12',
+          activeText: 'text-[#1c3a2d]',
+          dotColor: 'bg-[#1c3a2d]',
+          badge: bookingsCount > 0 ? bookingsCount : undefined,
+        },
+        {
+          key: 'work',
+          targetTab: 'work',
+          label: 'Work',
+          icon: <Briefcase className="w-4 h-4" />,
+          activeBg: 'bg-[#1e3a47]/12',
+          activeText: 'text-[#1e3a47]',
+          dotColor: 'bg-[#1e3a47]',
+        },
+        {
+          key: 'social',
+          targetTab: 'social',
+          label: 'Social',
+          icon: <Sparkles className="w-4 h-4" />,
+          activeBg: 'bg-[#4c329a]/12',
+          activeText: 'text-[#4c329a]',
+          dotColor: 'bg-[#4c329a]',
+        },
+      ]
+    : [
     {
       key: 'grooms',
       targetTab: groomsTarget,
@@ -151,7 +203,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#ffffff]/95 backdrop-blur-md border-t border-[#e5dfd3] shadow-[0_-4px_20px_rgba(0,0,0,0.06)]"
         style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom, 8px))' }}
       >
-        <div className="grid grid-cols-6 items-center px-0.5 pt-1.5 pb-1">
+        <div className={`grid ${isCoach ? 'grid-cols-4' : 'grid-cols-6'} items-center px-0.5 pt-1.5 pb-1`}>
           {navItems.map((item) => {
             const isActive = currentSector === item.key;
 

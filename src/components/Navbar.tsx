@@ -137,6 +137,8 @@ export const Navbar: React.FC<NavbarProps> = ({
       : 'grooms';
 
   // 1. EQUFLOW GROOMS NAV ITEMS
+  const isCoach = userSession.category === 'Coach Equestre';
+
   const getGroomsNavItems = (): { id: ActiveTab; label: string; icon: React.ReactNode; badge?: number }[] => {
     if (userSession.role === 'admin') {
       return [
@@ -148,6 +150,20 @@ export const Navbar: React.FC<NavbarProps> = ({
           icon: <MessageSquare className="w-4 h-4" />,
           badge: bookingsCount > 0 ? bookingsCount : undefined,
         },
+      ];
+    }
+
+    if (isCoach) {
+      return [
+        { id: 'pro-area', label: 'Divulgar Trabalho', icon: <Users className="w-4 h-4" /> },
+        { id: 'discover', label: 'Procurar Pessoas', icon: <Search className="w-4 h-4" /> },
+        {
+          id: 'bookings',
+          label: t.navBookings,
+          icon: <MessageSquare className="w-4 h-4" />,
+          badge: bookingsCount > 0 ? bookingsCount : undefined,
+        },
+        { id: 'requests', label: t.navRequests, icon: <CalendarDays className="w-4 h-4" /> },
       ];
     }
 
@@ -279,7 +295,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* MAIN 4-PILLAR SWITCHER (SEPARATED & ORGANIZED) */}
           <div className="hidden md:flex items-center p-0.5 bg-[#ede8dc] rounded-xl border border-[#ded8cb] shrink-0 shadow-2xs">
-            {/* Pilar 1: EquiFlow Grooms */}
+            {/* Pilar 1: EquiFlow Grooms / Coach Hub */}
             <button
               type="button"
               onClick={() => {
@@ -287,6 +303,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onSelectTab(
                     userSession.role === 'admin'
                       ? 'admin'
+                      : isCoach
+                      ? 'pro-area'
                       : userSession.role === 'tratador'
                       ? 'groom-jobs'
                       : 'discover'
@@ -298,29 +316,37 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ? 'bg-[#1c3a2d] text-white shadow-xs'
                   : 'text-[#5c645e] hover:text-[#1e2420]'
               }`}
-              title="EquiFlow Grooms: Mercado de contratação de profissionais"
+              title={
+                isCoach
+                  ? 'Divulgar o teu trabalho de Coach e procurar pessoas'
+                  : 'EquiFlow Grooms: Mercado de contratação de profissionais'
+              }
             >
-              <span>🐴</span>
-              <span className="hidden 2xl:inline">EquiFlow Grooms</span>
-              <span className="2xl:hidden">Grooms</span>
+              <span>{isCoach ? '🏆' : '🐴'}</span>
+              <span className="hidden 2xl:inline">
+                {isCoach ? 'Coach & Explorar' : 'EquiFlow Grooms'}
+              </span>
+              <span className="2xl:hidden">{isCoach ? 'Coach' : 'Grooms'}</span>
             </button>
 
-            {/* Pilar 2: EquiFlow Team */}
-            <button
-              type="button"
-              onClick={() => onSelectTab('team')}
-              className={`flex items-center gap-1 px-2 2xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                currentSector === 'team'
-                  ? 'bg-[#9a5b32] text-white shadow-xs'
-                  : 'text-[#5c645e] hover:text-[#1e2420]'
-              }`}
-              title="EquiFlow Team: Gestão de cavalos, equipa, diário e concursos"
-            >
-              <span>🏆</span>
-              <span className="hidden 2xl:inline">EquiFlow Team</span>
-              <span className="2xl:hidden">Team</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            </button>
+            {/* Pilar 2: EquiFlow Team (hidden for Coach Equestre) */}
+            {!isCoach && (
+              <button
+                type="button"
+                onClick={() => onSelectTab('team')}
+                className={`flex items-center gap-1 px-2 2xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  currentSector === 'team'
+                    ? 'bg-[#9a5b32] text-white shadow-xs'
+                    : 'text-[#5c645e] hover:text-[#1e2420]'
+                }`}
+                title="EquiFlow Team: Gestão de cavalos, equipa, diário e concursos"
+              >
+                <span>🏆</span>
+                <span className="hidden 2xl:inline">EquiFlow Team</span>
+                <span className="2xl:hidden">Team</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              </button>
+            )}
 
             {/* Pilar 3: EquiFlow Social */}
             <button
@@ -354,30 +380,32 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="2xl:hidden">Work</span>
             </button>
 
-            {/* Pilar 5: EquiFlow Transport */}
-            <button
-              type="button"
-              onClick={() => onSelectTab('transport')}
-              className={`flex items-center gap-1 px-2 2xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                currentSector === 'transport'
-                  ? 'bg-[#154332] text-white shadow-xs'
-                  : 'text-[#5c645e] hover:text-[#1e2420]'
-              }`}
-              title="EquiFlow Transport: Partilha de vagas em camiões e logística de cavalos"
-            >
-              <span>🚛</span>
-              <span className="hidden 2xl:inline">EquiFlow Transport</span>
-              <span className="2xl:hidden">Transport</span>
-              <span className="px-1 py-0.2 bg-[#d4af37] text-[#1c3a2d] text-[9px] rounded font-extrabold uppercase">
-                Novo
-              </span>
-            </button>
+            {/* Pilar 5: EquiFlow Transport (hidden for Coach Equestre) */}
+            {!isCoach && (
+              <button
+                type="button"
+                onClick={() => onSelectTab('transport')}
+                className={`flex items-center gap-1 px-2 2xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  currentSector === 'transport'
+                    ? 'bg-[#154332] text-white shadow-xs'
+                    : 'text-[#5c645e] hover:text-[#1e2420]'
+                }`}
+                title="EquiFlow Transport: Partilha de vagas em camiões e logística de cavalos"
+              >
+                <span>🚛</span>
+                <span className="hidden 2xl:inline">EquiFlow Transport</span>
+                <span className="2xl:hidden">Transport</span>
+                <span className="px-1 py-0.2 bg-[#d4af37] text-[#1c3a2d] text-[9px] rounded font-extrabold uppercase">
+                  Novo
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Right Tools: Session / Profile + Language + Urgência 24h */}
           <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2 shrink-0">
-            {/* Live Team Notifications Bell */}
-            {(userSession.role === 'cavaleiro' || userSession.role === 'tratador' || userSession.role === 'admin') && (
+            {/* Live Team Notifications Bell (hidden for Coach Equestre) */}
+            {!isCoach && (userSession.role === 'cavaleiro' || userSession.role === 'tratador' || userSession.role === 'admin') && (
               <button
                 type="button"
                 onClick={() => {
