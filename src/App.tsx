@@ -966,10 +966,11 @@ export function App() {
     }
   }, []);
 
-  // Coach Equestre access scope: only Divulgar Trabalho (pro-area), Procurar Pessoas (discover/bookings/requests), Work & Social
+  // Coach Equestre & Veterinário/Fisioterapeuta access scope: Divulgar/Clínica (pro-area), Procurar Pessoas (discover/bookings/requests), Work & Social
   useEffect(() => {
     if (
-      userSession.category === 'Coach Equestre' &&
+      (userSession.category === 'Coach Equestre' ||
+        userSession.category === 'Veterinário / Fisioterapeuta') &&
       (activeTab === 'team' || activeTab === 'transport' || activeTab === 'groom-jobs')
     ) {
       setActiveTab('pro-area');

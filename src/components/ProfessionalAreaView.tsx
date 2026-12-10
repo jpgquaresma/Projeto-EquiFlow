@@ -22,6 +22,7 @@ import type {
   Region,
   ServiceCategory,
 } from '../types/equiflow';
+import { VetClinicalPanel } from './VetClinicalPanel';
 
 interface ProfessionalAreaViewProps {
   professional: Professional;
@@ -202,6 +203,11 @@ export const ProfessionalAreaView: React.FC<ProfessionalAreaViewProps> = ({
           {professional.availableNow ? 'Disponível agora (Ativo)' : 'Indisponível (Pausado)'}
         </button>
       </div>
+
+      {/* Gestão Clínica Exclusiva para Veterinário / Fisioterapeuta (Tratamentos dos Cavalos + Lista de Clientes) */}
+      {professional.category === 'Veterinário / Fisioterapeuta' && (
+        <VetClinicalPanel vetId={professional.id} vetName={professional.name} />
+      )}
 
       {/* Destaque VIP Card — only shown when NOT yet VIP so active VIP users don't see subscription pricing */}
       {!professional.isVip && (

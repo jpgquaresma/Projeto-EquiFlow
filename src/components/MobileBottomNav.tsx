@@ -31,16 +31,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onEmergencyClick: _onEmergencyClick,
 }) => {
   const isCoach = userCategory === 'Coach Equestre';
+  const isVet = userCategory === 'Veterinário / Fisioterapeuta';
+  const isSpecialistOnly = isCoach || isVet;
   const groomsTarget: ActiveTab =
     userRole === 'admin'
       ? 'admin'
-      : isCoach
+      : isSpecialistOnly
       ? 'discover'
       : userRole === 'tratador'
       ? 'groom-jobs'
       : 'discover';
 
-  const currentSector = isCoach
+  const currentSector = isSpecialistOnly
     ? activeTab === 'work'
       ? 'work'
       : activeTab === 'social'
@@ -72,12 +74,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     dotColor: string;
     badge?: number;
     vipTag?: boolean;
-  }> = isCoach
+  }> = isSpecialistOnly
     ? [
         {
           key: 'pro-area',
           targetTab: 'pro-area',
-          label: 'Divulgar',
+          label: isVet ? 'Clínica' : 'Divulgar',
           icon: <Wrench className="w-4 h-4" />,
           activeBg: 'bg-[#1c3a2d]/12',
           activeText: 'text-[#1c3a2d]',
@@ -203,7 +205,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#ffffff]/95 backdrop-blur-md border-t border-[#e5dfd3] shadow-[0_-4px_20px_rgba(0,0,0,0.06)]"
         style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom, 8px))' }}
       >
-        <div className={`grid ${isCoach ? 'grid-cols-4' : 'grid-cols-6'} items-center px-0.5 pt-1.5 pb-1`}>
+        <div className={`grid ${isSpecialistOnly ? 'grid-cols-4' : 'grid-cols-6'} items-center px-0.5 pt-1.5 pb-1`}>
           {navItems.map((item) => {
             const isActive = currentSector === item.key;
 

@@ -138,6 +138,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   // 1. EQUFLOW GROOMS NAV ITEMS
   const isCoach = userSession.category === 'Coach Equestre';
+  const isVet = userSession.category === 'Veterinário / Fisioterapeuta';
+  const isSpecialistOnly = isCoach || isVet;
 
   const getGroomsNavItems = (): { id: ActiveTab; label: string; icon: React.ReactNode; badge?: number }[] => {
     if (userSession.role === 'admin') {
@@ -153,9 +155,9 @@ export const Navbar: React.FC<NavbarProps> = ({
       ];
     }
 
-    if (isCoach) {
+    if (isSpecialistOnly) {
       return [
-        { id: 'pro-area', label: 'Divulgar Trabalho', icon: <Users className="w-4 h-4" /> },
+        { id: 'pro-area', label: isVet ? 'Clínica & Clientes' : 'Divulgar Trabalho', icon: <Users className="w-4 h-4" /> },
         { id: 'discover', label: 'Procurar Pessoas', icon: <Search className="w-4 h-4" /> },
         {
           id: 'bookings',
@@ -295,7 +297,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* MAIN 4-PILLAR SWITCHER (SEPARATED & ORGANIZED) */}
           <div className="hidden md:flex items-center p-0.5 bg-[#ede8dc] rounded-xl border border-[#ded8cb] shrink-0 shadow-2xs">
-            {/* Pilar 1: EquiFlow Grooms / Coach Hub */}
+            {/* Pilar 1: EquiFlow Grooms / Coach & Vet Hub */}
             <button
               type="button"
               onClick={() => {
@@ -303,7 +305,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onSelectTab(
                     userSession.role === 'admin'
                       ? 'admin'
-                      : isCoach
+                      : isSpecialistOnly
                       ? 'pro-area'
                       : userSession.role === 'tratador'
                       ? 'groom-jobs'
@@ -317,20 +319,22 @@ export const Navbar: React.FC<NavbarProps> = ({
                   : 'text-[#5c645e] hover:text-[#1e2420]'
               }`}
               title={
-                isCoach
+                isVet
+                  ? 'Clínica, tratamentos, clientes e pesquisa de pessoas'
+                  : isCoach
                   ? 'Divulgar o teu trabalho de Coach e procurar pessoas'
                   : 'EquiFlow Grooms: Mercado de contratação de profissionais'
               }
             >
-              <span>{isCoach ? '🏆' : '🐴'}</span>
+              <span>{isVet ? '🩺' : isCoach ? '🏆' : '🐴'}</span>
               <span className="hidden 2xl:inline">
-                {isCoach ? 'Coach & Explorar' : 'EquiFlow Grooms'}
+                {isVet ? 'Clínica & Explorar' : isCoach ? 'Coach & Explorar' : 'EquiFlow Grooms'}
               </span>
-              <span className="2xl:hidden">{isCoach ? 'Coach' : 'Grooms'}</span>
+              <span className="2xl:hidden">{isVet ? 'Clínica' : isCoach ? 'Coach' : 'Grooms'}</span>
             </button>
 
-            {/* Pilar 2: EquiFlow Team (hidden for Coach Equestre) */}
-            {!isCoach && (
+            {/* Pilar 2: EquiFlow Team (hidden for Coach & Vet/Fisio) */}
+            {!isSpecialistOnly && (
               <button
                 type="button"
                 onClick={() => onSelectTab('team')}
@@ -380,8 +384,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="2xl:hidden">Work</span>
             </button>
 
-            {/* Pilar 5: EquiFlow Transport (hidden for Coach Equestre) */}
-            {!isCoach && (
+            {/* Pilar 5: EquiFlow Transport (hidden for Coach & Vet/Fisio) */}
+            {!isSpecialistOnly && (
               <button
                 type="button"
                 onClick={() => onSelectTab('transport')}
@@ -404,8 +408,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Right Tools: Session / Profile + Language + Urgência 24h */}
           <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2 shrink-0">
-            {/* Live Team Notifications Bell (hidden for Coach Equestre) */}
-            {!isCoach && (userSession.role === 'cavaleiro' || userSession.role === 'tratador' || userSession.role === 'admin') && (
+            {/* Live Team Notifications Bell (hidden for Coach & Vet/Fisio) */}
+            {!isSpecialistOnly && (userSession.role === 'cavaleiro' || userSession.role === 'tratador' || userSession.role === 'admin') && (
               <button
                 type="button"
                 onClick={() => {

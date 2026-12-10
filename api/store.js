@@ -7,6 +7,8 @@ const ALLOWED_BUCKETS = new Set([
   'socialPosts',
   'socialReels',
   'communityReviews',
+  'vetClients',
+  'vetTreatments',
 ]);
 
 const BUCKET_PREFIX = 'equiflow:store:';

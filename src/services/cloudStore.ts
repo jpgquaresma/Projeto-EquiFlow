@@ -6,7 +6,9 @@ export type StoreBucketName =
   | 'bookings'
   | 'socialPosts'
   | 'socialReels'
-  | 'communityReviews';
+  | 'communityReviews'
+  | 'vetClients'
+  | 'vetTreatments';
 
 import { resolveApiUrl } from './apiConfig';
 
