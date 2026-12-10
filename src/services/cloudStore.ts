@@ -12,7 +12,7 @@ export type StoreBucketName =
   | 'farrierClients'
   | 'farrierShoeings';
 
-import { resolveApiUrl } from './apiConfig';
+import { resolveApiUrl } from './apiConfig.ts';
 
 const STORE_API = resolveApiUrl('/api/store');
 
@@ -39,13 +39,18 @@ export async function fetchAllStoreBucketsFromCloud(): Promise<{
 
 export async function saveStoreBucketToCloud(
   bucket: StoreBucketName,
-  items: unknown[]
+  items: unknown[],
+  ownerScope?: { ownerField: 'vetId' | 'farrierId'; ownerId: string }
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch(STORE_API, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bucket, items }),
+      body: JSON.stringify(
+        ownerScope
+          ? { bucket, items, ownerField: ownerScope.ownerField, ownerId: ownerScope.ownerId }
+          : { bucket, items }
+      ),
     });
     const payload = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
     return { ok: Boolean(res.ok && payload?.ok), error: payload?.error };

@@ -427,12 +427,12 @@ export function App() {
             const cloudIsVip = Boolean(matchedCloudUser.isVip);
             const sessionIsVip = Boolean(activeSession.isVip || activeSession.vipSubscription?.active);
             const syncedName = matchedCloudUser.name || activeSession.name;
-            const syncedAvatar = matchedCloudUser.avatar || activeSession.avatar;
+            const syncedAvatar = matchedCloudUser.avatar ?? activeSession.avatar;
             const syncedBio = matchedCloudUser.bio ?? activeSession.bio;
-            const syncedCompetencies =
-              Array.isArray(matchedCloudUser.competencies) && matchedCloudUser.competencies.length > 0
-                ? matchedCloudUser.competencies
-                : activeSession.competencies;
+            const syncedCompetencies = Array.isArray(matchedCloudUser.competencies)
+              ? matchedCloudUser.competencies
+              : activeSession.competencies;
+            const syncedPhone = matchedCloudUser.phone ?? activeSession.phone;
             const syncedCity = matchedCloudUser.city || activeSession.city;
             const syncedRegion = matchedCloudUser.region || activeSession.region;
             const syncedPublished =
@@ -447,6 +447,7 @@ export function App() {
               syncedName !== activeSession.name ||
               syncedAvatar !== activeSession.avatar ||
               syncedBio !== activeSession.bio ||
+              syncedPhone !== activeSession.phone ||
               syncedCity !== activeSession.city ||
               syncedRegion !== activeSession.region ||
               syncedPublished !== activeSession.profilePublished ||
@@ -463,6 +464,7 @@ export function App() {
                 avatar: syncedAvatar,
                 bio: syncedBio,
                 competencies: syncedCompetencies,
+                phone: syncedPhone,
                 city: syncedCity,
                 region: syncedRegion,
                 profilePublished: syncedPublished,
@@ -1073,8 +1075,19 @@ export function App() {
       for (const [bucket, items] of buckets) {
         const serialized = JSON.stringify(items);
         if (lastCloudSnapshotsRef.current[bucket] !== serialized) {
-          lastCloudSnapshotsRef.current[bucket] = serialized;
-          void saveStoreBucketToCloud(bucket, items);
+          void saveStoreBucketToCloud(bucket, items).then((res) => {
+            if (res.ok) {
+              lastCloudSnapshotsRef.current[bucket] = serialized;
+            } else {
+              window.setTimeout(() => {
+                void saveStoreBucketToCloud(bucket, items).then((retryRes) => {
+                  if (retryRes.ok) {
+                    lastCloudSnapshotsRef.current[bucket] = serialized;
+                  }
+                });
+              }, 2000);
+            }
+          });
         }
       }
     }, 350);
@@ -1167,6 +1180,8 @@ export function App() {
   }, [activeTab, userSession.role]);
 
   // Load isolated team workspace whenever logged-in user or joined code changes
+  const lastSavedTeamSnapshotRef = useRef<string>('');
+
   useEffect(() => {
     let cancelled = false;
     teamSyncedReadyRef.current = false;
@@ -1189,14 +1204,23 @@ export function App() {
         const res = await joinTeamByCode(codeToJoin);
         if (cancelled) return;
         if (res.ok && res.team && res.workspace) {
+          const nextWorkspace = {
+            horses: res.workspace.horses || [],
+            dailyLogs: res.workspace.dailyLogs || [],
+            teamMembers: res.workspace.teamMembers || [],
+            competitionEvents: res.workspace.competitionEvents || [],
+            teamNotifications: res.workspace.teamNotifications || [],
+            stockItems: res.workspace.stockItems || [],
+          };
+          lastSavedTeamSnapshotRef.current = JSON.stringify(nextWorkspace);
           setActiveTeamCode(res.team.code);
           setActiveTeamOwnerName(res.team.ownerName);
-          setHorses(res.workspace.horses || []);
-          setDailyLogs(res.workspace.dailyLogs || []);
-          setTeamMembers(res.workspace.teamMembers || []);
-          setCompetitionEvents(res.workspace.competitionEvents || []);
-          setTeamNotifications(res.workspace.teamNotifications || []);
-          setTeamStockItems(res.workspace.stockItems || []);
+          setHorses(nextWorkspace.horses);
+          setDailyLogs(nextWorkspace.dailyLogs);
+          setTeamMembers(nextWorkspace.teamMembers);
+          setCompetitionEvents(nextWorkspace.competitionEvents);
+          setTeamNotifications(nextWorkspace.teamNotifications);
+          setTeamStockItems(nextWorkspace.stockItems);
           teamSyncedReadyRef.current = true;
           if (!userSession.teamCodeJoined && urlCode) {
             const updatedSession: UserSession = { ...userSession, teamCodeJoined: res.team.code };
@@ -1225,14 +1249,23 @@ export function App() {
         );
         if (cancelled) return;
         if (res.ok && res.team && res.workspace) {
+          const nextWorkspace = {
+            horses: res.workspace.horses || [],
+            dailyLogs: res.workspace.dailyLogs || [],
+            teamMembers: res.workspace.teamMembers || [],
+            competitionEvents: res.workspace.competitionEvents || [],
+            teamNotifications: res.workspace.teamNotifications || [],
+            stockItems: res.workspace.stockItems || [],
+          };
+          lastSavedTeamSnapshotRef.current = JSON.stringify(nextWorkspace);
           setActiveTeamCode(res.team.code);
           setActiveTeamOwnerName(res.team.ownerName || userSession.name);
-          setHorses(res.workspace.horses || []);
-          setDailyLogs(res.workspace.dailyLogs || []);
-          setTeamMembers(res.workspace.teamMembers || []);
-          setCompetitionEvents(res.workspace.competitionEvents || []);
-          setTeamNotifications(res.workspace.teamNotifications || []);
-          setTeamStockItems(res.workspace.stockItems || []);
+          setHorses(nextWorkspace.horses);
+          setDailyLogs(nextWorkspace.dailyLogs);
+          setTeamMembers(nextWorkspace.teamMembers);
+          setCompetitionEvents(nextWorkspace.competitionEvents);
+          setTeamNotifications(nextWorkspace.teamNotifications);
+          setTeamStockItems(nextWorkspace.stockItems);
           teamSyncedReadyRef.current = true;
         } else {
           setActiveTeamCode(fallbackCode);
@@ -1271,9 +1304,19 @@ export function App() {
     userSession.teamCodeJoined,
   ]);
 
-  // Persist isolated team workspace changes to Upstash Redis (debounced 400ms)
+  // Persist isolated team workspace changes to Upstash Redis (debounced 400ms, only when actually changed)
   useEffect(() => {
     if (!teamSyncedReadyRef.current || !activeTeamCode || userSession.role === 'visitante') return;
+    const payload = {
+      horses,
+      dailyLogs,
+      teamMembers,
+      competitionEvents,
+      teamNotifications,
+      stockItems: teamStockItems,
+    };
+    const serialized = JSON.stringify(payload);
+    if (lastSavedTeamSnapshotRef.current === serialized) return;
     const timer = window.setTimeout(() => {
       void saveTeamWorkspaceToCloud(
         {
@@ -1281,15 +1324,12 @@ export function App() {
           ownerId: userSession.teamCodeJoined ? undefined : userSession.id,
           ownerEmail: userSession.teamCodeJoined ? undefined : userSession.email,
         },
-        {
-          horses,
-          dailyLogs,
-          teamMembers,
-          competitionEvents,
-          teamNotifications,
-          stockItems: teamStockItems,
+        payload
+      ).then((res) => {
+        if (res.ok) {
+          lastSavedTeamSnapshotRef.current = serialized;
         }
-      );
+      });
     }, 400);
     return () => window.clearTimeout(timer);
   }, [
@@ -1314,14 +1354,24 @@ export function App() {
       const res = await joinTeamByCode(activeTeamCode);
       if (Date.now() - lastLocalTeamMutationAtRef.current < 4000) return;
       if (res.ok && res.workspace) {
-        setHorses(res.workspace.horses || []);
-        setDailyLogs(res.workspace.dailyLogs || []);
-        setTeamMembers(res.workspace.teamMembers || []);
-        setCompetitionEvents(res.workspace.competitionEvents || []);
-        const nextNotifs = res.workspace.teamNotifications || [];
-        setTeamNotifications(nextNotifs);
-        setTeamStockItems(res.workspace.stockItems || []);
-        notifyUserIfNewTeamUpdates(nextNotifs);
+        const nextWorkspace = {
+          horses: res.workspace.horses || [],
+          dailyLogs: res.workspace.dailyLogs || [],
+          teamMembers: res.workspace.teamMembers || [],
+          competitionEvents: res.workspace.competitionEvents || [],
+          teamNotifications: res.workspace.teamNotifications || [],
+          stockItems: res.workspace.stockItems || [],
+        };
+        const serialized = JSON.stringify(nextWorkspace);
+        if (serialized === lastSavedTeamSnapshotRef.current) return;
+        lastSavedTeamSnapshotRef.current = serialized;
+        setHorses(nextWorkspace.horses);
+        setDailyLogs(nextWorkspace.dailyLogs);
+        setTeamMembers(nextWorkspace.teamMembers);
+        setCompetitionEvents(nextWorkspace.competitionEvents);
+        setTeamNotifications(nextWorkspace.teamNotifications);
+        setTeamStockItems(nextWorkspace.stockItems);
+        notifyUserIfNewTeamUpdates(nextWorkspace.teamNotifications);
       }
     }, 20000);
     return () => window.clearInterval(interval);
@@ -1344,14 +1394,24 @@ export function App() {
     if (!res.ok || !res.team || !res.workspace) {
       return { ok: false, error: res.error || 'Código inválido ou não encontrado.' };
     }
+    const nextWorkspace = {
+      horses: res.workspace.horses || [],
+      dailyLogs: res.workspace.dailyLogs || [],
+      teamMembers: res.workspace.teamMembers || [],
+      competitionEvents: res.workspace.competitionEvents || [],
+      teamNotifications: res.workspace.teamNotifications || [],
+      stockItems: res.workspace.stockItems || [],
+    };
     teamSyncedReadyRef.current = false;
+    lastSavedTeamSnapshotRef.current = JSON.stringify(nextWorkspace);
     setActiveTeamCode(res.team.code);
     setActiveTeamOwnerName(res.team.ownerName);
-    setHorses(res.workspace.horses || []);
-    setDailyLogs(res.workspace.dailyLogs || []);
-    setTeamMembers(res.workspace.teamMembers || []);
-    setCompetitionEvents(res.workspace.competitionEvents || []);
-    setTeamNotifications(res.workspace.teamNotifications || []);
+    setHorses(nextWorkspace.horses);
+    setDailyLogs(nextWorkspace.dailyLogs);
+    setTeamMembers(nextWorkspace.teamMembers);
+    setCompetitionEvents(nextWorkspace.competitionEvents);
+    setTeamNotifications(nextWorkspace.teamNotifications);
+    setTeamStockItems(nextWorkspace.stockItems);
     const nextSession: UserSession = {
       ...userSession,
       teamCodeJoined: res.team.code,
@@ -1368,14 +1428,18 @@ export function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const handleAddTeamNotification = (notif: TeamNotification) => {
-    setTeamNotifications((prev) => [notif, ...prev]);
-    showToast(`🔔 Notificação de Maneio enviada para o Tratador (${notif.targetMemberName || 'Inês Magalhães'})!`);
+    lastLocalTeamMutationAtRef.current = Date.now();
+    const nextNotifs = [notif, ...teamNotifications];
+    setTeamNotifications(nextNotifs);
+    void persistTeamWorkspaceImmediately({ teamNotifications: nextNotifs });
+    showToast(`🔔 Notificação de Maneio enviada para o Tratador (${notif.targetMemberName || 'Equipa'})!`);
   };
 
   const handleMarkNotificationRead = (notifId: string) => {
-    setTeamNotifications((prev) =>
-      prev.map((n) => (n.id === notifId ? { ...n, isRead: true } : n))
-    );
+    lastLocalTeamMutationAtRef.current = Date.now();
+    const nextNotifs = teamNotifications.map((n) => (n.id === notifId ? { ...n, isRead: true } : n));
+    setTeamNotifications(nextNotifs);
+    void persistTeamWorkspaceImmediately({ teamNotifications: nextNotifs });
   };
 
   const showToast = (msg: string) => {
@@ -1778,7 +1842,7 @@ export function App() {
           ? {
               ...u,
               name: updates.name,
-              avatar: updates.avatar || u.avatar,
+              avatar: updates.avatar,
               bio: updates.bio,
               competencies: updates.specialties ?? u.competencies,
               city: updates.city,
@@ -1840,7 +1904,7 @@ export function App() {
           ? {
               ...u,
               name: updates.name,
-              avatar: updates.avatar || u.avatar,
+              avatar: updates.avatar,
               bio: updates.bio,
               competencies: updates.competencies,
               phone: updates.phone || u.phone,
@@ -2040,12 +2104,17 @@ export function App() {
     const enrichedSession: UserSession = matchedReg
       ? {
           ...session,
-          avatar: matchedReg.avatar || session.avatar,
-          bio: matchedReg.bio || session.bio,
-          competencies: matchedReg.competencies || session.competencies,
-          phone: matchedReg.phone || session.phone,
+          avatar: matchedReg.avatar ?? session.avatar,
+          bio: matchedReg.bio ?? session.bio,
+          competencies: matchedReg.competencies ?? session.competencies,
+          phone: matchedReg.phone ?? session.phone,
           city: matchedReg.city || session.city,
           region: matchedReg.region || session.region,
+          profilePublished: matchedReg.profilePublished ?? session.profilePublished,
+          dailyRate: matchedReg.dailyRate ?? session.dailyRate,
+          rateUnit: matchedReg.rateUnit ?? session.rateUnit,
+          experienceYears: matchedReg.experienceYears ?? session.experienceYears,
+          headline: matchedReg.headline ?? session.headline,
         }
       : session;
     setUserSession(enrichedSession);
@@ -2234,8 +2303,15 @@ export function App() {
     setTeamNotifications((prev) => [notif, ...prev].slice(0, 40));
   };
 
-  // Immediate, guaranteed cloud persistence for horses in Upstash Redis
-  const persistHorsesImmediately = async (nextHorses: Horse[]) => {
+  // Immediate, guaranteed cloud persistence for ALL EquiFlow Team collections in Upstash Redis
+  const persistTeamWorkspaceImmediately = async (overrides: {
+    horses?: Horse[];
+    dailyLogs?: DailyLogEntry[];
+    teamMembers?: TeamMember[];
+    competitionEvents?: CompetitionHubEvent[];
+    teamNotifications?: TeamNotification[];
+    stockItems?: StockItem[];
+  }) => {
     lastLocalTeamMutationAtRef.current = Date.now();
     let codeToUse = activeTeamCode;
     const isJoinedMember = Boolean(userSession.teamCodeJoined);
@@ -2259,17 +2335,24 @@ export function App() {
       ownerEmail: isJoinedMember ? undefined : userSession.email,
     };
     const payload = {
-      horses: nextHorses,
-      dailyLogs,
-      teamMembers,
-      competitionEvents,
-      teamNotifications,
-      stockItems: teamStockItems,
+      horses: overrides.horses ?? horses,
+      dailyLogs: overrides.dailyLogs ?? dailyLogs,
+      teamMembers: overrides.teamMembers ?? teamMembers,
+      competitionEvents: overrides.competitionEvents ?? competitionEvents,
+      teamNotifications: overrides.teamNotifications ?? teamNotifications,
+      stockItems: overrides.stockItems ?? teamStockItems,
     };
+    const serialized = JSON.stringify(payload);
     const saved = await saveTeamWorkspaceToCloud(target, payload);
-    if (!saved.ok) {
+    if (saved.ok) {
+      lastSavedTeamSnapshotRef.current = serialized;
+    } else {
       window.setTimeout(() => {
-        void saveTeamWorkspaceToCloud(target, payload);
+        void saveTeamWorkspaceToCloud(target, payload).then((retry) => {
+          if (retry.ok) {
+            lastSavedTeamSnapshotRef.current = serialized;
+          }
+        });
       }, 1500);
     }
   };
@@ -2279,7 +2362,7 @@ export function App() {
     lastLocalTeamMutationAtRef.current = Date.now();
     const nextHorses = [newHorse, ...horses];
     setHorses(nextHorses);
-    void persistHorsesImmediately(nextHorses);
+    void persistTeamWorkspaceImmediately({ horses: nextHorses });
     emitTeamChangeNotification(
       `🐴 Novo cavalo adicionado: ${newHorse.name}`,
       `${userSession.name} adicionou ${newHorse.name} à ficha da equipa.`,
@@ -2292,7 +2375,7 @@ export function App() {
     lastLocalTeamMutationAtRef.current = Date.now();
     const nextHorses = horses.map((h) => (h.id === updatedHorse.id ? updatedHorse : h));
     setHorses(nextHorses);
-    void persistHorsesImmediately(nextHorses);
+    void persistTeamWorkspaceImmediately({ horses: nextHorses });
     emitTeamChangeNotification(
       `🐴 Ficha atualizada: ${updatedHorse.name}`,
       `${userSession.name} atualizou os dados de ${updatedHorse.name}.`,
@@ -2302,7 +2385,10 @@ export function App() {
   };
 
   const handleAddDailyLog = (newLog: DailyLogEntry) => {
-    setDailyLogs((prev) => [newLog, ...prev]);
+    lastLocalTeamMutationAtRef.current = Date.now();
+    const nextLogs = [newLog, ...dailyLogs];
+    setDailyLogs(nextLogs);
+    void persistTeamWorkspaceImmediately({ dailyLogs: nextLogs });
     emitTeamChangeNotification(
       `📅 Novo registo para ${newLog.horseName}`,
       `${newLog.notes || 'Atividade registada no planeador/diário.'}`,
@@ -2312,7 +2398,10 @@ export function App() {
   };
 
   const handleUpdateDailyLog = (updatedLog: DailyLogEntry) => {
-    setDailyLogs((prev) => prev.map((l) => (l.id === updatedLog.id ? updatedLog : l)));
+    lastLocalTeamMutationAtRef.current = Date.now();
+    const nextLogs = dailyLogs.map((l) => (l.id === updatedLog.id ? updatedLog : l));
+    setDailyLogs(nextLogs);
+    void persistTeamWorkspaceImmediately({ dailyLogs: nextLogs });
     emitTeamChangeNotification(
       `✅ Tarefa atualizada (${updatedLog.horseName})`,
       `${userSession.name} marcou "${updatedLog.notes}" como ${updatedLog.status}.`,
@@ -2322,7 +2411,10 @@ export function App() {
   };
 
   const handleDeleteDailyLog = (logId: string) => {
-    setDailyLogs((prev) => prev.filter((l) => l.id !== logId));
+    lastLocalTeamMutationAtRef.current = Date.now();
+    const nextLogs = dailyLogs.filter((l) => l.id !== logId);
+    setDailyLogs(nextLogs);
+    void persistTeamWorkspaceImmediately({ dailyLogs: nextLogs });
     emitTeamChangeNotification(
       `🗑️ Registo removido`,
       `${userSession.name} removeu uma tarefa do planeador.`
@@ -2331,12 +2423,18 @@ export function App() {
   };
 
   const handleAddTeamMember = (newMember: TeamMember) => {
-    setTeamMembers((prev) => [...prev, newMember]);
+    lastLocalTeamMutationAtRef.current = Date.now();
+    const nextMembers = [...teamMembers, newMember];
+    setTeamMembers(nextMembers);
+    void persistTeamWorkspaceImmediately({ teamMembers: nextMembers });
     showToast(`Membro "${newMember.name}" adicionado à equipa!`);
   };
 
   const handleCreateCompetitionEvent = (newEvent: CompetitionHubEvent) => {
-    setCompetitionEvents((prev) => [newEvent, ...prev]);
+    lastLocalTeamMutationAtRef.current = Date.now();
+    const nextEvents = [newEvent, ...competitionEvents];
+    setCompetitionEvents(nextEvents);
+    void persistTeamWorkspaceImmediately({ competitionEvents: nextEvents });
     emitTeamChangeNotification(
       `🏆 Novo concurso: ${newEvent.name}`,
       `${userSession.name} criou o concurso ${newEvent.name} no Hub.`
@@ -2345,13 +2443,22 @@ export function App() {
   };
 
   const handleUpdateChecklist = (eventId: string, updatedChecklist: ChecklistItem[]) => {
-    setCompetitionEvents((prev) =>
-      prev.map((evt) => (evt.id === eventId ? { ...evt, checklist: updatedChecklist } : evt))
+    lastLocalTeamMutationAtRef.current = Date.now();
+    const nextEvents = competitionEvents.map((evt) =>
+      evt.id === eventId ? { ...evt, checklist: updatedChecklist } : evt
     );
+    setCompetitionEvents(nextEvents);
+    void persistTeamWorkspaceImmediately({ competitionEvents: nextEvents });
     emitTeamChangeNotification(
       `📋 Checklist de concurso atualizada`,
       `${userSession.name} atualizou os itens da carrinha de concurso.`
     );
+  };
+
+  const handleChangeTeamStockItems = (nextItems: StockItem[]) => {
+    lastLocalTeamMutationAtRef.current = Date.now();
+    setTeamStockItems(nextItems);
+    void persistTeamWorkspaceImmediately({ stockItems: nextItems });
   };
 
   // EquiFlow Social Handlers
@@ -2865,7 +2972,7 @@ export function App() {
               competitionEvents={competitionEvents}
               teamNotifications={teamNotifications}
               stockItems={teamStockItems}
-              onChangeStockItems={setTeamStockItems}
+              onChangeStockItems={handleChangeTeamStockItems}
               onAddHorse={handleAddHorse}
               onUpdateHorse={handleUpdateHorse}
               onAddDailyLog={handleAddDailyLog}

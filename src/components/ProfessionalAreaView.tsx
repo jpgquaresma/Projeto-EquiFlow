@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   X,
@@ -100,6 +100,19 @@ export const ProfessionalAreaView: React.FC<ProfessionalAreaViewProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    setNameInput(professional.name);
+    setCategoryInput(professional.category);
+    setAvatarInput(professional.avatar);
+    setRateInput(professional.dailyRate);
+    setRateUnitInput(professional.rateUnit);
+    setRegionInput(professional.region);
+    setCityInput(professional.city);
+    setExperienceInput(professional.experienceYears);
+    setBioInput(professional.bio.slice(0, BIO_MAX_LENGTH));
+    setSpecialtiesInput(professional.specialties || []);
+  }, [professional.id]);
+
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -112,9 +125,36 @@ export const ProfessionalAreaView: React.FC<ProfessionalAreaViewProps> = ({
     setPhotoError(null);
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setAvatarInput(reader.result);
-      }
+      if (typeof reader.result !== 'string') return;
+      const img = new Image();
+      img.onload = () => {
+        const MAX_DIM = 400;
+        let { width, height } = img;
+        if (width > MAX_DIM || height > MAX_DIM) {
+          if (width > height) {
+            height = Math.round((height * MAX_DIM) / width);
+            width = MAX_DIM;
+          } else {
+            width = Math.round((width * MAX_DIM) / height);
+            height = MAX_DIM;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressed = canvas.toDataURL('image/jpeg', 0.78);
+          setAvatarInput(compressed);
+        } else {
+          setAvatarInput(reader.result as string);
+        }
+      };
+      img.onerror = () => {
+        setAvatarInput(reader.result as string);
+      };
+      img.src = reader.result;
     };
     reader.readAsDataURL(file);
   };

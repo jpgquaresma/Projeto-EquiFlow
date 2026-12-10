@@ -148,10 +148,13 @@ export const FarrierPanel: React.FC<FarrierPanelProps> = ({ farrierId, farrierNa
     setTimeout(() => setToastMsg(null), 3200);
   };
 
+  const lastMutationAtRef = React.useRef<number>(0);
+
   useEffect(() => {
     let active = true;
+    const mountStartedAt = Date.now();
     void fetchAllStoreBucketsFromCloud().then((res) => {
-      if (!active || !res.ok) return;
+      if (!active || !res.ok || lastMutationAtRef.current > mountStartedAt) return;
       if (Array.isArray(res.data.farrierClients)) {
         const list = res.data.farrierClients as FarrierClient[];
         setAllClients(list);
@@ -183,19 +186,29 @@ export const FarrierPanel: React.FC<FarrierPanelProps> = ({ farrierId, farrierNa
   );
 
   const persistClients = async (nextAll: FarrierClient[]) => {
+    lastMutationAtRef.current = Date.now();
     setAllClients(nextAll);
     if (typeof window !== 'undefined') {
       localStorage.setItem('equiflow_farrier_clients', JSON.stringify(nextAll));
     }
-    await saveStoreBucketToCloud('farrierClients', nextAll);
+    const mine = nextAll.filter((c) => c.farrierId === farrierId);
+    const res = await saveStoreBucketToCloud('farrierClients', mine, { ownerField: 'farrierId', ownerId: farrierId });
+    if (!res.ok) {
+      flashNotice('Guardado localmente — sem ligação para sincronizar na cloud.');
+    }
   };
 
   const persistShoeings = async (nextAll: FarrierShoeing[]) => {
+    lastMutationAtRef.current = Date.now();
     setAllShoeings(nextAll);
     if (typeof window !== 'undefined') {
       localStorage.setItem('equiflow_farrier_shoeings', JSON.stringify(nextAll));
     }
-    await saveStoreBucketToCloud('farrierShoeings', nextAll);
+    const mine = nextAll.filter((s) => s.farrierId === farrierId);
+    const res = await saveStoreBucketToCloud('farrierShoeings', mine, { ownerField: 'farrierId', ownerId: farrierId });
+    if (!res.ok) {
+      flashNotice('Guardado localmente — sem ligação para sincronizar na cloud.');
+    }
   };
 
   const openNewShoeingModal = (prefillClient?: FarrierClient) => {

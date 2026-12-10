@@ -134,13 +134,24 @@ export default async function handler(req, res) {
         return sendJson(res, 400, { ok: false, error: 'items must be an array' });
       }
 
-      const serialized = JSON.stringify(body.items);
+      let finalItems = body.items;
+      const ownerField = typeof body?.ownerField === 'string' ? body.ownerField.trim() : '';
+      const ownerId = typeof body?.ownerId === 'string' ? body.ownerId.trim() : '';
+      if (ownerField && ownerId && (ownerField === 'vetId' || ownerField === 'farrierId')) {
+        const [getRes] = await redisPipeline(env, [['GET', `${BUCKET_PREFIX}${bucket}`]]);
+        const existing = parseList(getRes?.result) || [];
+        const others = existing.filter((item) => item && typeof item === 'object' && item[ownerField] !== ownerId);
+        const scopedMine = body.items.filter((item) => item && typeof item === 'object' && item[ownerField] === ownerId);
+        finalItems = [...scopedMine, ...others];
+      }
+
+      const serialized = JSON.stringify(finalItems);
       if (serialized.length > 900000) {
         return sendJson(res, 413, { ok: false, error: 'Payload too large for bucket' });
       }
 
       await redisPipeline(env, [['SET', `${BUCKET_PREFIX}${bucket}`, serialized]]);
-      return sendJson(res, 200, { ok: true, bucket, count: body.items.length });
+      return sendJson(res, 200, { ok: true, bucket, count: finalItems.length });
     }
 
     return sendJson(res, 405, { ok: false, error: 'Method not allowed' });

@@ -141,11 +141,14 @@ export const VetClinicalPanel: React.FC<VetClinicalPanelProps> = ({ vetId, vetNa
     setTimeout(() => setToastMsg(null), 3200);
   };
 
+  const lastMutationAtRef = React.useRef<number>(0);
+
   // Load from Upstash Redis on mount
   useEffect(() => {
     let active = true;
+    const mountStartedAt = Date.now();
     void fetchAllStoreBucketsFromCloud().then((res) => {
-      if (!active || !res.ok) return;
+      if (!active || !res.ok || lastMutationAtRef.current > mountStartedAt) return;
       if (Array.isArray(res.data.vetClients)) {
         const list = res.data.vetClients as VetClient[];
         setAllClients(list);
@@ -177,19 +180,29 @@ export const VetClinicalPanel: React.FC<VetClinicalPanelProps> = ({ vetId, vetNa
   );
 
   const persistClients = async (nextAll: VetClient[]) => {
+    lastMutationAtRef.current = Date.now();
     setAllClients(nextAll);
     if (typeof window !== 'undefined') {
       localStorage.setItem('equiflow_vet_clients', JSON.stringify(nextAll));
     }
-    await saveStoreBucketToCloud('vetClients', nextAll);
+    const mine = nextAll.filter((c) => c.vetId === vetId);
+    const res = await saveStoreBucketToCloud('vetClients', mine, { ownerField: 'vetId', ownerId: vetId });
+    if (!res.ok) {
+      flashNotice('Guardado localmente — sem ligação para sincronizar na cloud.');
+    }
   };
 
   const persistTreatments = async (nextAll: VetTreatment[]) => {
+    lastMutationAtRef.current = Date.now();
     setAllTreatments(nextAll);
     if (typeof window !== 'undefined') {
       localStorage.setItem('equiflow_vet_treatments', JSON.stringify(nextAll));
     }
-    await saveStoreBucketToCloud('vetTreatments', nextAll);
+    const mine = nextAll.filter((t) => t.vetId === vetId);
+    const res = await saveStoreBucketToCloud('vetTreatments', mine, { ownerField: 'vetId', ownerId: vetId });
+    if (!res.ok) {
+      flashNotice('Guardado localmente — sem ligação para sincronizar na cloud.');
+    }
   };
 
   const openNewTreatmentModal = (prefillClient?: VetClient) => {

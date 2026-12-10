@@ -568,7 +568,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   >
                     <option value="cavalo">Por cavalo (€/cavalo)</option>
                     <option value="serviço">Por serviço (€/serviço)</option>
+                    <option value="hora">Por hora (€/hora)</option>
                     <option value="dia">Por dia (€/dia)</option>
+                    <option value="km">Por km (€/km)</option>
                   </select>
                 </div>
 
