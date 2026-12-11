@@ -32,6 +32,7 @@ import {
   CreditCard,
   Printer,
   MessageCircle,
+  Camera,
 } from 'lucide-react';
 import { EquiFlowStockManagementView } from './EquiFlowStockManagementView';
 import {
@@ -412,6 +413,19 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleQuickUpdateHorsePhoto = (
+    horse: Horse,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    handleHorsePhotoUpload(e, (dataUrl) => {
+      const updatedHorse: Horse = { ...horse, photo: dataUrl };
+      onUpdateHorse?.(updatedHorse);
+      setSelectedHorseForModal((prev) => (prev && prev.id === horse.id ? updatedHorse : prev));
+      flashDossierNotice(`Foto de ${horse.name} atualizada e guardada na base de dados!`);
+    });
   };
   const [showNewLogModal, setShowNewLogModal] = useState(false);
   const [showNewMemberModal, setShowNewMemberModal] = useState(false);
@@ -1626,15 +1640,28 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                       </span>
                     </div>
 
-                    {/* Status badge */}
-                    {pendingVaccine && (
-                      <div className="absolute top-3 right-3">
+                    {/* Status badge + Quick Photo Edit */}
+                    <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                      {pendingVaccine && (
                         <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-white shadow-xs flex items-center gap-1">
                           <AlertTriangle className="w-3 h-3" />
                           <span>Vacina a expirar</span>
                         </span>
-                      </div>
-                    )}
+                      )}
+                      <label
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-black/65 hover:bg-black/85 text-white backdrop-blur-xs shadow-xs cursor-pointer transition-colors"
+                        title="Alterar foto deste cavalo"
+                      >
+                        <Camera className="w-3 h-3" />
+                        <span>Alterar Foto</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleQuickUpdateHorsePhoto(horse, e)}
+                        />
+                      </label>
+                    </div>
 
                     {/* Horse Name Overlay */}
                     <div className="absolute bottom-3 left-3 right-3 text-white">
@@ -2987,14 +3014,30 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
             {/* Modal Header */}
             <div className="p-6 bg-gradient-to-r from-[#1c3a2d] to-[#254b3b] text-white flex items-start justify-between relative shrink-0">
               <div className="flex items-center gap-4">
-                <img
-                  src={(activeModalHorse || selectedHorseForModal).photo}
-                  alt={(activeModalHorse || selectedHorseForModal).name}
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/images/hero.jpg';
-                  }}
-                  className="w-16 h-16 rounded-xl object-cover border-2 border-white/30"
-                />
+                <div className="relative shrink-0">
+                  <img
+                    src={(activeModalHorse || selectedHorseForModal).photo}
+                    alt={(activeModalHorse || selectedHorseForModal).name}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '/images/hero.jpg';
+                    }}
+                    className="w-16 h-16 rounded-xl object-cover border-2 border-white/30"
+                  />
+                  <label
+                    className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#d4af37] hover:bg-[#c59f2c] text-[#142a20] flex items-center justify-center shadow-md cursor-pointer transition-colors border-2 border-[#1c3a2d]"
+                    title="Alterar foto do cavalo"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleQuickUpdateHorsePhoto(activeModalHorse || selectedHorseForModal, e)
+                      }
+                    />
+                  </label>
+                </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-display text-xl sm:text-2xl font-bold">
