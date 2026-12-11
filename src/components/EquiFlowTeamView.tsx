@@ -1441,16 +1441,16 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                         return (
                           <div
                             key={entry.id}
-                            className={`p-2 rounded-xl border text-xs space-y-1.5 transition-all group ${
+                            className={`p-2.5 rounded-xl border text-xs space-y-2 transition-all group ${
                               isDone
-                                ? 'bg-white border-[#e5dfd3] hover:border-[#1c3a2d]'
+                                ? 'bg-emerald-50/90 border-2 border-emerald-400 shadow-2xs'
                                 : 'bg-amber-50/70 border-amber-200 hover:border-amber-400'
                             }`}
                           >
                             <div className="flex items-start justify-between gap-1">
                               <div>
                                 {weeklyHorseFilter === 'todos' && (
-                                  <span className="font-display font-bold text-[11px] text-[#1c3a2d] block leading-tight">
+                                  <span className={`font-display font-bold text-[11px] block leading-tight ${isDone ? 'text-emerald-900' : 'text-[#1c3a2d]'}`}>
                                     {entry.horseName}
                                   </span>
                                 )}
@@ -1459,41 +1459,12 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                                 </div>
                               </div>
 
-                              {/* Toggle completion status button */}
-                              <button
-                                type="button"
-                                onClick={() => handleToggleTaskCompleted(entry)}
-                                className={`p-1 rounded-md transition-colors cursor-pointer ${
-                                  isDone
-                                    ? 'text-emerald-600 hover:bg-emerald-50'
-                                    : 'text-amber-700 hover:bg-amber-100'
-                                }`}
-                                title={isDone ? 'Concluído (clique para marcar como planeado)' : 'Marcar como Concluído'}
-                              >
-                                {isDone ? (
-                                  <CheckCircle2 className="w-4 h-4" />
-                                ) : (
-                                  <Clock className="w-4 h-4 text-amber-600" />
-                                )}
-                              </button>
-                            </div>
-
-                            <p className="text-[11px] text-[#3d443f] line-clamp-2 leading-tight">
-                              {entry.notes}
-                            </p>
-
-                            <div className="pt-1 border-t border-[#f1ede4] flex items-center justify-between text-[10px] text-[#5c645e]">
-                              <span>
-                                {entry.durationMinutes ? `⏱️ ${entry.durationMinutes}m • ` : ''}
-                                {entry.authorName.split(' ')[0]}
-                              </span>
-
                               {/* Edit & Delete Action Buttons (Toda a equipa pode editar) */}
-                              <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100">
+                              <div className="flex items-center gap-0.5 opacity-80 group-hover:opacity-100">
                                 <button
                                   type="button"
                                   onClick={() => setEditingLog(entry)}
-                                  className="p-1 hover:text-[#1c3a2d] hover:bg-[#f1ede4] rounded transition-colors cursor-pointer"
+                                  className="p-1 hover:text-[#1c3a2d] hover:bg-white/80 rounded transition-colors cursor-pointer"
                                   title="Editar registo (Cavaleiro / Tratador)"
                                 >
                                   <Edit3 className="w-3 h-3" />
@@ -1511,8 +1482,43 @@ export const EquiFlowTeamView: React.FC<EquiFlowTeamViewProps> = ({
                               </div>
                             </div>
 
+                            <p className={`text-[11px] line-clamp-2 leading-tight ${isDone ? 'text-emerald-950 font-medium' : 'text-[#3d443f]'}`}>
+                              {entry.notes}
+                            </p>
+
+                            <div className="text-[10px] text-[#5c645e] flex items-center justify-between">
+                              <span>
+                                {entry.durationMinutes ? `⏱️ ${entry.durationMinutes}m • ` : ''}
+                                {entry.authorName.split(' ')[0]}
+                              </span>
+                            </div>
+
+                            {/* Explicit "Concluído" Toggle Button — turns task green when completed */}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleTaskCompleted(entry)}
+                              className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                isDone
+                                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
+                                  : 'bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300'
+                              }`}
+                              title={isDone ? 'Tarefa concluída (clique para voltar a planeado)' : 'Clique para marcar como Concluído'}
+                            >
+                              {isDone ? (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Concluído</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Clock className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                                  <span>Concluído</span>
+                                </>
+                              )}
+                            </button>
+
                             {entry.lastEditedBy && (
-                              <div className="text-[9px] text-[#8c948e] italic">
+                              <div className="text-[9px] text-[#5c645e] italic">
                                 Editado: {entry.lastEditedBy}
                               </div>
                             )}
