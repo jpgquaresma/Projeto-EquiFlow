@@ -14,11 +14,13 @@ import {
   Download,
   ShieldCheck,
   AlertTriangle,
+  KeyRound,
 } from 'lucide-react';
 import type { RateUnit, Region, UserSession } from '../types/equiflow';
 import {
   exportUserDataFromCloud,
   deleteOwnAccountFromCloud,
+  changeUserPasswordInCloud,
 } from '../services/cloudRegistrations';
 import { hashPassword } from '../utils/passwordHash';
 
@@ -175,6 +177,51 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [gdprMessage, setGdprMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [gdprBusy, setGdprBusy] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [currPassInput, setCurrPassInput] = useState('');
+  const [newPassInput, setNewPassInput] = useState('');
+  const [confirmPassInput, setConfirmPassInput] = useState('');
+  const [passBusy, setPassBusy] = useState(false);
+  const [passMessage, setPassMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const handleChangePassword = async () => {
+    setPassMessage(null);
+    if (!currPassInput.trim()) {
+      setPassMessage({ type: 'err', text: 'Introduz a tua palavra-passe atual (ou temporária).' });
+      return;
+    }
+    if (newPassInput.trim().length < 6) {
+      setPassMessage({ type: 'err', text: 'A nova palavra-passe deve ter pelo menos 6 caracteres.' });
+      return;
+    }
+    if (newPassInput !== confirmPassInput) {
+      setPassMessage({ type: 'err', text: 'As novas palavras-passe não coincidem.' });
+      return;
+    }
+    setPassBusy(true);
+    try {
+      const currentHash = await hashPassword(currPassInput);
+      const nextHash = await hashPassword(newPassInput);
+      const res = await changeUserPasswordInCloud({
+        userId: userSession.id,
+        email: userSession.email,
+        passwordHash: currentHash,
+        newPasswordHash: nextHash,
+      });
+      if (res.ok) {
+        setCurrPassInput('');
+        setNewPassInput('');
+        setConfirmPassInput('');
+        setPassMessage({
+          type: 'ok',
+          text: 'Palavra-passe alterada com sucesso! Da próxima vez já podes entrar com a nova palavra-passe.',
+        });
+      } else {
+        setPassMessage({ type: 'err', text: res.error || 'Não foi possível alterar a palavra-passe.' });
+      }
+    } finally {
+      setPassBusy(false);
+    }
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const wasOpenRef = useRef(false);
 
@@ -703,6 +750,62 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               <span>Perfil atualizado e guardado na cloud!</span>
+            </div>
+          )}
+
+          {/* 4b. Alterar Palavra-passe */}
+          {userSession.role !== 'admin' && (
+            <div className="p-4 rounded-2xl bg-[#f9f7f2] border border-[#e5dfd3] space-y-3">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#1e2420]">
+                <KeyRound className="w-4 h-4 text-[#1c3a2d]" />
+                <span>Alterar Palavra-passe</span>
+              </div>
+              <p className="text-[11px] text-[#5c645e]">
+                Se entraste com uma palavra-passe temporária ou queres mudar a tua palavra-passe, atualiza-a aqui com segurança.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="password"
+                  value={currPassInput}
+                  onChange={(e) => setCurrPassInput(e.target.value)}
+                  placeholder="Palavra-passe atual"
+                  className="px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs text-[#1e2420] focus:outline-none focus:border-[#1c3a2d]"
+                />
+                <input
+                  type="password"
+                  value={newPassInput}
+                  onChange={(e) => setNewPassInput(e.target.value)}
+                  placeholder="Nova (mín. 6 caract.)"
+                  className="px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs text-[#1e2420] focus:outline-none focus:border-[#1c3a2d]"
+                />
+                <input
+                  type="password"
+                  value={confirmPassInput}
+                  onChange={(e) => setConfirmPassInput(e.target.value)}
+                  placeholder="Confirmar nova"
+                  className="px-3 py-2 rounded-lg border border-[#e5dfd3] bg-white text-xs text-[#1e2420] focus:outline-none focus:border-[#1c3a2d]"
+                />
+              </div>
+              {passMessage && (
+                <div
+                  className={`p-2.5 rounded-xl text-[11px] font-medium ${
+                    passMessage.type === 'ok'
+                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                      : 'bg-rose-50 border border-rose-200 text-rose-700'
+                  }`}
+                >
+                  {passMessage.text}
+                </div>
+              )}
+              <button
+                type="button"
+                disabled={passBusy}
+                onClick={handleChangePassword}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1c3a2d] hover:bg-[#142a20] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>{passBusy ? 'A atualizar...' : 'Guardar Nova Palavra-passe'}</span>
+              </button>
             </div>
           )}
 

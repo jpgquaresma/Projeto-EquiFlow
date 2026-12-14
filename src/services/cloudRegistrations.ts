@@ -930,6 +930,37 @@ export async function exportUserDataFromCloud(params: {
   }
 }
 
+export async function changeUserPasswordInCloud(params: {
+  userId?: string;
+  email?: string;
+  passwordHash?: string;
+  newPasswordHash: string;
+}): Promise<{ ok: boolean; message?: string; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}?action=change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.success) {
+      return {
+        ok: true,
+        message: typeof data.message === 'string' ? data.message : 'Palavra-passe alterada com sucesso!',
+      };
+    }
+    return {
+      ok: false,
+      error: typeof data?.error === 'string' ? data.error : `Erro HTTP ${res.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Sem ligação ao servidor',
+    };
+  }
+}
+
 export async function deleteOwnAccountFromCloud(params: {
   userId?: string;
   email?: string;

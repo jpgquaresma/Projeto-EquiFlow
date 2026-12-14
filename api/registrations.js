@@ -1360,7 +1360,7 @@ export function createRegistrationsHandler({
 
     const action = String(parsedReqUrl.searchParams.get('action') || req.query?.action || '').trim().toLowerCase();
 
-    if (req.method === 'POST' && (action === 'login' || action === 'export' || action === 'delete-self')) {
+    if (req.method === 'POST' && (action === 'login' || action === 'export' || action === 'delete-self' || action === 'change-password')) {
       let body;
       try {
         body = await readJsonBody(req);
@@ -1420,11 +1420,23 @@ export function createRegistrationsHandler({
           });
         }
 
-        // For export and delete-self, verify password if the account has one
+        // For export, delete-self, and change-password, verify current password if the account has one
         if (existing.passwordHash && (!reqPasswordHash || existing.passwordHash !== reqPasswordHash)) {
           return sendJson(res, 401, {
             code: 'INVALID_PASSWORD',
-            error: 'Palavra-passe incorreta. Confirma a tua palavra-passe para continuar.',
+            error: 'Palavra-passe atual incorreta. Confirma a tua palavra-passe para continuar.',
+          });
+        }
+
+        if (action === 'change-password') {
+          const newPasswordHash = typeof body?.newPasswordHash === 'string' ? body.newPasswordHash.trim() : '';
+          if (!newPasswordHash || newPasswordHash.length < 10) {
+            return sendJson(res, 400, { error: 'Nova palavra-passe inválida.' });
+          }
+          await adapter.updateOne(existing.id, { passwordHash: newPasswordHash });
+          return sendJson(res, 200, {
+            success: true,
+            message: 'Palavra-passe alterada com sucesso e guardada na base de dados!',
           });
         }
 
