@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import {
   X,
+  KeyRound,
+  ArrowLeft,
+  CheckCircle2,
 } from 'lucide-react';
 import type { UserSession, RegisteredUser, AppLanguage } from '../types/equiflow';
 import { hashPassword, verifyPassword } from '../utils/passwordHash';
-import { loginUserViaCloud } from '../services/cloudRegistrations';
+import { loginUserViaCloud, resetUserPasswordInCloud } from '../services/cloudRegistrations';
 import { LOGIN_COPY } from '../i18n/pageCopy';
 
 interface LoginModalProps {
@@ -28,9 +31,64 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  // Forgot / Reset Password Mode
+  const [resetMode, setResetMode] = useState(false);
+  const [resetNif, setResetNif] = useState('');
+  const [resetNewPass, setResetNewPass] = useState('');
+  const [resetConfirmPass, setResetConfirmPass] = useState('');
+
   if (!isOpen) return null;
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isLoading) return;
+    setError(null);
+    setSuccessMsg(null);
+
+    if (!email.trim()) {
+      setError('Introduz o email da tua conta.');
+      return;
+    }
+    if (!resetNif.trim()) {
+      setError('Introduz o NIF (PT) ou DNI/NIE (ES) registado na tua conta para confirmar a tua identidade.');
+      return;
+    }
+    if (resetNewPass.trim().length < 6) {
+      setError('A nova palavra-passe deve ter pelo menos 6 caracteres.');
+      return;
+    }
+    if (resetNewPass !== resetConfirmPass) {
+      setError('As novas palavras-passe não coincidem.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const newPasswordHash = await hashPassword(resetNewPass);
+      const res = await resetUserPasswordInCloud({
+        email: email.trim(),
+        nif: resetNif.trim(),
+        newPasswordHash,
+      });
+      if (res.ok) {
+        setResetMode(false);
+        setPassword('');
+        setResetNif('');
+        setResetNewPass('');
+        setResetConfirmPass('');
+        setSuccessMsg(
+          res.message || 'Palavra-passe alterada com sucesso! Já podes entrar com a tua nova palavra-passe.'
+        );
+      } else {
+        setError(res.error || 'Não foi possível redefinir a palavra-passe. Verifica os teus dados.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleCustomLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,7 +246,133 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           </div>
         )}
 
-        {/* Regular Login Form */}
+        {successMsg && (
+          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        {resetMode ? (
+          /* Forgot / Reset Password Form (All Profiles) */
+          <form onSubmit={handleResetPassword} className="space-y-3 pt-1">
+            <div className="p-3 rounded-xl bg-[#f9f7f2] border border-[#e5dfd3] text-xs text-[#5c645e] space-y-1">
+              <div className="font-bold text-[#1c3a2d] flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>
+                  {lang === 'es'
+                    ? 'Recuperar / Cambiar Contraseña'
+                    : lang === 'en'
+                    ? 'Reset Password'
+                    : 'Recuperar / Alterar Palavra-passe'}
+                </span>
+              </div>
+              <p className="text-[11px] leading-relaxed">
+                {lang === 'es'
+                  ? 'Confirma tu correo y tu DNI/NIF registrado para crear una nueva contraseña al instante.'
+                  : lang === 'en'
+                  ? 'Confirm your email and registered Tax ID (NIF/DNI) to set a new password immediately.'
+                  : 'Confirma o teu email e o NIF/DNI registado na conta para criares uma nova palavra-passe na hora.'}
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                {c.emailLabel}
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={c.emailPh}
+                className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                {lang === 'es'
+                  ? 'DNI / NIE / NIF de la cuenta *'
+                  : lang === 'en'
+                  ? 'Registered NIF / Tax ID *'
+                  : 'NIF (Portugal) ou DNI/NIE (Espanha) da conta *'}
+              </label>
+              <input
+                type="text"
+                required
+                value={resetNif}
+                onChange={(e) => setResetNif(e.target.value)}
+                placeholder="Ex: 245678910"
+                className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                  {lang === 'es' ? 'Nueva Contraseña *' : lang === 'en' ? 'New Password *' : 'Nova Palavra-passe *'}
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={resetNewPass}
+                  onChange={(e) => setResetNewPass(e.target.value)}
+                  placeholder="Mín. 6 caracteres"
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1e2420] mb-1">
+                  {lang === 'es' ? 'Confirmar *' : lang === 'en' ? 'Confirm *' : 'Confirmar *'}
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={resetConfirmPass}
+                  onChange={(e) => setResetConfirmPass(e.target.value)}
+                  placeholder="Repete a passe"
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-[#e5dfd3] focus:outline-none focus:border-[#1c3a2d]"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-2.5 bg-[#1c3a2d] hover:bg-[#142a20] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+            >
+              {isLoading
+                ? 'A guardar...'
+                : lang === 'es'
+                ? 'Guardar Nueva Contraseña'
+                : lang === 'en'
+                ? 'Save New Password'
+                : 'Guardar Nova Palavra-passe'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setResetMode(false);
+                setError(null);
+              }}
+              className="w-full py-2 text-xs font-semibold text-[#5c645e] hover:text-[#1c3a2d] flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>
+                {lang === 'es'
+                  ? 'Volver a Iniciar Sesión'
+                  : lang === 'en'
+                  ? 'Back to Sign In'
+                  : 'Voltar a Iniciar Sessão'}
+              </span>
+            </button>
+          </form>
+        ) : (
+        /* Regular Login Form */
         <form onSubmit={handleCustomLogin} className="space-y-3 pt-2">
           <div>
             <label className="block text-xs font-semibold text-[#1e2420] mb-1">
@@ -205,9 +389,26 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#1e2420] mb-1">
-              {c.passLabel}
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-[#1e2420]">
+                {c.passLabel}
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setResetMode(true);
+                  setError(null);
+                  setSuccessMsg(null);
+                }}
+                className="text-[11px] font-semibold text-[#9a5b32] hover:text-[#1c3a2d] hover:underline cursor-pointer"
+              >
+                {lang === 'es'
+                  ? '¿Olvidaste tu contraseña?'
+                  : lang === 'en'
+                  ? 'Forgot password?'
+                  : 'Esqueci-me / Alterar palavra-passe'}
+              </button>
+            </div>
             <input
               type="password"
               required
@@ -226,6 +427,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             {isLoading ? c.submitting : c.submit}
           </button>
         </form>
+        )}
 
         <div className="text-center pt-2 text-xs text-[#5c645e]">
           {c.noAccount}{' '}

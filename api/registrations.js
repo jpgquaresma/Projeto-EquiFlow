@@ -1360,7 +1360,7 @@ export function createRegistrationsHandler({
 
     const action = String(parsedReqUrl.searchParams.get('action') || req.query?.action || '').trim().toLowerCase();
 
-    if (req.method === 'POST' && (action === 'login' || action === 'export' || action === 'delete-self' || action === 'change-password')) {
+    if (req.method === 'POST' && (action === 'login' || action === 'export' || action === 'delete-self' || action === 'change-password' || action === 'reset-password')) {
       let body;
       try {
         body = await readJsonBody(req);
@@ -1417,6 +1417,38 @@ export function createRegistrationsHandler({
           return sendJson(res, 200, {
             success: true,
             user: sanitizeUserForAdminOrSelf(existing),
+          });
+        }
+
+        if (action === 'reset-password') {
+          if (existing.accessStatus === 'bloqueado') {
+            return sendJson(res, 403, {
+              code: 'BLOCKED',
+              error: '🔒 O acesso a esta conta foi suspenso pela administração da EquiFlow.',
+            });
+          }
+          const normalizeIdDoc = (v) =>
+            String(v || '')
+              .trim()
+              .toUpperCase()
+              .replace(/[^A-Z0-9]/g, '');
+          const providedNif = normalizeIdDoc(body?.nif);
+          const storedNif = normalizeIdDoc(existing.nif);
+          if (!providedNif || !storedNif || providedNif !== storedNif) {
+            return sendJson(res, 401, {
+              code: 'INVALID_NIF',
+              error:
+                '❌ O NIF / DNI introduzido não corresponde ao registado nesta conta. Verifica os dígitos ou contacta o suporte EquiFlow.',
+            });
+          }
+          const newPasswordHash = typeof body?.newPasswordHash === 'string' ? body.newPasswordHash.trim() : '';
+          if (!newPasswordHash || newPasswordHash.length < 10) {
+            return sendJson(res, 400, { error: 'Nova palavra-passe inválida (mínimo 6 caracteres).' });
+          }
+          await adapter.updateOne(existing.id, { passwordHash: newPasswordHash });
+          return sendJson(res, 200, {
+            success: true,
+            message: 'Palavra-passe redefinida com sucesso! Já podes iniciar sessão com a nova palavra-passe.',
           });
         }
 
